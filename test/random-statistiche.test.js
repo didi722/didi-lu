@@ -75,6 +75,9 @@ test('ricalcolo delle statistiche: il Random conta per l\'allenatore (punti, mat
     assert.equal(st['formats-stats'].Random.played, 2);
     assert.equal(st['formats-stats'].Random.won, 2);
     assert.equal(st['formats-stats'].Random.showdownsWon, 1);
+    // i punti del formato (la classifica in Formats) hanno il bonus di ogni showdown vinto, come i punti totali e la classifica della stagione
+    assert.equal(st['formats-stats'].Random.points, 6 + 1, 'punti dei match Random + 1 per lo showdown vinto');
+    assert.equal(st['formats-stats'].OU.points, 3 + 1);
     assert.equal(st.badges.maxwonstrike, 3, 'la serie di vittorie include i match Random');
     assert.equal(st.badges.maxshowdownstrike, 2, 'e quella degli showdown');
 });

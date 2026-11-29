@@ -982,6 +982,8 @@ async function ricalcolaStatisticheGlobali(pId) {
                 formatsStats[cat].showdownsPlayed = sdData.showdownsPlayed;
                 formatsStats[cat].showdownsWon = sdData.showdownsWon;
                 formatsStats[cat].showdownsLost = sdData.showdownsLost;
+                // il punto bonus per ogni showdown vinto (come nei punti totali e nella classifica della stagione): senza, la classifica del formato in Formats era più bassa
+                formatsStats[cat].points += sdData.showdownsWon;
             }
         });
 
