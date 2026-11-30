@@ -263,3 +263,14 @@ test('scheda: il testo "cosa manca" e le etichette sono quelli di sempre (la sch
     assert.equal(dom.barra.etichetta, 'Matches played');
     assert.match(dom.frase, /Counts after 120 matches played/);
 });
+
+test('Elo Peak: "Now" è l\'Elo di adesso, non il picco (la barra e le soglie restano sul picco)', () => {
+    const r = BA.calcola(risultato(giocatore({ eloPicco: 1175, elo: 1102 })), 'didi');
+    const d = BA.scheda(r.find(b => b.id === 'elopeak'));
+    assert.deepEqual(d.numeri, [['Level', 'Bronze'], ['Now', '1102']]);
+    assert.equal(d.barra.valore, 1175, 'la barra mostra il picco');
+    assert.match(d.frase, /Reach 1190/);
+    // senza un Elo attuale si ricade sul picco
+    const s = BA.scheda(BA.calcola(risultato(giocatore({ eloPicco: 1175, elo: null })), 'didi').find(b => b.id === 'elopeak'));
+    assert.deepEqual(s.numeri[1], ['Now', '1175']);
+});
