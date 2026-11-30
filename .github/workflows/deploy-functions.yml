@@ -1,0 +1,30 @@
+name: Pubblica le Functions
+
+# Si lancia a mano da GitHub (Actions → Pubblica le Functions → Run workflow). Pubblica la cartella functions/ del branch scelto nel progetto Firebase, con lo stesso
+# account di servizio (secret FIREBASE_SERVICE_ACCOUNT) usato dagli altri workflow. Serve per pubblicare senza Codespace né Firebase CLI sul proprio computer.
+on:
+  workflow_dispatch:
+    inputs:
+      solo:
+        description: 'Una sola funzione (lascia vuoto per pubblicarle tutte)'
+        type: string
+        default: ''
+
+jobs:
+  pubblica:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Installa le dipendenze delle Functions
+        run: npm ci --prefix functions || npm install --prefix functions
+      - name: Credenziali
+        run: |
+          printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$RUNNER_TEMP/sa.json"
+          echo "GOOGLE_APPLICATION_CREDENTIALS=$RUNNER_TEMP/sa.json" >> "$GITHUB_ENV"
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+      - name: Pubblica
+        run: npx --yes firebase-tools@latest deploy --only "${{ inputs.solo && format('functions:{0}', inputs.solo) || 'functions' }}" --project pokemonsuite-didi-lu --non-interactive --force
