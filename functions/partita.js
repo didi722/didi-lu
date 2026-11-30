@@ -20,6 +20,7 @@ const EsitoSet = require('./esito-set');
 const DatiGen = require('./dati-gen');
 const ControlloTeam = require('./controllo-team');
 const FormatoRandom = require('./formato-random');
+const Palestra = require('./palestra');     // gli effetti di campo fissi di un formato (copia di docs/palestra.js)
 const monete = require('./monete');
 const fs = require('fs');
 const path = require('path');
@@ -159,6 +160,7 @@ async function controllaTeam(testo, reg, eccezione = false) {
 // -----------------------------------------------------
 function creaBattaglia(stato, teams, send) {
     const b = new PS.Battle({ formatid: stato.formato, seed: stato.seed, send });
+    Palestra.agganciaCampoFormato(b, stato.campoFisso);      // i campi fissi del formato (meteo, terreno, Trick Room): al turno 1, prima di ogni scelta
     b.setPlayer('p1', { name: stato.nomi.p1, team: teams.p1 });
     b.setPlayer('p2', { name: stato.nomi.p2, team: teams.p2 });
     for (const passo of (stato.scelte || [])) {
@@ -323,6 +325,8 @@ function creaServizio({ db, salvaReplay, registraRisultato, segreto, sito = '', 
             };
             // formato Random (nelle stagioni come nelle amichevoli): nessun team da portare, a ogni set due team nuovi di Showdown
             if (FormatoRandom.eRandom(reg)) nuovo.random = true;
+            const campi = Palestra.campiDelRegolamento(reg);       // meteo, terreno o Trick Room fissi per tutta la partita (campoFisso del regolamento)
+            if (campi.length) nuovo.campoFisso = campi;
             const esito = await db.ref(`partite/${id}/info`).transaction(cur => cur || nuovo);
             info = esito.snapshot.val();
             await db.ref(`partite/${id}/stato`).transaction(cur => cur || 'lobby');
@@ -395,6 +399,7 @@ function creaServizio({ db, salvaReplay, registraRisultato, segreto, sito = '', 
             scelte: [],
             righe: 0
         };
+        if (Array.isArray(info.campoFisso) && info.campoFisso.length) stato.campoFisso = info.campoFisso;      // i campi fissi del formato valgono per ogni set
         const b = creaBattaglia(stato, teams);
         await pubblica(id, stato, b);
     }
@@ -849,6 +854,7 @@ function creaServizio({ db, salvaReplay, registraRisultato, segreto, sito = '', 
             livello: sf.libera ? LIVELLO_LIBERO : livelloFormato(reg),
             bestOf: serieDi(sf.bestOf),
             cambioTeam: !!sf.cambioTeam && !sf.random,       // si sceglie il team anche tra un set e l'altro
+            ...(reg && Palestra.campiDelRegolamento(reg).length ? { campoFisso: Palestra.campiDelRegolamento(reg) } : {}),
             match: 1,
             data: `${adesso.getFullYear()}-${String(adesso.getMonth() + 1).padStart(2, '0')}-${String(adesso.getDate()).padStart(2, '0')}`,
             p1: { nome: sf.da, id: sf.daId, uid: sf.daUid },

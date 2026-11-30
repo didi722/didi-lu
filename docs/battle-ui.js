@@ -511,12 +511,18 @@ async function altroTeamCpu() {
     }
 }
 
+// Gli effetti di campo che il formato della partita contro la CPU tiene fissi per tutta la partita (regolamenti/<id>.campoFisso: meteo, terreno, Trick Room)
+function campiFissiDelFormato() {
+    const regolamento = cpu && cpu.giocatore && cpu.giocatore.regolamento;
+    return self.Palestra && regolamento ? self.Palestra.campiDelRegolamento(regolamento) : [];
+}
+
 // Colonne dei player: il team del giocatore si vede, quello della CPU solo come in una partita vera (le specie)
 function schedeCpu() {
     impostaPartita({
         openSheet: false,
         latiNoti: ['p1'],
-        permanenti: cpu && cpu.palestra ? self.Palestra.condizioniFisse(cpu.palestra.vantaggio) : [],
+        permanenti: [...(cpu && cpu.palestra ? self.Palestra.condizioniFisse(cpu.palestra.vantaggio) : []), ...campiFissiDelFormato().flatMap(id => self.Palestra.condizioniFisse(id))],
         latoPermanenti: cpu && cpu.palestra ? 'p2' : '',      // il vantaggio di campo non ha un conto alla rovescia: dura tutta la partita
         p1: { id: config.p1.id || '', nome: config.p1.nome, avatar: config.p1.avatar || '', candidati: [{ nome: config.p1.nomeTeam, set: setDaTeam(config.p1.team) }] },
         // in palestra l'avversario è il capopalestra, con il suo nome e la sua faccia anche dentro lo schermo
@@ -2182,7 +2188,7 @@ function avviaBattaglia() {
         cpu.cerebro = nuovoCervello('p2', { piano: cpu.team && cpu.team.piano, meccaniche: meccanicheDelFormato(cpu.giocatore && cpu.giocatore.regolamento), avversario: stileCpu.profilo || true, memoria: cpu.conMemoria ? cpu.memoria : null, copione: cpu.palestra ? cpu.palestra.copione : null, personalita: personalitaDellaPartita() });      // la palestra gioca come il suo capo l'ha allenata (caricaTappaPalestra)
         cpu.errori = 0; cpu.rqid = null;
     }
-    battaglia = new BattagliaLocale({ formato: config.formato, p1: config.p1, p2: config.p2, vantaggio: cpu && cpu.palestra && cpu.palestra.vantaggio ? { id: cpu.palestra.vantaggio.id, lato: 'p2', nome: cpu.palestra.nome } : null });
+    battaglia = new BattagliaLocale({ formato: config.formato, p1: config.p1, p2: config.p2, vantaggio: cpu && cpu.palestra && cpu.palestra.vantaggio ? { id: cpu.palestra.vantaggio.id, lato: 'p2', nome: cpu.palestra.nome } : null, campoFisso: campiFissiDelFormato() });
     collegaEventi(battaglia);
     battaglia.avvia();
     if (cpu && cpu.palestra) {
