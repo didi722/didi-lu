@@ -2860,6 +2860,18 @@ window.caricaVideoDirect = function(urlFile, btnElement) {
         disegnaMomenti();
     };
 
+    // Il tema del giocatore per il replay: angoli, ombre, inclinazioni, colori e caratteri (il replay li applica con data-tema-sito, replay-sito.js)
+    const VARIABILI_TEMA = ['--nb-ink', '--nb-carta', '--nb-giallo', '--nb-verde', '--nb-rosso', '--nb-raggio', '--nb-rot', '--nb-sh-s', '--nb-sh-4', '--nb-sh-m', '--nb-sh-8', '--nb-sh-l', '--nb-sh-titolo'];
+    window.addEventListener('message', e => {
+        const f = frame();
+        if (!f || e.source !== f.contentWindow || !e.data || e.data.tipo !== 'replay-tema-chiedi') return;
+        const stile = getComputedStyle(document.documentElement);
+        const variabili = {};
+        VARIABILI_TEMA.forEach(n => { const v = stile.getPropertyValue(n).trim(); if (v) variabili[n] = v; });
+        const link = document.querySelector('link[href*="fonts/tema-"]');
+        try { e.source.postMessage({ tipo: 'replay-tema', tema: document.documentElement.getAttribute('data-tema') || '', variabili, caratteri: link ? link.href : '' }, '*'); } catch (err) { /* iframe già chiuso */ }
+    });
+
     // I cartellini del campo (meteo, terreno, stanze, condizioni dei lati): il replay li manda come dati, qui si disegnano con testo e basta
     const CLASSI_CAMPO = ['meteo', 'terreno', 'campo', 'lato-cond', 'p1', 'p2', 'annullato'];
     const colore = c => (/^#[0-9a-f]{3,8}$/i.test(c || '') ? c : '');
