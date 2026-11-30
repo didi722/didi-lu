@@ -522,7 +522,7 @@ function schedeCpu() {
     impostaPartita({
         openSheet: false,
         latiNoti: ['p1'],
-        permanenti: [...(cpu && cpu.palestra ? self.Palestra.condizioniFisse(cpu.palestra.vantaggio) : []), ...campiFissiDelFormato().flatMap(id => self.Palestra.condizioniFisse(id))],
+        permanenti: [...(cpu && cpu.palestra ? self.Palestra.condizioniFisse(cpu.palestra.vantaggio) : []), ...campiFissiDelFormato().flatMap(id => self.Palestra.condizioniFisse(self.Palestra.campoFormatoPerId(id)))],
         latoPermanenti: cpu && cpu.palestra ? 'p2' : '',      // il vantaggio di campo non ha un conto alla rovescia: dura tutta la partita
         p1: { id: config.p1.id || '', nome: config.p1.nome, avatar: config.p1.avatar || '', candidati: [{ nome: config.p1.nomeTeam, set: setDaTeam(config.p1.team) }] },
         // in palestra l'avversario è il capopalestra, con il suo nome e la sua faccia anche dentro lo schermo

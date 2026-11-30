@@ -105,7 +105,7 @@
         }
 
         // effetti di campo fissi per tutta la partita (palestra.js, se la pagina lo carica)
-        const fissi = !eRandom && radice.Palestra ? radice.Palestra.campiDelRegolamento(dati).map(id => radice.Palestra.perId(id)) : [];
+        const fissi = !eRandom && radice.Palestra ? radice.Palestra.campiDelRegolamento(dati).map(id => radice.Palestra.campoFormatoPerId(id)) : [];
         if (fissi.length) celle += cella('Locked Field', fissi.map(c => `${c.icona} ${c.nome}`).join(' · '));
 
         html += `<div class="frt-section"><div class="frt-section-title">Format</div><div class="frt-grid">${celle}</div></div>`;
