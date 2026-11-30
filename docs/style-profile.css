@@ -1322,6 +1322,7 @@ body.has-alert-banner .top-auth-bar {
     background: var(--white);
     border: 3px solid var(--black);
     box-shadow: 5px 5px 0 var(--black);
+    overflow: hidden;           /* la fascia colorata in alto segue gli angoli della card (arrotondati nel tema Soft) */
     transition: transform 0.1s, box-shadow 0.1s;
 }
 
