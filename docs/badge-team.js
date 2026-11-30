@@ -110,6 +110,7 @@
                     livelloNome: livello ? NOMI_LIVELLO[livello - 1] : '',
                     classeLivello: livello ? LIVELLI[livello - 1] : 'locked',
                     prossima, progresso, nota, sblocco,
+                    attuale: def.attuale ? def.attuale(t) : null,      // il numero di adesso, quando il badge conta un massimo (l'Elo Peak: il picco non è l'Elo di oggi)
                     immagine: immagineDi(def, livello)
                 };
             });
@@ -159,7 +160,7 @@
                 livello: b.livello, classe: b.livello ? LIVELLI[b.livello - 1] : 'locked', bloccato: b.livello === 0, completo,
                 etichetta: def.etichetta || maiuscola(b.unita), suffisso,
                 livelli,
-                numeri: [['Level', b.livello ? b.livelloNome : 'None yet'], ['Now', `${arrotonda(b.valore)}${suffisso}`]],
+                numeri: [['Level', b.livello ? b.livelloNome : 'None yet'], ['Now', `${arrotonda(b.attuale != null ? b.attuale : b.valore)}${suffisso}`]],
                 barra, frase
             };
         }

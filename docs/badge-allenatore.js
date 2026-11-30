@@ -73,7 +73,7 @@
           valore: c => formatiForti(c.g), immagini: perLivelli('badge-allenatore-formatmaster-{l}.png') },
         { id: 'elopeak', nome: 'Elo Peak', icona: '📊', unita: 'peak Elo', soglie: [1140, 1190, 1240, 1280], partenza: 1000,
           descrizione: 'The highest Elo you have ever reached.',
-          valore: c => num(c.g.eloPicco), immagini: perLivelli('badge-allenatore-elopeak-{l}.png') },
+          valore: c => num(c.g.eloPicco), attuale: c => (c.g.elo == null ? null : num(c.g.elo)), immagini: perLivelli('badge-allenatore-elopeak-{l}.png') },
         { id: 'collector', nome: 'Collector', icona: '🔎', unita: 'different Pokémon used', soglie: [80, 160, 280, 450],
           descrizione: 'Different Pokémon species you have brought into battle.',
           valore: c => num(c.specie), immagini: perLivelli('badge-allenatore-collector-{l}.png') }
