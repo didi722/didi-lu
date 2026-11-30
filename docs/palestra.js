@@ -245,14 +245,17 @@
      * Pokémon in campo della palestra e le abilità (Intimidate...) non possono abbassarli, le mosse sì.
      * Prima dell'effetto scrive nel log una riga che lo annuncia ("GYM ADVANTAGE: ..."), così chi sfida non se lo perde: `nome` è il nome della palestra.
      */
-    function applica(battle, vantaggio, lato = 'p2', nome = '') {
+    function applica(battle, vantaggio, lato = 'p2', nome = '', opzioni = {}) {
         const v = typeof vantaggio === 'string' ? perId(vantaggio) : vantaggio;
         if (!battle || !v) return { ok: false };
         const side = battle.sides.find(s => s.id === lato);
         const attivi = side ? side.active.filter(p => p && !p.fainted) : [];
         const fonte = attivi[0];
         if (!fonte) return { ok: false };
-        const annuncia = () => battle.add('-message', `${v.icona || '🏟️'} GYM ADVANTAGE${nome ? ` · ${String(nome).replace(/[|\r\n]+/g, ' ')}'s gym` : ''}: ${v.nome}! ${testoAnnuncio(v, battle.gen)}`);
+        // `opzioni.formato`: l'effetto è una regola del formato (vale per tutti, in ogni partita di quel formato), non un vantaggio di una palestra
+        const annuncia = () => battle.add('-message', opzioni.formato
+            ? `${v.icona || '🏟️'} FORMAT RULE: ${v.nome}! ${testoAnnuncio(v, battle.gen)}`
+            : `${v.icona || '🏟️'} GYM ADVANTAGE${nome ? ` · ${String(nome).replace(/[|\r\n]+/g, ' ')}'s gym` : ''}: ${v.nome}! ${testoAnnuncio(v, battle.gen)}`);
         if (v.tipo === 'boost') {
             // i boost arrivano a ogni Pokémon della palestra che entra in campo (proteggi li installa); qui, se non c'era ancora, ai due d'apertura
             if (!battle.gymBoostAttivo) { proteggi(battle, v, lato, nome); battle.gymAnnuncia(); for (const p of attivi) boostaIngresso(battle, v, p); }
@@ -291,6 +294,49 @@
             side.removeSideCondition = id => (String(id).replace(/[^a-z0-9]/gi, '').toLowerCase() === cond ? false : togli(id));
         }
         return { ok: true };
+    }
+
+    // ---------------------------------------------------------------- gli effetti di campo come regola di un formato
+    // Un formato (regolamenti/<id>.campoFisso: lista di id) può tenere fisso per tutta la partita un meteo, un terreno e/o il Trick Room: gli stessi effetti dei vantaggi
+    // di campo della palestra, ma per tutti e due i lati e in ogni partita di quel formato (online, amichevoli, contro la CPU). Il Tailwind (di un lato solo) e i boost non ci sono.
+    const CAMPI_FORMATO = VANTAGGI.filter(v => v.tipo === 'campo' && v.dove !== 'lato');
+    const ORDINE_CAMPO = ['meteo', 'terreno', 'campo'];
+
+    /** Gli id validi di `regolamento.campoFisso` (lista o oggetto di Firebase), al massimo uno per meteo, uno per terreno e il Trick Room, in quest'ordine */
+    function campiDelRegolamento(regolamento) {
+        const grezzo = regolamento && regolamento.campoFisso;
+        const lista = Array.isArray(grezzo) ? grezzo : (grezzo && typeof grezzo === 'object' ? Object.values(grezzo) : (typeof grezzo === 'string' ? [grezzo] : []));
+        const scelti = {};
+        for (const id of lista) {
+            const v = CAMPI_FORMATO.find(c => c.id === String(id));
+            if (v && !scelti[v.dove]) scelti[v.dove] = v.id;
+        }
+        return ORDINE_CAMPO.map(d => scelti[d]).filter(Boolean);
+    }
+
+    /** I campi fissi del formato che esistono nella generazione `gen` (nel Gen 4 non c'è il terreno...) */
+    function campiPer(ids, gen) {
+        return (ids || []).filter(id => { const v = perId(id); return v && v.gen <= (Number(gen) || 9); });
+    }
+
+    /**
+     * Da chiamare su una Battle appena creata, prima che entrino i giocatori: al turno 1 (a Pokémon in campo) applica i campi fissi del formato. Vale uguale sul server
+     * (che ricostruisce la partita a ogni scelta) e nel simulatore del browser. Con la lista vuota non fa niente.
+     */
+    function agganciaCampoFormato(battle, ids) {
+        const lista = Array.isArray(ids) ? ids.filter(id => perId(id)) : [];
+        if (!battle || !lista.length || typeof battle.endTurn !== 'function') return;
+        const originale = battle.endTurn.bind(battle);
+        let fatto = false;
+        battle.endTurn = function () {
+            if (!fatto && this.turn === 0) {
+                fatto = true;
+                for (const id of lista) {
+                    try { applica(this, id, 'p1', '', { formato: true }); } catch (errore) { /* un effetto che non parte non ferma la partita */ }
+                }
+            }
+            return originale();
+        };
     }
 
     /**
@@ -351,5 +397,5 @@
         };
     }
 
-    return { TAPPE, VANTAGGI, perId, vantaggiPer, generazioneDi, eDoppio, tappeDi, pianoAllenamento, urlAllenamento, problemi, nuovaSfida, avanza, azzera, finita, chiaveSfida, leggiSfida, salvaSfida, applica, proteggi, condizioniFisse, testoAnnuncio, temaPalestra, aspettoCapo, urlMusica };
+    return { TAPPE, VANTAGGI, CAMPI_FORMATO, campiDelRegolamento, campiPer, agganciaCampoFormato, perId, vantaggiPer, generazioneDi, eDoppio, tappeDi, pianoAllenamento, urlAllenamento, problemi, nuovaSfida, avanza, azzera, finita, chiaveSfida, leggiSfida, salvaSfida, applica, proteggi, condizioniFisse, testoAnnuncio, temaPalestra, aspettoCapo, urlMusica };
 });

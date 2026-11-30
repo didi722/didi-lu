@@ -12,6 +12,7 @@ Il sito oggi calcola e scrive dal browser anche i risultati (`risultati-match.js
 Non cambia nulla di quello che il sito fa oggi; chiude i buchi che non servono a nessuna pagina:
 - `users`: lo legge solo il proprietario (e l'admin per la lista); lo scrive solo l'admin (via l'escalation ad admin).
 - `regolamenti` (formati) e `settings`: scrittura solo admin.
+- `regolamenti/<id>/campoFisso` (nessuna regola nuova, **serve il deploy delle Functions**): lista facoltativa di id di effetti di campo che il formato tiene fissi per tutta la partita, per tutti e due i lati: `rain`, `sun`, `sand`, `snow` (un solo meteo), `electric`, `grassy`, `psychic`, `misty` (un solo terreno), `trickroom`. Si imposta da Formats (*Locked weather / terrain / Trick Room*), non nei formati Random. Il server la copia in `partite/<id>/info/campoFisso` e nello stato di ogni set (`partiteServer/<id>/corrente/campoFisso`) e la applica al turno 1 (`functions/palestra.js`, copia di `docs/palestra.js`); contro la CPU la applica il simulatore del browser. Ogni effetto esce nel log come `FORMAT RULE: ...`.
 - `pushTokens`, `notifiche`, `partite/*/privato`: ora davvero privati. L'admin può leggere/scrivere `notifiche` (serve a "Delete season", che pulisce le notifiche).
 - `partite`: lettura solo da loggati (come già scritto), scrittura solo della `presenza`; il resto lo scrive il server.
 - `wallet` (le monete): ognuno legge solo il proprio, nessuno lo scrive dal sito. **Senza queste regole il negozio non è sicuro**: oggi chiunque sia loggato può scrivere ovunque, quindi anche darsi monete.

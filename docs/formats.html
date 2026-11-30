@@ -27,6 +27,7 @@
 <script src="temi.js"></script>
 <script src="menu-sito.js"></script>
 <script src="formato-random.js"></script>
+<script src="palestra.js"></script>
 <script src="cosmetici.js"></script>
     <!-- Il sito come app: manifest, icona, aspetto da app (app.css) e barra in basso (app.js) -->
     <meta name="theme-color" content="#000000">
@@ -154,6 +155,37 @@
                     </label>
                 </div>
             </div>
+
+            <!-- Effetti di campo fissi: restano per tutta la partita e nessuno li può togliere o cambiare (come i vantaggi di campo delle palestre) -->
+            <div class="format-input-row" id="row-campo-fisso">
+                <div class="format-input-group flex-1">
+                    <label for="format-meteo-fisso">LOCKED WEATHER</label>
+                    <select id="format-meteo-fisso">
+                        <option value="">None</option>
+                        <option value="rain">🌧️ Rain</option>
+                        <option value="sun">☀️ Harsh sunlight</option>
+                        <option value="sand">🏜️ Sandstorm</option>
+                        <option value="snow">❄️ Snow / Hail (Gen 8 and before)</option>
+                    </select>
+                </div>
+                <div class="format-input-group flex-1">
+                    <label for="format-terreno-fisso">LOCKED TERRAIN</label>
+                    <select id="format-terreno-fisso">
+                        <option value="">None</option>
+                        <option value="electric">⚡ Electric Terrain</option>
+                        <option value="grassy">🌿 Grassy Terrain</option>
+                        <option value="psychic">🔮 Psychic Terrain</option>
+                        <option value="misty">🌫️ Misty Terrain</option>
+                    </select>
+                </div>
+                <div class="format-input-group flex-1" style="justify-content: center;">
+                    <label for="format-trickroom-fisso" class="fmt-spunta">
+                        <input type="checkbox" id="format-trickroom-fisso">
+                        <span>🌀 LOCKED TRICK ROOM</span>
+                    </label>
+                </div>
+            </div>
+            <p class="fmt-nota-campo" id="nota-campo-fisso">Locked effects are on from turn 1 to the end of every battle in this format, for both sides. Nobody can change or end them (no new weather, no second Trick Room). Effects that did not exist yet in the format's generation are skipped.</p>
 
             <div id="section-random" class="format-conditional-section" style="display: none;">
                 <h3>RANDOM BATTLE</h3>
@@ -607,6 +639,16 @@ function popolaFormatiRandom() {
     FormatoRandom.FORMATI.forEach(f => select.add(new Option(f.nome, f.id)));
 }
 
+// Riempie le tre scelte degli effetti di campo fissi dal regolamento (o le svuota se `formato` è null)
+function impostaCampoFisso(formato) {
+    const scelti = formato && typeof Palestra !== 'undefined' ? Palestra.campiDelRegolamento(formato) : [];
+    const di = dove => (scelti.find(id => (Palestra.perId(id) || {}).dove === dove)) || '';
+    const meteo = document.getElementById('format-meteo-fisso'), terreno = document.getElementById('format-terreno-fisso'), tr = document.getElementById('format-trickroom-fisso');
+    if (meteo) meteo.value = di('meteo');
+    if (terreno) terreno.value = di('terreno');
+    if (tr) tr.checked = !!di('campo');
+}
+
 function gestisciCambioTipoFormato(tipo) {
     const sezioneVGC = document.getElementById('section-official-vgc');
     const sezioneCustom = document.getElementById('section-custom-rules');
@@ -620,6 +662,7 @@ function gestisciCambioTipoFormato(tipo) {
     if (sezioneRandom) sezioneRandom.style.display = 'none';
     // in un formato Random non c'è da validare nulla e le meccaniche le decide Showdown: la riga non serve
     if (rigaShowdown) rigaShowdown.style.display = tipo === 'random' ? 'none' : '';
+    for (const id of ['row-campo-fisso', 'nota-campo-fisso']) { const e = document.getElementById(id); if (e) e.style.display = tipo === 'random' ? 'none' : ''; }
 
     if (tipo === 'random') {
         popolaFormatiRandom();
@@ -1295,6 +1338,12 @@ async function salvaNuovoFormato() {
         showdownFormat: fShowdownFormat ? fShowdownFormat.value.trim() : "",    // 🆕 Stringa ID showdown
         createdAt: new Date().toISOString()
     };
+    // effetti di campo fissi (non nei formati Random): un meteo, un terreno e/o il Trick Room per tutta la partita
+    if (tipoFormato !== 'random') {
+        const campi = [document.getElementById('format-meteo-fisso')?.value, document.getElementById('format-terreno-fisso')?.value,
+            document.getElementById('format-trickroom-fisso')?.checked ? 'trickroom' : ''].filter(Boolean);
+        if (campi.length) payload.campoFisso = campi;
+    }
 
     // 4. RACCOLTA DATI CONDIZIONALE + VALIDAZIONE RIGIDA DEI CAMPI OBBLIGATORI
     if (tipoFormato === 'random') {
@@ -1456,6 +1505,7 @@ async function salvaNuovoFormato() {
         if (fName) fName.value = "";
         if (fDesc) fDesc.value = "";
         if (fGenMechanics) fGenMechanics.checked = false; // 🆕 Reset spunta
+        impostaCampoFisso(null);
         if (fShowdownFormat) fShowdownFormat.value = "";   // 🆕 Reset testo
 
         if (typeof caricaEVisualizzaFormati === 'function') caricaEVisualizzaFormati();
@@ -2026,6 +2076,7 @@ function apriModaleModificaFormato(id, dataJsonB64) {
     if (fGenMechanics) {
       fGenMechanics.checked = Boolean(formato.generationalMechanics);
     }
+    impostaCampoFisso(formato);
 
     // 🆕 Popolamento casella di testo Showdown Format
     if (fShowdownFormat) {
@@ -2265,6 +2316,8 @@ async function apriModaleFormato(formatName, playersEncoded, formatDataEncoded =
             }
 
             caselle += riquadro('Gen Mechanics', valore(formatoDati.generationalMechanics ? 'Enabled' : 'Disabled', formatoDati.generationalMechanics ? 'fmt-si' : 'fmt-no'));
+            const campiFissi = Palestra.campiDelRegolamento(formatoDati).map(id => Palestra.perId(id));
+            if (campiFissi.length) caselle += riquadro('Locked Field Effects', valore(campiFissi.map(c => `${c.icona} ${c.nome}`).join(' · ')));
 
             blocksHtml += `<div class="fmt-griglia">${caselle}</div>`;
         }

@@ -27,8 +27,9 @@ if (typeof globalThis.global === 'undefined') globalThis.global = globalThis;
 //   'errore'    (lato, messaggio)   scelta non valida
 //   'fine'      ({ vincitore })     nome del vincitore, null se pareggio
 export class BattagliaLocale {
-    constructor({ formato, p1, p2, vantaggio = null }) {
+    constructor({ formato, p1, p2, vantaggio = null, campoFisso = [] }) {
         this.formato = formato;
+        this.campoFisso = campoFisso || [];      // gli effetti di campo che il formato tiene fissi per tutta la partita (palestra.js, campiDelRegolamento)
         this.vantaggio = vantaggio;           // { id, lato }: un vantaggio della palestra (palestra.js), applicato prima del turno 1
         this.giocatori = { p1, p2 };          // { nome, team } — team in formato export o array di set
         this.righeLog = [];                    // log pubblico completo (servirà per il replay)
@@ -57,8 +58,10 @@ export class BattagliaLocale {
         const g1 = { name: this.giocatori.p1.nome, team: impacchettaTeam(this.giocatori.p1.team) };
         const g2 = { name: this.giocatori.p2.nome, team: impacchettaTeam(this.giocatori.p2.team) };
 
+        this.streams.omniscient.write(`>start ${JSON.stringify(spec)}`);
+        // i campi fissi del formato si agganciano appena esiste la Battle, prima che entrino i giocatori (la partita parte alla seconda ">player")
+        if (this.campoFisso.length && self.Palestra && flusso.battle) self.Palestra.agganciaCampoFormato(flusso.battle, this.campoFisso);
         this.streams.omniscient.write(
-            `>start ${JSON.stringify(spec)}\n` +
             `>player p1 ${JSON.stringify(g1)}\n` +
             `>player p2 ${JSON.stringify(g2)}`
         );

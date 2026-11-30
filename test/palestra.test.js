@@ -141,7 +141,7 @@ test('applica: nel simulatore vero gli effetti partono prima del turno 1 (meteo,
 
 test('cablaggio: motore (vantaggio prima del turno 1), battle.html?cpu=1&palestra=…, tappa dal Box di chi la tiene, tasti sulla card e nel profilo, pagina di impostazione e sfida', () => {
     const mb = leggi('docs', 'motore-battaglia.js');
-    assert.match(mb, /constructor\(\{ formato, p1, p2, vantaggio = null \}\)/);
+    assert.match(mb, /constructor\(\{ formato, p1, p2, vantaggio = null(?:, campoFisso = \[\])? \}\)/);
     assert.match(mb, /if \(!fatto && this\.turn === 0\) \{/);
     assert.match(mb, /self\.Palestra\.applica\(this, v\.id, v\.lato \|\| 'p2', v\.nome \|\| ''\)/);
     assert.match(mb, /if \(this\.vantaggio\) this\._preparaVantaggio\(flusso\.battle\);/);
@@ -178,7 +178,7 @@ test('cablaggio: motore (vantaggio prima del turno 1), battle.html?cpu=1&palestr
     assert.match(leggi('docs', 'palestra.html'), /<script src="sprites\/indice\.js"><\/script>\s*<script src="sprite-pkm\.js"><\/script>\s*<script src="pagina-pubblica\.js"><\/script>\s*<script src="cosmetici\.js"><\/script>\s*<script src="altezze-pkm\.js"><\/script>\s*<script src="xbr\.js"><\/script>\s*<script src="gif-frames\.js"><\/script>\s*<script src="sprite-nitido\.js"><\/script>\s*<script src="scala-pkm\.js"><\/script>\s*<script src="palestra\.js">/);
     assert.match(leggi('docs', 'style-palestra.css'), /\.pal-percorso \{/);
     // vantaggio di campo fisso: il campo mostra "all battle" invece dei turni
-    assert.match(bu, /permanenti: cpu && cpu\.palestra \? self\.Palestra\.condizioniFisse\(cpu\.palestra\.vantaggio\) : \[\]/);
+    assert.match(bu, /permanenti: \[\.\.\.\(cpu && cpu\.palestra \? self\.Palestra\.condizioniFisse\(cpu\.palestra\.vantaggio\) : \[\]\)/);
     assert.match(leggi('docs', 'battle-extra.js'), /S\.permanenti\.has\(idDi\(battle\.weather\)\) \? ALL_BATTLE/);
     assert.match(mb, /self\.Palestra\.proteggi\(battle, v\.id, v\.lato \|\| 'p2', v\.nome \|\| ''\)/, 'la protezione dei boost parte prima dei Pokémon d\'apertura');
     assert.match(leggi('docs', 'palestra.html'), /<script src="palestra\.js"><\/script>\s*<script src="palestra-stat\.js"><\/script>\s*<script src="cpu-conoscenza\.js"><\/script>\s*<script src="cpu-memoria\.js"><\/script>\s*<script src="cpu-copione\.js"><\/script>\s*<script src="cpu-personalita\.js"><\/script>\s*<script src="palestra-ui\.js"><\/script>/);
