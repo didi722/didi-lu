@@ -174,16 +174,11 @@
         </div>
     </div>
 
-   <div id="elo-modal" style="display: none; position: fixed; z-index: 99999; left: 0; top: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.2); backdrop-filter: blur(4px); align-items: center; justify-content: center;">
-    <div style="width: 90%; max-width: 600px; position: relative; padding: 20px 10px 10px 10px;">
-        
-        <span id="close-elo-modal" style="position: absolute; top: -10px; right: 0px; font-size: 24px; font-weight: bold; font-family: Josefin Sans, sans-serif; cursor: pointer; user-select: none; background: #fff; border: 3px solid var(--nb-ink, #000); width: 35px; height: 35px; display: none; align-items: center; justify-content: center; box-shadow: calc(3px * var(--nb-kx, 1)) calc(3px * var(--nb-ky, 1)) calc(8px * var(--nb-bk, 0)) var(--nb-shcol, #000); z-index: 10;">&times;</span>
-        
-        <div id="elo-badge-title" style="display: inline-block; color: white; background: black; border: 3px solid var(--nb-ink, #000); box-shadow: 8px 8px 0px rgba(0,0,0,0.3); padding: 12px 36px; font-family: 'Josefin Sans', sans-serif; font-size: 2rem; font-weight: bold; text-transform: uppercase; position: absolute; top: -40px; left: 25px; z-index: 5; transform: rotate(-1.5deg);">
-            <span id="elo-modal-title">Progressione ELO</span>
-        </div>
-        
-        <div style="width: 100%; height: 320px; position: relative; background-color: #fff; border: 4px solid var(--nb-ink, #000); box-shadow: calc(8px * var(--nb-kx, 1)) calc(8px * var(--nb-ky, 1)) calc(20px * var(--nb-bk, 0)) var(--nb-shcol, #000); padding: 25px 15px 15px 15px; box-sizing: border-box;">
+   <div id="elo-modal" class="elo-modal" style="display: none;">
+    <div class="elo-modal-dentro">
+        <span id="close-elo-modal" class="elo-chiudi">&times;</span>
+        <div id="elo-badge-title" class="elo-titolo"><span id="elo-modal-title">Progressione ELO</span></div>
+        <div class="elo-grafico">
             <canvas id="realEloChartInstance"></canvas>
         </div>
     </div>
@@ -816,17 +811,22 @@ async function mostraGraficoElo(playerName) {
         // Render Chart.js
         const canvas = document.getElementById('realEloChartInstance');
         const ctx = canvas.getContext('2d');
+        // i colori sono quelli del tema scelto (stesse variabili --nb-* della pagina)
+        const tema = getComputedStyle(document.documentElement);
+        const colore = (nome, vuoto) => (tema.getPropertyValue(nome) || '').trim() || vuoto;
+        const inchiostro = colore('--nb-ink', '#000'), giallo = colore('--nb-giallo', '#ffde4d'), verde = colore('--nb-verde', '#4ade80');
+        const caratteri = colore('--nb-font-titoli', "'Josefin Sans', sans-serif");
         window.eloChartInstance = new Chart(ctx, {
             type: 'line',
             data: {
                 labels: labels,
                 datasets: [{
                     data: dataElo,
-                    borderColor: '#000000',
+                    borderColor: inchiostro,
                     borderWidth: 3.5,
-                    backgroundColor: 'rgba(74, 222, 128, 0.2)',
-                    pointBackgroundColor: '#ffde4d',
-                    pointBorderColor: '#000000',
+                    backgroundColor: `color-mix(in srgb, ${verde} 20%, transparent)`,
+                    pointBackgroundColor: giallo,
+                    pointBorderColor: inchiostro,
                     pointBorderWidth: 2,
                     pointRadius: 6,
                     tension: 0
@@ -836,8 +836,8 @@ async function mostraGraficoElo(playerName) {
                 responsive: true,
                 maintainAspectRatio: false,
                 scales: {
-                    y: { ticks: { color: '#000', font: { weight: 'bold', family: 'Josefin Sans, sans-serif' } }, grid: { display: false } },
-                    x: { ticks: { color: '#000', font: { weight: 'bold', family: 'Josefin Sans, sans-serif' } }, grid: { display: false } }
+                    y: { ticks: { color: inchiostro, font: { weight: 'bold', family: caratteri } }, grid: { display: false } },
+                    x: { ticks: { color: inchiostro, font: { weight: 'bold', family: caratteri } }, grid: { display: false } }
                 },
                 plugins: { legend: { display: false } }
             }
