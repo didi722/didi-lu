@@ -102,8 +102,10 @@
                 const livello = conta ? livelloDi(valore, def.soglie) : 0;
                 const prossima = livello >= def.soglie.length ? null : def.soglie[livello];
                 // quanta strada è fatta verso il prossimo traguardo: è la barra dei numeri "2 / 3" (da `partenza`, di solito zero)
+                // se il badge conta un massimo (l'Elo Peak) la barra mostra il numero di adesso: sotto una soglia già presa il badge resta, la meta è la prossima
+                const corrente = def.attuale && def.attuale(t) != null ? def.attuale(t) : valore;
                 const progresso = sblocco ? tra01(sblocco.valore / sblocco.serve)
-                    : prossima == null ? 1 : tra01((valore - num(def.partenza)) / (prossima - num(def.partenza)));
+                    : prossima == null ? 1 : tra01((corrente - num(def.partenza)) / (prossima - num(def.partenza)));
                 return {
                     id: def.id, nome: def.nome, icona: def.icona, descrizione: def.descrizione, unita: def.unita,
                     soglie: def.soglie.slice(), valore, livello,
@@ -151,7 +153,8 @@
                 barra = { etichetta: maiuscola(b.sblocco.etichetta), valore: b.sblocco.valore, obiettivo: b.sblocco.serve, partenza: 0, suffisso: '' };
                 frase = `Counts after ${b.sblocco.serve} ${b.sblocco.etichetta} (${b.sblocco.valore} so far).`;
             } else if (!completo) {
-                barra = { etichetta: def.etichetta || maiuscola(b.unita), valore: arrotonda(b.valore), obiettivo: b.prossima, partenza: num(def.partenza), suffisso };
+                const conAttuale = b.attuale != null;
+                barra = { etichetta: conAttuale ? (def.etichettaAttuale || maiuscola(b.unita)) : (def.etichetta || maiuscola(b.unita)), valore: arrotonda(conAttuale ? b.attuale : b.valore), obiettivo: b.prossima, partenza: num(def.partenza), suffisso };
                 // l'unità sta già sulla barra: qui solo quanto manca (per percentuali ed Elo, il traguardo)
                 frase = suffisso || def.partenza ? `Reach ${b.prossima}${suffisso} to unlock ${prossimo}.` : `${Math.max(arrotonda(b.prossima - b.valore), 0)} more to unlock ${prossimo}.`;
             }
@@ -160,7 +163,7 @@
                 livello: b.livello, classe: b.livello ? LIVELLI[b.livello - 1] : 'locked', bloccato: b.livello === 0, completo,
                 etichetta: def.etichetta || maiuscola(b.unita), suffisso,
                 livelli,
-                numeri: [['Level', b.livello ? b.livelloNome : 'None yet'], ['Now', `${arrotonda(b.attuale != null ? b.attuale : b.valore)}${suffisso}`]],
+                numeri: [['Level', b.livello ? b.livelloNome : 'None yet'], b.attuale != null ? ['Peak', `${arrotonda(b.valore)}${suffisso}`] : ['Now', `${arrotonda(b.valore)}${suffisso}`]],
                 barra, frase
             };
         }

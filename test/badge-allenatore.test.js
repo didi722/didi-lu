@@ -264,13 +264,21 @@ test('scheda: il testo "cosa manca" e le etichette sono quelli di sempre (la sch
     assert.match(dom.frase, /Counts after 120 matches played/);
 });
 
-test('Elo Peak: "Now" è l\'Elo di adesso, non il picco (la barra e le soglie restano sul picco)', () => {
+test('Elo Peak: la barra mostra l\'Elo di adesso, il numero "Peak" è il picco; sotto una soglia già presa il badge resta e la meta è la successiva', () => {
     const r = BA.calcola(risultato(giocatore({ eloPicco: 1175, elo: 1102 })), 'didi');
-    const d = BA.scheda(r.find(b => b.id === 'elopeak'));
-    assert.deepEqual(d.numeri, [['Level', 'Bronze'], ['Now', '1102']]);
-    assert.equal(d.barra.valore, 1175, 'la barra mostra il picco');
+    const b = r.find(x => x.id === 'elopeak');
+    const d = BA.scheda(b);
+    assert.equal(b.livello, 1, 'Bronzo preso col picco');
+    assert.deepEqual(d.numeri, [['Level', 'Bronze'], ['Peak', '1175']]);
+    assert.equal(d.barra.valore, 1102, 'la barra mostra l\'Elo di adesso');
+    assert.equal(d.barra.etichetta, 'Elo');
+    assert.equal(d.barra.obiettivo, 1190, 'la meta è la soglia dopo quelle prese');
     assert.match(d.frase, /Reach 1190/);
+    assert.ok(Math.abs(b.progresso - (1102 - 1000) / (1190 - 1000)) < 1e-9, 'la barra segue l\'Elo attuale');
+    // sotto la soglia del bronzo (1140) l'Elo attuale non toglie il badge
+    const sotto = BA.calcola(risultato(giocatore({ eloPicco: 1175, elo: 1050 })), 'didi').find(x => x.id === 'elopeak');
+    assert.equal(sotto.livello, 1);
     // senza un Elo attuale si ricade sul picco
-    const s = BA.scheda(BA.calcola(risultato(giocatore({ eloPicco: 1175, elo: null })), 'didi').find(b => b.id === 'elopeak'));
-    assert.deepEqual(s.numeri[1], ['Now', '1175']);
+    const senza = BA.scheda(BA.calcola(risultato(giocatore({ eloPicco: 1175, elo: null })), 'didi').find(x => x.id === 'elopeak'));
+    assert.deepEqual(senza.numeri[1], ['Now', '1175']);
 });
