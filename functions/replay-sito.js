@@ -472,6 +472,41 @@ ${barreSalute('.palco')}
 .palco .has-tooltip, .palco .tooltips { pointer-events: none; cursor: default; }
 #tooltipwrapper { display: none !important; }
 
+/* ---------- Il tema scelto da chi guarda (matches.html lo manda: messaggio "replay-tema") ----------
+   Senza messaggio (replay aperto da solo) resta l'aspetto Neubrutal di sopra. Con il messaggio <html> prende data-tema-sito e le variabili --nb-* del sito: angoli, ombre,
+   inclinazioni, colori e (con il foglio dei caratteri del tema) i caratteri seguono quelli scelti dal giocatore. */
+html[data-tema-sito] {
+    --inchiostro: var(--nb-ink); --carta: var(--nb-carta); --crema: var(--nb-carta); --ambra: var(--nb-giallo);
+    --conferma: var(--nb-verde); --pericolo: var(--nb-rosso);
+}
+html[data-tema-sito] :is(.btn, .btn-avvio, .esito-card, .esito-card h2, .comandi-replay, .tasto, .barra-turni, .replay-nome, .replay-info span, .campo-voce,
+    .replay-cornice, .cronaca.battle-log, .velo-avvio p, .cronaca h2.battle-history, .palco .seeking strong) { border-radius: var(--nb-raggio, 0px); }
+html[data-tema-sito] .barra-turni { overflow: hidden; }
+html[data-tema-sito] .replay-cornice { box-shadow: var(--nb-sh-l); }
+html[data-tema-sito] .replay-nome { box-shadow: var(--nb-sh-m); transform: rotate(calc(-3deg * var(--nb-rot, 1))); }
+html[data-tema-sito] .replay-nome.p2 { transform: rotate(calc(3deg * var(--nb-rot, 1))); }
+html[data-tema-sito] .cronaca.battle-log { box-shadow: var(--nb-sh-8); }
+html[data-tema-sito] .cronaca h2.battle-history { box-shadow: var(--nb-sh-s); transform: rotate(calc(-1.5deg * var(--nb-rot, 1))); }
+html[data-tema-sito] .btn { --tilt: calc(-1.5deg * var(--nb-rot, 1)); box-shadow: var(--nb-sh-4); }
+html[data-tema-sito] .btn:hover { box-shadow: var(--nb-sh-8); }
+html[data-tema-sito] .btn:active { box-shadow: none; }
+html[data-tema-sito] .velo-avvio .btn-avvio { --tilt: calc(-3deg * var(--nb-rot, 1)); box-shadow: var(--nb-sh-8); }
+html[data-tema-sito] .velo-avvio .btn-avvio:hover { box-shadow: var(--nb-sh-l); }
+html[data-tema-sito] .velo-avvio p { transform: rotate(calc(2deg * var(--nb-rot, 1))); }
+html[data-tema-sito] .esito-card { box-shadow: var(--nb-sh-l); transform: rotate(calc(-2deg * var(--nb-rot, 1))); animation-name: esitoEntraTema; }
+html[data-tema-sito] .esito-card h2 { box-shadow: var(--nb-sh-titolo); transform: rotate(calc(-2deg * var(--nb-rot, 1))); }
+@keyframes esitoEntraTema {
+    from { opacity: 0; transform: rotate(calc(-2deg * var(--nb-rot, 1))) scale(.9) translateY(12px); }
+    to   { opacity: 1; transform: rotate(calc(-2deg * var(--nb-rot, 1))) scale(1) translateY(0); }
+}
+html[data-tema-sito] .comandi-replay { box-shadow: var(--nb-sh-m); transform: translateX(-50%) rotate(calc(-1deg * var(--nb-rot, 1))); }
+html[data-tema-sito] .tasto { --tilt: calc(-2deg * var(--nb-rot, 1)); box-shadow: var(--nb-sh-s); }
+html[data-tema-sito] .tasto:nth-child(even) { --tilt: calc(1.5deg * var(--nb-rot, 1)); }
+html[data-tema-sito] .tasto:hover { box-shadow: var(--nb-sh-4); }
+html[data-tema-sito] .tasto:active { box-shadow: none; }
+html[data-tema-sito] .campo-voce { box-shadow: var(--nb-sh-s); transform: rotate(calc(1.5deg * var(--nb-rot, 1))); }
+html[data-tema-sito] .campo-voce:nth-child(even) { transform: rotate(calc(-1.2deg * var(--nb-rot, 1))); }
+
 @media (prefers-reduced-motion: reduce) {
     .btn, .tasto, .comandi-replay { transition: none; }
     .esito-card { animation: none; }
@@ -952,11 +987,27 @@ ${barreSalute('.palco')}
         };
         window.addEventListener('message', e => {
             if (e.source !== window.parent || !e.data || typeof e.data !== 'object') return;
-            if (e.data.tipo === 'replay-comandi-fuori') document.documentElement.classList.add('comandi-fuori');
+            if (e.data.tipo === 'replay-tema') applicaTemaSito(e.data);
+            else if (e.data.tipo === 'replay-comandi-fuori') document.documentElement.classList.add('comandi-fuori');
             else if (e.data.tipo === 'replay-campo-fuori') { document.documentElement.classList.add('campo-fuori'); inviaCampo(ultimeVoci); }
             else if (e.data.tipo === 'replay-comando' && e.data.comando === 'turno') vaiATurno(Number(e.data.valore));
             else if (e.data.tipo === 'replay-comando' && Object.prototype.hasOwnProperty.call(COMANDI, e.data.comando)) COMANDI[e.data.comando]();
         });
+        // il tema del giocatore: si chiede alla pagina che contiene il replay (se non risponde resta l'aspetto di sempre)
+        function applicaTemaSito(dati) {
+            const radice = document.documentElement;
+            const variabili = dati.variabili && typeof dati.variabili === 'object' ? dati.variabili : {};
+            for (const nome of Object.keys(variabili)) {
+                if (/^--nb-[a-z0-9-]+$/.test(nome) && typeof variabili[nome] === 'string' && variabili[nome].length < 300) radice.style.setProperty(nome, variabili[nome]);
+            }
+            if (typeof dati.caratteri === 'string' && /^https?:\/\/[^\s"'<>]+\.css$/.test(dati.caratteri) && !document.getElementById('tema-caratteri')) {
+                const l = document.createElement('link');
+                l.id = 'tema-caratteri'; l.rel = 'stylesheet'; l.href = dati.caratteri;
+                document.head.appendChild(l);
+            }
+            radice.setAttribute('data-tema-sito', String(dati.tema || '1').replace(/[^a-z0-9-]/gi, '').slice(0, 20) || '1');
+        }
+        if (window.parent && window.parent !== window) { try { window.parent.postMessage({ tipo: 'replay-tema-chiedi' }, '*'); } catch (e) { /* la pagina non ascolta */ } }
         ultimoAvviso = '';
         aggiornaComandi();
         barra.addEventListener('keydown', e => {
