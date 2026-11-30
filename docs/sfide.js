@@ -53,6 +53,7 @@
         vistePendenti: new Set(), // "stagione/idSfida" mie viste in attesa in questa sessione
         inPartenza: false,
         nonLettePrima: 0,
+        turni: {},                // idPartita → { link, tag, contro, lato, scelto, refs }: partite mie dove l'avversario ha già mosso (vedi 'Tocca a te')
         battagliePrima: 0,
         mvp: {},                  // id → stagione in cui votare l'MVP (vedi la sezione MVP)
         posta: { uid: '', voci: [], lette: {}, pronte: { voci: false, lette: false }, locali: new Set(), nascoste: {}, nascosteLocali: new Set(), ascolti: [], digestSpento: false },   // la posta del campanello (vedi la sezione 7c)
@@ -449,7 +450,65 @@
         });
     }
 
+
+    // -----------------------------------------------------
+    // 7d. "Your turn": l'avversario ha mosso e io no (solo avviso nella campanella e nel titolo della scheda, niente scritto nel database)
+    // -----------------------------------------------------
+    // Le partite online mie ancora aperte: quelle di stagione (battle.html) e le amichevoli accettate. L'id è quello di partite/{id} (come lo crea il server).
+    function partiteMie() {
+        const lista = [];
+        if (!S.ioId) return lista;
+        for (const b of elencoStagioni().flatMap(battaglieInCorso)) {
+            if (b.gioco) lista.push({ id: `${b.stagione}__${b.id}__m${b.n}`, link: linkBattaglia(b.stagione, b.id, b.n), tag: b.i.categoria, contro: b.avversario });
+        }
+        for (const D of elencoStagioni().filter(x => x.amichevole)) {
+            for (const [id, s] of Object.entries(D.sfide)) {
+                if (s?.stato === 'accettata' && (s.daId === S.ioId || s.aId === S.ioId) && Date.now() - (s.risposta || 0) < SEI_ORE) {
+                    lista.push({ id: `amichevole__${id}`, link: linkAmichevole(id), tag: 'Friendly', contro: s.daId === S.ioId ? s.a : s.da });
+                }
+            }
+        }
+        return lista;
+    }
+
+    function chiudiTurno(id) {
+        const t = S.turni[id];
+        if (!t) return;
+        t.refs.forEach(r => { try { r.off(); } catch (e) { /* già staccato */ } });
+        delete S.turni[id];
+    }
+
+    function ascoltaTurni() {
+        const uid = S.utente && S.utente.uid;
+        const mie = uid && !/battle\.html/.test(location.pathname) ? partiteMie() : [];     // nel simulatore la mossa dell'avversario si vede lì
+        const ids = new Set(mie.map(p => p.id));
+        Object.keys(S.turni).filter(id => !ids.has(id)).forEach(chiudiTurno);
+        for (const p of mie) {
+            if (S.turni[p.id]) { Object.assign(S.turni[p.id], { link: p.link, tag: p.tag, contro: p.contro }); continue; }
+            const t = S.turni[p.id] = { link: p.link, tag: p.tag, contro: p.contro, lato: '', scelto: {}, refs: [], quando: 0 };
+            const base = db().ref(`partite/${p.id}`);
+            const info = base.child('info');
+            const scelte = base.child('haScelto');
+            t.refs.push(info, scelte);
+            info.on('value', snap => {
+                const i = snap.val() || {};
+                t.lato = i.p1 && i.p1.uid === uid ? 'p1' : i.p2 && i.p2.uid === uid ? 'p2' : '';
+                disegnaCampanella();
+            }, () => { /* senza permesso non si avvisa */ });
+            scelte.on('value', snap => {
+                const prima = turnoMio(t);
+                t.scelto = snap.val() || {};
+                if (!prima && turnoMio(t)) t.quando = Date.now();
+                disegnaCampanella();
+            }, () => { /* idem */ });
+        }
+    }
+
+    const turnoMio = t => !!t.lato && t.scelto[t.lato === 'p1' ? 'p2' : 'p1'] != null && t.scelto[t.lato] == null;
+    const turniMiei = () => Object.entries(S.turni).filter(([, t]) => turnoMio(t)).map(([id, t]) => ({ id, ...t })).sort((x, y) => y.quando - x.quando);
+
     function ridisegna() {
+        ascoltaTurni();
         disegnaLive();
         disegnaBattaglie();
         disegnaCampanella();
@@ -1146,6 +1205,13 @@
         btn.classList.add('squilla');
     }
 
+    // Il numero delle notifiche non lette davanti al titolo della scheda del browser: "(2) Matches"
+    function mettiTitolo() {
+        const base = document.title.replace(/^\(\d+\)\s*/, '');
+        const voluto = S.nTitolo ? `(${S.nTitolo}) ${base}` : base;
+        if (document.title !== voluto) document.title = voluto;
+    }
+
     // ---- Campanella: solo notifiche ----
     function disegnaCampanella() {
         const [btn, badge, box] = CAMPANELLA.map($);
@@ -1172,14 +1238,20 @@
         if (!box.hidden) { caricaPush(); if (!S.pushStato) aggiornaPush(); }
 
         // Contatore, titolo della scheda e scossa quando arriva qualcosa di nuovo
-        const n = nonLette.length + postaNuova.length;
+        const tocca = turniMiei();
+        const n = nonLette.length + postaNuova.length + tocca.length;
         badge.textContent = n;
         badge.hidden = n === 0;
         btn.setAttribute('aria-label', n ? `Notifications: ${n} unread` : 'Notifications');
         if (n > S.nonLettePrima) scuoti(btn);
         S.nonLettePrima = n;
-        const titoloBase = document.title.replace(/^\(\d+\)\s*/, '');
-        document.title = n ? `(${n}) ${titoloBase}` : titoloBase;
+        S.nTitolo = n;
+        mettiTitolo();
+        if (!S.osservaTitolo && document.querySelector('title')) {
+            // le pagine che cambiano il titolo dopo (Matches, palestra...) non cancellano il numero
+            S.osservaTitolo = true;
+            new MutationObserver(mettiTitolo).observe(document.querySelector('title'), { childList: true, characterData: true, subtree: true });
+        }
 
         const nuova = x => S.nuoveAperte.has(`${x.D.id}/${x.chiave}`) || !letta(x.D, x.chiave);
         const regole = `${MATCH_PER_SHOWDOWN} matches, best of `;
@@ -1258,7 +1330,13 @@
 
         const pie = piePush();
         const cancellabili = [...tutte.filter(cancellabile).map(chiaveDi), ...postaVisibile().slice(0, 16).map(x => chiaveNascosta('posta', x.k))];
+        const voceTurno = tocca.map(t => voce({
+            classe: 'da-giocare', tag: t.tag, quando: t.quando, nuova: true,
+            testo: `<strong>${esc(t.contro)}</strong> made their move: your turn`,
+            azioni: [collegamento('Play', 'si', t.link)]
+        }));
         box.replaceChildren(...menuConSezioni('Notifications', [
+            ['Your turn', voceTurno],
             ['Waiting for you', ricevute],
             ['MVP voting', votiMvp],
             ['Friendly matches in progress', inCorso],
