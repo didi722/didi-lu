@@ -717,6 +717,12 @@ function htmlPokemon(tt, clientPokemon, serverPokemon, { attivo, daSheet, lato: 
     } else if (clientPokemon?.nature && !serverPokemon) {
         righe += `<div class="tt-riga"><span class="tt-etichetta">Nature</span><span class="tt-valore">${esc(clientPokemon.nature)}</span></div>`;
     }
+    // Teratipo (Gen 9): quello dei miei Pokémon, dalla richiesta del simulatore (anche nel Random, dove il team non si conosce prima) o dal set; se sono già teracristallizzati, quello in uso
+    const teratipo = serverPokemon?.terastallized || serverPokemon?.teraType || clientPokemon?.terastallized || '';
+    if (teratipo && teratipo !== 'undefined') {
+        const inUso = !!(serverPokemon?.terastallized || clientPokemon?.terastallized);
+        righe += `<div class="tt-riga"><span class="tt-etichetta">${inUso ? 'Terastallized' : 'Tera Type'}</span><span class="tt-valore">${tipoTag(teratipo)}</span></div>`;
+    }
     html += `<div class="tt-sezione">${righe}</div>`;
 
     // --- Statistiche ---

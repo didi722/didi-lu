@@ -106,3 +106,9 @@ test('Random: il lato avversario mostra solo chi è sceso in campo e le caselle 
         S.senzaAnteprima = salvato.senza; S.latiNoti = salvato.noti; S.openSheet = salvato.open; S.squadre = salvato.squadre; S.battle = salvato.battle;
     }
 });
+
+test('il tooltip dei miei Pokémon (anche nel Random, dove il team si conosce solo dalla richiesta) mostra il teratipo, e quello in uso se sono già teracristallizzati', () => {
+    assert.match(sorgente, /serverPokemon\?\.terastallized \|\| serverPokemon\?\.teraType/);
+    assert.match(sorgente, /inUso \? 'Terastallized' : 'Tera Type'/);
+    assert.match(sorgente, /<span class="tt-valore">\$\{tipoTag\(teratipo\)\}<\/span>/);
+});
