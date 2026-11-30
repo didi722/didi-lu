@@ -45,3 +45,17 @@ test('Hub e Index usano lo stesso modulo e nessuna delle due ha più la copia de
     // l'Index non ridefinisce lo stile del fumetto (era blu): resta solo quello condiviso
     assert.doesNotMatch(doc('style-index.css'), /\.format-rules-tooltip\s*\{|\.frt-title\s*\{/);
 });
+
+test('le liste di divieti (abilità, mosse) si leggono: etichette umane e i nomi vietati, non "banned_list"', () => {
+    const html = T.generaRiepilogoFormatoHtml('Monotype', {
+        restrizioni: {
+            abilita: { banned_list: { mode: 'BANLIST', value: { a: 'Moody', b: 'Shadow Tag', c: 'Arena Trap' } } },
+            mosse: { banned_list: { mode: 'BANLIST', value: { a: 'Baton Pass' } } }
+        }
+    });
+    assert.doesNotMatch(html, /banned_list|abilita<|mosse</);
+    assert.match(html, /Abilities[\s\S]*Banned[\s\S]*Arena Trap · Moody · Shadow Tag/);
+    assert.match(html, /Moves[\s\S]*Baton Pass/);
+    const lunga = T.generaRiepilogoFormatoHtml('X', { restrizioni: { mosse: { banned_list: { mode: 'BANLIST', value: { 1: 'A', 2: 'B', 3: 'C', 4: 'D', 5: 'E', 6: 'F' } } } } });
+    assert.match(lunga, /A · B · C · D · \+2/);
+});

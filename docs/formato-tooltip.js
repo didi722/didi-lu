@@ -22,7 +22,8 @@
         'unique': 'Unique (No Duplicates)', 'between': 'Between', 'lt': '<', 'gt': '>',
         'lte': '≤', 'gte': '≥',
         'is_legendary': 'Legendary', 'is_mythical': 'Mythical', 'true': 'Allowed',
-        'name_starts': 'Name starts with:'
+        'name_starts': 'Name starts with:',
+        'banned_list': 'Banned', 'abilita': 'Abilities', 'mosse': 'Moves', 'strumenti': 'Items'
     };
 
     function umanizzaTermineFormato(valore) {
@@ -122,6 +123,11 @@
                         badge = `<span class="frt-badge initial">Player initial</span>`;
                     } else if (regola.mode === 'SAME_ACROSS_TEAM') {
                         badge = `<span class="frt-badge allowed">Same across team</span>`;
+                    } else if (regola.mode === 'BANLIST') {
+                        // una lista di nomi vietati (abilità, mosse, strumenti): i primi, e quanti altri
+                        const nomi = Object.values(regola.value || {}).map(String).sort();
+                        const mostrati = nomi.slice(0, 4).join(' · ') + (nomi.length > 4 ? ` · +${nomi.length - 4}` : '');
+                        badge = `<span class="frt-badge banned">${escapeHtmlFormato(mostrati || 'None')}</span>`;
                     } else if (regola.mode === 'SPECIFIC') {
                         let dettaglio;
                         if (regola.operator === 'between') {
