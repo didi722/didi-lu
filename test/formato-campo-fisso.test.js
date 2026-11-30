@@ -17,8 +17,11 @@ test('campiDelRegolamento: solo effetti che valgono per tutti, al massimo un met
     assert.deepEqual(P.campiDelRegolamento({ campoFisso: { 0: 'rain', 1: 'misty' } }), ['rain', 'misty'], 'anche come oggetto (Firebase)');
     assert.deepEqual(P.campiDelRegolamento({}), []);
     assert.deepEqual(P.campiDelRegolamento(null), []);
-    assert.deepEqual(P.campiPer(['rain', 'electric', 'trickroom'], 3), ['rain']);
-    assert.deepEqual(P.CAMPI_FORMATO.map(c => c.id).sort(), ['electric', 'grassy', 'misty', 'psychic', 'rain', 'sand', 'snow', 'sun', 'trickroom']);
+    assert.deepEqual(P.campiDelRegolamento({ campoFisso: ['hail'] }), ['hail']);
+    assert.deepEqual(P.campiDelRegolamento({ campoFisso: ['snow', 'hail'] }), ['snow'], 'un solo meteo');
+    assert.deepEqual(P.CAMPI_FORMATO.map(c => c.id).sort(), ['electric', 'grassy', 'hail', 'misty', 'psychic', 'rain', 'sand', 'snow', 'sun', 'trickroom']);
+    assert.equal(P.campoFormatoPerId('snow').cond, 'snowscape');
+    assert.equal(P.campoFormatoPerId('hail').cond, 'hail');
 });
 
 test('nel simulatore vero i campi fissi partono prima del turno 1, per tutti, con la scritta FORMAT RULE, e non finiscono né si sostituiscono', async () => {
@@ -61,6 +64,14 @@ test('nel simulatore vero i campi fissi partono prima del turno 1, per tutti, co
     assert.ok(!c.log.some(l => /\|-weather\|none/.test(l)), 'il sole non finisce');
     assert.equal(c.battle.field.weather, 'sunnyday');
 
+    // Neve e Grandine si scelgono a prescindere dalla generazione: la Grandine in Gen 9 e la Neve in Gen 5
+    const g = await gioca(['hail'], DOPPIO, true);
+    assert.match(prima(g).join('\n'), /\|-weather\|Hail/);
+    const n = await gioca(['snow'], 'gen5doublescustomgame@@@Picked Team Size = 4', true);
+    assert.match(prima(n).join('\n'), /\|-weather\|Snowscape/);
+    const t = await gioca(['electric'], 'gen5doublescustomgame@@@Picked Team Size = 4', true);
+    assert.match(prima(t).join('\n'), /\|-fieldstart\|move: Electric Terrain/);
+
     // senza campi fissi la partita è quella di sempre
     const d = await gioca([], DOPPIO, true);
     assert.doesNotMatch(prima(d).join('\n'), /FORMAT RULE/);
@@ -75,4 +86,14 @@ test('il server e il browser usano gli stessi campi fissi: lo stato del set li p
     assert.equal(leggi('functions', 'palestra.js'), leggi('docs', 'palestra.js'));
     const motore = leggi('docs', 'motore-battaglia.js');
     assert.match(motore, /campoFisso/);
+});
+
+test('Formats: "Field effect" sta tra le restrizioni specifiche, solo nei formati custom, e al salvataggio diventa campoFisso (non una restrizione sui team)', () => {
+    const formats = leggi('docs', 'formats.html');
+    assert.match(formats, /campo: \{\s*label: "Field effect",\s*soloCustom: true/);
+    assert.match(formats, /MAPPA_DEFINIZIONE_REGOLE\[cat\]\.soloCustom && !eCustom/);
+    assert.match(formats, /if \(tipoFormato === 'custom'\) \{[\s\S]*payload\.campoFisso = campi/);
+    assert.match(formats, /tutteLeRegole\.filter\(r => r\.category !== 'campo'\)/);
+    assert.match(formats, /\["snow", "Snow"\], \["hail", "Hail"\]/);
+    assert.doesNotMatch(formats, /format-meteo-fisso/);
 });

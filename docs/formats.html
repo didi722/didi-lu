@@ -156,36 +156,6 @@
                 </div>
             </div>
 
-            <!-- Effetti di campo fissi: restano per tutta la partita e nessuno li può togliere o cambiare (come i vantaggi di campo delle palestre) -->
-            <div class="format-input-row" id="row-campo-fisso">
-                <div class="format-input-group flex-1">
-                    <label for="format-meteo-fisso">LOCKED WEATHER</label>
-                    <select id="format-meteo-fisso">
-                        <option value="">None</option>
-                        <option value="rain">🌧️ Rain</option>
-                        <option value="sun">☀️ Harsh sunlight</option>
-                        <option value="sand">🏜️ Sandstorm</option>
-                        <option value="snow">❄️ Snow / Hail (Gen 8 and before)</option>
-                    </select>
-                </div>
-                <div class="format-input-group flex-1">
-                    <label for="format-terreno-fisso">LOCKED TERRAIN</label>
-                    <select id="format-terreno-fisso">
-                        <option value="">None</option>
-                        <option value="electric">⚡ Electric Terrain</option>
-                        <option value="grassy">🌿 Grassy Terrain</option>
-                        <option value="psychic">🔮 Psychic Terrain</option>
-                        <option value="misty">🌫️ Misty Terrain</option>
-                    </select>
-                </div>
-                <div class="format-input-group flex-1" style="justify-content: center;">
-                    <label for="format-trickroom-fisso" class="fmt-spunta">
-                        <input type="checkbox" id="format-trickroom-fisso">
-                        <span>🌀 LOCKED TRICK ROOM</span>
-                    </label>
-                </div>
-            </div>
-            <p class="fmt-nota-campo" id="nota-campo-fisso">Locked effects are on from turn 1 to the end of every battle in this format, for both sides. Nobody can change or end them (no new weather, no second Trick Room). Effects that did not exist yet in the format's generation are skipped.</p>
 
             <div id="section-random" class="format-conditional-section" style="display: none;">
                 <h3>RANDOM BATTLE</h3>
@@ -495,6 +465,16 @@ const MAPPA_DEFINIZIONE_REGOLE = {
         fields: {
             banned_list: { label: "Banned abilities", type: "banlist", source: "abilities" }
         }
+    },
+    // Effetti di campo fissi per tutta la partita (palestra.js, campoFisso del regolamento): solo nei formati custom. Non è una restrizione sui team: al salvataggio diventa campoFisso.
+    campo: {
+        label: "Field effect",
+        soloCustom: true,
+        fields: {
+            weather: { label: "Locked weather", type: "campo_select", options: [["rain", "Rain"], ["sun", "Harsh sunlight"], ["sand", "Sandstorm"], ["snow", "Snow"], ["hail", "Hail"]] },
+            terrain: { label: "Locked terrain", type: "campo_select", options: [["electric", "Electric Terrain"], ["grassy", "Grassy Terrain"], ["psychic", "Psychic Terrain"], ["misty", "Misty Terrain"]] },
+            room: { label: "Locked room", type: "campo_select", options: [["trickroom", "Trick Room"]] }
+        }
     }
 };
 
@@ -639,16 +619,6 @@ function popolaFormatiRandom() {
     FormatoRandom.FORMATI.forEach(f => select.add(new Option(f.nome, f.id)));
 }
 
-// Riempie le tre scelte degli effetti di campo fissi dal regolamento (o le svuota se `formato` è null)
-function impostaCampoFisso(formato) {
-    const scelti = formato && typeof Palestra !== 'undefined' ? Palestra.campiDelRegolamento(formato) : [];
-    const di = dove => (scelti.find(id => (Palestra.perId(id) || {}).dove === dove)) || '';
-    const meteo = document.getElementById('format-meteo-fisso'), terreno = document.getElementById('format-terreno-fisso'), tr = document.getElementById('format-trickroom-fisso');
-    if (meteo) meteo.value = di('meteo');
-    if (terreno) terreno.value = di('terreno');
-    if (tr) tr.checked = !!di('campo');
-}
-
 function gestisciCambioTipoFormato(tipo) {
     const sezioneVGC = document.getElementById('section-official-vgc');
     const sezioneCustom = document.getElementById('section-custom-rules');
@@ -660,9 +630,9 @@ function gestisciCambioTipoFormato(tipo) {
     sezioneVGC.style.display = 'none';
     sezioneCustom.style.display = 'none';
     if (sezioneRandom) sezioneRandom.style.display = 'none';
+    if (tipo !== 'custom') document.querySelectorAll('.format-rule-row').forEach(r => { const c = r.querySelector('.select-category'); if (c && c.value === 'campo') r.remove(); });
     // in un formato Random non c'è da validare nulla e le meccaniche le decide Showdown: la riga non serve
     if (rigaShowdown) rigaShowdown.style.display = tipo === 'random' ? 'none' : '';
-    for (const id of ['row-campo-fisso', 'nota-campo-fisso']) { const e = document.getElementById(id); if (e) e.style.display = tipo === 'random' ? 'none' : ''; }
 
     if (tipo === 'random') {
         popolaFormatiRandom();
@@ -725,7 +695,9 @@ function aggiungiRigaRegola(presetCat = '', presetField = '', presetRule = null)
     row.id = `rule-row-${ruleCounter}`;
     
     let categoryOptions = `<option value="">-- Choose category --</option>`;
+    const eCustom = (document.getElementById('format-type') || {}).value === 'custom';
     Object.keys(MAPPA_DEFINIZIONE_REGOLE).forEach(cat => {
+        if (MAPPA_DEFINIZIONE_REGOLE[cat].soloCustom && !eCustom) return;      // "Field effect" c'è solo nei formati custom
         categoryOptions += `<option value="${cat}">${MAPPA_DEFINIZIONE_REGOLE[cat].label}</option>`;
     });
 
@@ -861,7 +833,13 @@ function aggiornaInputValore(id, categoria, campo, presetRule = null) {
     }
 
     // 3. LOGICA DI RENDERING UNIFICATA PER TIPO DI DATO
-    if (infoCampo.type === "select") {
+    if (infoCampo.type === "campo_select") {
+        // effetto di campo fisso: [id, nome]; niente "Same" (non è una regola sui team)
+        const opzioni = infoCampo.options.map(([idCampo, nome]) => `<option value="${idCampo}">${nome}</option>`).join('');
+        valueContainer.innerHTML = `<select class="input-value" onchange="eseguiControlloConflitti();"><option value="">-- Choose --</option>${opzioni}</select>`;
+        if (presetRule && presetRule.value !== undefined) valueContainer.querySelector('.input-value').value = presetRule.value;
+    }
+    else if (infoCampo.type === "select") {
         // MENU A TENDINA (Tipi, Categorie Mosse, Sagome, Nature...)
         let selectOptions = `<option value="">-- Choose --</option>`;
         
@@ -1239,7 +1217,7 @@ function eseguiControlloConflitti() {
                             IDConflitti.add(rB.id);
                             messaggiErrore.push(`Contradiction in ${labelCategoria} (${infoCampo.label}): Conflict in numerical/ordered restrictions.`);
                         }
-                    } else if (infoCampo.type === "select" || infoCampo.type === "boolean") {
+                    } else if (infoCampo.type === "select" || infoCampo.type === "boolean" || infoCampo.type === "campo_select") {
                         // tipo, colore, gruppo uova, statistica migliore...: due valori diversi sono alternative (Spettro oppure Buio), non una contraddizione
                         if (infoCampo.type === "select" && CAMPI_CON_ALTERNATIVE.has(rA.field) && rA.category === "pokemon") continue;
                         if (infoCampo.type === "select" && rA.category === "mosse" && rA.field === "type") continue;
@@ -1338,13 +1316,6 @@ async function salvaNuovoFormato() {
         showdownFormat: fShowdownFormat ? fShowdownFormat.value.trim() : "",    // 🆕 Stringa ID showdown
         createdAt: new Date().toISOString()
     };
-    // effetti di campo fissi (non nei formati Random): un meteo, un terreno e/o il Trick Room per tutta la partita
-    if (tipoFormato !== 'random') {
-        const campi = [document.getElementById('format-meteo-fisso')?.value, document.getElementById('format-terreno-fisso')?.value,
-            document.getElementById('format-trickroom-fisso')?.checked ? 'trickroom' : ''].filter(Boolean);
-        if (campi.length) payload.campoFisso = campi;
-    }
-
     // 4. RACCOLTA DATI CONDIZIONALE + VALIDAZIONE RIGIDA DEI CAMPI OBBLIGATORI
     if (tipoFormato === 'random') {
         // Random Battle di Showdown: nulla da impostare oltre a quale (generazione, singolo o doppio)
@@ -1420,7 +1391,13 @@ async function salvaNuovoFormato() {
             payload.baseTier = valoreTierSelezionato;
         }
 
-        const regoleInserite = raccogliDatiRegole();
+        // gli effetti di campo (solo custom) non sono restrizioni sui team: diventano campoFisso
+        const tutteLeRegole = raccogliDatiRegole();
+        const regoleInserite = tutteLeRegole.filter(r => r.category !== 'campo');
+        if (tipoFormato === 'custom') {
+            const campi = [...new Set(tutteLeRegole.filter(r => r.category === 'campo' && r.mode === 'SPECIFIC' && r.value).map(r => r.value))];
+            if (campi.length) payload.campoFisso = campi;
+        }
         
         if (regoleInserite.length > 0) {
             payload.restrizioni = {};
@@ -1505,7 +1482,6 @@ async function salvaNuovoFormato() {
         if (fName) fName.value = "";
         if (fDesc) fDesc.value = "";
         if (fGenMechanics) fGenMechanics.checked = false; // 🆕 Reset spunta
-        impostaCampoFisso(null);
         if (fShowdownFormat) fShowdownFormat.value = "";   // 🆕 Reset testo
 
         if (typeof caricaEVisualizzaFormati === 'function') caricaEVisualizzaFormati();
@@ -2076,7 +2052,6 @@ function apriModaleModificaFormato(id, dataJsonB64) {
     if (fGenMechanics) {
       fGenMechanics.checked = Boolean(formato.generationalMechanics);
     }
-    impostaCampoFisso(formato);
 
     // 🆕 Popolamento casella di testo Showdown Format
     if (fShowdownFormat) {
@@ -2111,6 +2086,12 @@ function apriModaleModificaFormato(id, dataJsonB64) {
       if (document.getElementById('mandatory-gen-type')) document.getElementById('mandatory-gen-type').value = formato.genRuleType || "up_to";
       if (document.getElementById('mandatory-gen-value')) document.getElementById('mandatory-gen-value').value = formato.genRuleValue || formato.gen || "";
       if (document.getElementById('mandatory-tier')) document.getElementById('mandatory-tier').value = formato.baseTier || formato.tier || "";
+
+      // gli effetti di campo fissi tornano righe "Field effect" (solo nei formati custom)
+      if (formato.strutturaSito === 'custom') {
+          const campoDi = id => { const o = Object.entries(MAPPA_DEFINIZIONE_REGOLE.campo.fields).find(([, f]) => f.options.some(x => x[0] === id)); return o ? o[0] : ''; };
+          Palestra.campiDelRegolamento(formato).forEach(id => aggiungiRigaRegola('campo', campoDi(id), { mode: 'SPECIFIC', operator: 'equals', value: id }));
+      }
 
       // RIPOPOLAMENTO AUTOMATICO DELLE RIGHE DEL RULE BUILDER
       if (formato.restrizioni && Object.keys(formato.restrizioni).length > 0) {
@@ -2316,7 +2297,7 @@ async function apriModaleFormato(formatName, playersEncoded, formatDataEncoded =
             }
 
             caselle += riquadro('Gen Mechanics', valore(formatoDati.generationalMechanics ? 'Enabled' : 'Disabled', formatoDati.generationalMechanics ? 'fmt-si' : 'fmt-no'));
-            const campiFissi = Palestra.campiDelRegolamento(formatoDati).map(id => Palestra.perId(id));
+            const campiFissi = Palestra.campiDelRegolamento(formatoDati).map(id => Palestra.campoFormatoPerId(id));
             if (campiFissi.length) caselle += riquadro('Locked Field Effects', valore(campiFissi.map(c => `${c.icona} ${c.nome}`).join(' · ')));
 
             blocksHtml += `<div class="fmt-griglia">${caselle}</div>`;

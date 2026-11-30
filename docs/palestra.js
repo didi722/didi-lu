@@ -262,8 +262,8 @@
             return { ok: true };
         }
         const gen = battle.gen || 9;
-        if (v.gen > gen) return { ok: false };       // il simulatore ha i dati di tutte le generazioni, ma l'effetto in quella non esisteva
-        const cond = v.condAntica && gen < 9 ? v.condAntica : v.cond;
+        if (v.gen > gen && !opzioni.formato) return { ok: false };       // il simulatore ha i dati di tutte le generazioni, ma l'effetto in quella non esisteva (nei formati custom la scelta è libera)
+        const cond = v.condAntica && gen < 9 && !opzioni.formato ? v.condAntica : v.cond;
         const esiste = battle.dex.conditions.get(cond);
         if (!esiste || !esiste.exists) return { ok: false };
         annuncia();
@@ -297,10 +297,16 @@
     }
 
     // ---------------------------------------------------------------- gli effetti di campo come regola di un formato
-    // Un formato (regolamenti/<id>.campoFisso: lista di id) può tenere fisso per tutta la partita un meteo, un terreno e/o il Trick Room: gli stessi effetti dei vantaggi
+    // Un formato custom (regolamenti/<id>.campoFisso: lista di id) può tenere fisso per tutta la partita un meteo, un terreno e/o il Trick Room: gli stessi effetti dei vantaggi
     // di campo della palestra, ma per tutti e due i lati e in ogni partita di quel formato (online, amichevoli, contro la CPU). Il Tailwind (di un lato solo) e i boost non ci sono.
-    const CAMPI_FORMATO = VANTAGGI.filter(v => v.tipo === 'campo' && v.dove !== 'lato');
+    // Qui la generazione del formato non conta: Neve (Snowscape) e Grandine (Hail) sono due scelte a parte, sempre disponibili.
+    const CAMPI_FORMATO = [
+        ...VANTAGGI.filter(v => v.tipo === 'campo' && v.dove !== 'lato' && v.id !== 'snow'),
+        { id: 'snow', tipo: 'campo', icona: '❄️', nome: 'Snow', descr: 'Snow (Snowscape) all battle long', annuncio: VANTAGGI.find(v => v.id === 'snow').annuncio, cond: 'snowscape', dove: 'meteo', gen: 1 },
+        { id: 'hail', tipo: 'campo', icona: '🧊', nome: 'Hail', descr: 'Hail all battle long', annuncio: VANTAGGI.find(v => v.id === 'snow').annuncioAntica, cond: 'hail', dove: 'meteo', gen: 1 }
+    ];
     const ORDINE_CAMPO = ['meteo', 'terreno', 'campo'];
+    const campoFormatoPerId = id => CAMPI_FORMATO.find(c => c.id === String(id)) || null;
 
     /** Gli id validi di `regolamento.campoFisso` (lista o oggetto di Firebase), al massimo uno per meteo, uno per terreno e il Trick Room, in quest'ordine */
     function campiDelRegolamento(regolamento) {
@@ -308,15 +314,10 @@
         const lista = Array.isArray(grezzo) ? grezzo : (grezzo && typeof grezzo === 'object' ? Object.values(grezzo) : (typeof grezzo === 'string' ? [grezzo] : []));
         const scelti = {};
         for (const id of lista) {
-            const v = CAMPI_FORMATO.find(c => c.id === String(id));
+            const v = campoFormatoPerId(id);
             if (v && !scelti[v.dove]) scelti[v.dove] = v.id;
         }
         return ORDINE_CAMPO.map(d => scelti[d]).filter(Boolean);
-    }
-
-    /** I campi fissi del formato che esistono nella generazione `gen` (nel Gen 4 non c'è il terreno...) */
-    function campiPer(ids, gen) {
-        return (ids || []).filter(id => { const v = perId(id); return v && v.gen <= (Number(gen) || 9); });
     }
 
     /**
@@ -324,15 +325,15 @@
      * (che ricostruisce la partita a ogni scelta) e nel simulatore del browser. Con la lista vuota non fa niente.
      */
     function agganciaCampoFormato(battle, ids) {
-        const lista = Array.isArray(ids) ? ids.filter(id => perId(id)) : [];
+        const lista = Array.isArray(ids) ? ids.map(campoFormatoPerId).filter(Boolean) : [];
         if (!battle || !lista.length || typeof battle.endTurn !== 'function') return;
         const originale = battle.endTurn.bind(battle);
         let fatto = false;
         battle.endTurn = function () {
             if (!fatto && this.turn === 0) {
                 fatto = true;
-                for (const id of lista) {
-                    try { applica(this, id, 'p1', '', { formato: true }); } catch (errore) { /* un effetto che non parte non ferma la partita */ }
+                for (const v of lista) {
+                    try { applica(this, v, 'p1', '', { formato: true }); } catch (errore) { /* un effetto che non parte non ferma la partita */ }
                 }
             }
             return originale();
@@ -397,5 +398,5 @@
         };
     }
 
-    return { TAPPE, VANTAGGI, CAMPI_FORMATO, campiDelRegolamento, campiPer, agganciaCampoFormato, perId, vantaggiPer, generazioneDi, eDoppio, tappeDi, pianoAllenamento, urlAllenamento, problemi, nuovaSfida, avanza, azzera, finita, chiaveSfida, leggiSfida, salvaSfida, applica, proteggi, condizioniFisse, testoAnnuncio, temaPalestra, aspettoCapo, urlMusica };
+    return { TAPPE, VANTAGGI, CAMPI_FORMATO, campoFormatoPerId, campiDelRegolamento, agganciaCampoFormato, perId, vantaggiPer, generazioneDi, eDoppio, tappeDi, pianoAllenamento, urlAllenamento, problemi, nuovaSfida, avanza, azzera, finita, chiaveSfida, leggiSfida, salvaSfida, applica, proteggi, condizioniFisse, testoAnnuncio, temaPalestra, aspettoCapo, urlMusica };
 });
