@@ -240,7 +240,10 @@
         menu.className = 'sfide-dropdown';
         menu.hidden = true;
 
-        document.body.append(btn, menu);
+        // nella pagina pubblica la campanella sta nella barra del tasto utente, alla sua sinistra (temi.css); il menu resta sul body
+        const barraTasto = document.body.classList.contains('pg-public') ? document.querySelector('.top-auth-bar') : null;
+        (barraTasto || document.body).append(btn);
+        document.body.append(menu);
         btn.addEventListener('click', e => {
             e.stopPropagation();
             if (menu.hidden) apriMenu(idBtn);

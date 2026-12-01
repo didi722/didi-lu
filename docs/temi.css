@@ -360,6 +360,30 @@ body.menu-compatto.nb .tasti-alto > *:not(:hover):not(:focus-visible) .tasto-tes
 body.nb .tasti-alto .sfide-badge { border-radius: var(--nb-raggio); }
 body.nb .tasti-alto > .btn-floating-admin .plus-icon { font-size: 1.7rem; font-weight: 700; line-height: 1; }
 
+/* ---------- Pagina pubblica: la campanella (e le battaglie) a sinistra del tag col nome ----------
+   Non ha la fila #tasti-alto delle altre pagine: sfide.js mette i bottoni nella barra del tasto utente e qui prendono lo stesso aspetto (cartellino con bordo, ombra, angoli del tema). */
+body.pg-public .top-auth-bar { display: flex; align-items: center; gap: 16px; }
+body.pg-public .top-auth-bar > .sfide-btn {
+    position: relative; top: auto; right: auto; order: -1;
+    box-sizing: border-box; flex: 0 0 auto;
+    width: 46px; min-width: 46px; height: 46px; margin: 0; padding: 0 11px;
+    display: inline-flex; align-items: center; justify-content: center;
+    background: var(--nb-carta); color: var(--nb-ink);
+    border: 3px solid var(--nb-ink); border-radius: var(--nb-raggio);
+    box-shadow: var(--nb-sh-s);
+    transform: rotate(calc(var(--nb-rot) * -1.2deg));
+    transition: transform .12s ease, box-shadow .12s ease, background-color .12s ease;
+}
+body.pg-public .top-auth-bar > .sfide-live-btn { order: -2; transform: rotate(calc(var(--nb-rot) * 1deg)); }
+body.pg-public .top-auth-bar > .sfide-btn:hover, body.pg-public .top-auth-bar > .sfide-btn:focus-visible {
+    background: var(--nb-giallo); color: #000; transform: translate(-2px, -3px) rotate(0deg); box-shadow: var(--nb-sh-m);
+}
+body.pg-public .top-auth-bar > .sfide-btn:active { transform: translate(2px, 2px); box-shadow: none; }
+body.pg-public .top-auth-bar > .sfide-live-btn.mia { background: var(--nb-giallo); color: #000; }
+body.pg-public .top-auth-bar > .sfide-btn svg { flex: 0 0 auto; width: 24px; height: 24px; }
+body.pg-public .top-auth-bar .sfide-badge { border-radius: var(--nb-raggio); }
+body.menu-compatto.pg-public .top-auth-bar > .sfide-btn { width: 44px; min-width: 44px; height: 44px; }
+
 /* ---------- Suono: un interruttore nella striscia nera della barra, come i comandi di una finestra ----------
    controlli.js sposta #music-control dentro .top-bar. Acceso: lucina verde; spento: vuoto e barrato. */
 body.nb .top-bar > .music-btn {
