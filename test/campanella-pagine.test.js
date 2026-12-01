@@ -21,3 +21,12 @@ test('il Box aperto nella finestra del simulatore (incorporato) e l\'anteprima d
     assert.match(leggi('box-incorporato.css'), /#pkmDetailModal, \.sfide-btn, \.sfide-dropdown\)/);
     assert.match(leggi('style-public-card.css'), /html\.pp-anteprima \.sfide-btn, html\.pp-anteprima \.sfide-dropdown/);
 });
+
+test('pagina pubblica: la campanella sta nella barra del tasto utente, a sinistra del tag col nome, con lo stile dei tasti delle altre pagine', () => {
+    const sfide = leggi('sfide.js');
+    assert.match(sfide, /document\.body\.classList\.contains\('pg-public'\) \? document\.querySelector\('\.top-auth-bar'\)/);
+    assert.match(sfide, /\(barraTasto \|\| document\.body\)\.append\(btn\);/);
+    const temi = leggi('temi.css');
+    assert.match(temi, /body\.pg-public \.top-auth-bar \{ display: flex; align-items: center; gap: 16px; \}/);
+    assert.match(temi, /body\.pg-public \.top-auth-bar > \.sfide-btn \{[^}]*order: -1;[^}]*border-radius: var\(--nb-raggio\);[^}]*box-shadow: var\(--nb-sh-s\);/);
+});
