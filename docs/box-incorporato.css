@@ -14,6 +14,6 @@ html.incorporato body::before { content: none !important; }
 
 /* la pagina del Box: titolo, filtri, griglia dei team, tasti in alto, suono, menu, accesso, finestre dei dettagli */
 html.incorporato :is(main, .top-auth-bar, #teamsGrid, .btn-floating-helper, #tasti-alto, #music-control,
-                     #menu-overlay, #login-modal, #teamModal, #pkmDetailModal) {
+                     #menu-overlay, #login-modal, #teamModal, #pkmDetailModal, .sfide-btn, .sfide-dropdown) {
     display: none !important;
 }
