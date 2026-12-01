@@ -72,18 +72,19 @@ test('difficili: una stagione giocata molto bene non dà ancora niente (o quasi)
     });
     const m = BA.calcola(risultato(mezza), 'didi');
     for (const id of ['matchwinner', 'showdown', 'setcrusher', 'knockout', 'untouchable', 'closecall']) assert.equal(per(m, id).livello, 1, `${id}: bronzo`);
-    assert.equal(per(m, 'dominant').livello, 3, 'il 70,8% con 130 match giocati è l\'oro (68%)');
+    assert.equal(per(m, 'dominant').livello, 2, 'il 70,8% con 130 match giocati è l\'argento (70%)');
     // con otto stagioni di buoni risultati il quadro cambia, ma resta lontano dal platino
     const otto = giocatore({
         stagioniGiocate: 8, match: { giocati: 456, vinti: 276, persi: 180 }, set: { giocati: 1368, vinti: 780, persi: 588 }, showdown: { giocati: 150, vinti: 90, persi: 60 },
         percMatch: 60.5, ko: { fatti: 4160, setPerfetti: 78, setAlLimite: 185 }, eloPicco: 1175
     });
     const q = BA.calcola(risultato(otto), 'didi');
-    assert.equal(per(q, 'dominant').livello, 1, 'il 60,5% è appena sopra il bronzo (60%)');
+    assert.equal(per(q, 'dominant').livello, 0, 'il 60,5% non basta più per il bronzo (65%)');
     assert.equal(per(q, 'matchwinner').livello, 2);
     assert.ok(q.every(b => b.livello <= 2), 'nessun oro e nessun platino dopo otto stagioni di un giocatore forte');
-    // a un soffio dal primo livello non basta: il 59,9% non è il 60%
-    assert.equal(per(BA.calcola(risultato(giocatore({ ...otto, percMatch: 59.9 })), 'didi'), 'dominant').livello, 0);
+    // a un soffio dal primo livello non basta: il 64,9% non è il 65%
+    assert.equal(per(BA.calcola(risultato(giocatore({ ...otto, percMatch: 64.9 })), 'didi'), 'dominant').livello, 0);
+    assert.equal(per(BA.calcola(risultato(giocatore({ ...otto, percMatch: 65 })), 'didi'), 'dominant').livello, 1);
 });
 
 test('livelli: bronzo, argento, oro e platino alle soglie, con il traguardo successivo e la barra del progresso', () => {
@@ -107,7 +108,7 @@ test('percentuale di vittorie: conta solo dopo 120 match', () => {
     assert.match(pochi.nota, /needs 120 matches played \(now 12\)/);
     assert.deepEqual(pochi.sblocco, { valore: 12, serve: 120, etichetta: 'matches played' });
     const tanti = per(BA.calcola(risultato(giocatore({ percMatch: 66.5, match: { giocati: 130, vinti: 86, persi: 44 } })), 'didi'), 'dominant');
-    assert.equal(tanti.livello, 2, 'il 66,5% è l\'argento (65%)');
+    assert.equal(tanti.livello, 1, 'il 66,5% è il bronzo (65%), non ancora l\'argento (70%)');
 });
 
 test('format master: formati con almeno 12 match (una stagione) e almeno il 65% di vittorie; il bronzo ne chiede più di quanti ne gira una stagione', () => {
@@ -209,14 +210,14 @@ test('scheda per il profilo: livelli, numeri, barra e cosa manca, come nelle sch
 
     // la percentuale conta solo dopo 120 match: la barra è quella dei match giocati, le soglie hanno il "%"
     const d = s('dominant');
-    assert.deepEqual(d.livelli.map(x => x.soglia), ['60%', '64%', '68%', '73%']);
+    assert.deepEqual(d.livelli.map(x => x.soglia), ['65%', '70%', '75%', '80%']);
     assert.deepEqual(d.barra, { etichetta: 'Matches played', valore: 12, obiettivo: 120, partenza: 0, suffisso: '' });
     assert.equal(d.frase, 'Counts after 120 matches played (12 so far).');
     assert.deepEqual(d.numeri[1], ['Now', '91%']);
     // quando conta, la barra è la percentuale con il suo traguardo
     const tanti = BA.scheda(per(BA.calcola(risultato(giocatore({ percMatch: 66.5, match: { giocati: 130, vinti: 86, persi: 44 } })), 'didi'), 'dominant'));
-    assert.deepEqual(tanti.barra, { etichetta: 'Win rate', valore: 66.5, obiettivo: 68, partenza: 0, suffisso: '%' });
-    assert.equal(tanti.frase, 'Reach 68% to unlock Gold.');
+    assert.deepEqual(tanti.barra, { etichetta: 'Win rate', valore: 66.5, obiettivo: 70, partenza: 0, suffisso: '%' });
+    assert.equal(tanti.frase, 'Reach 70% to unlock Silver.');
 
     // l'Elo parte da 1000, non da zero: la barra lo sa
     const e = s('elopeak');

@@ -54,7 +54,7 @@
         { id: 'showdown', nome: 'Showdown Victor', icona: '🎯', unita: 'showdowns won', soglie: [25, 75, 160, 320],
           descrizione: 'Showdowns won.',
           valore: c => num(c.g.showdown && c.g.showdown.vinti), immagini: perLivelli('badge-allenatore-showdown-{l}.png') },
-        { id: 'dominant', nome: 'Dominant', icona: '📈', unita: '% of matches won', soglie: [60, 64, 68, 73], etichetta: 'Win rate', suffisso: '%',
+        { id: 'dominant', nome: 'Dominant', icona: '📈', unita: '% of matches won', soglie: [65, 70, 75, 80], etichetta: 'Win rate', suffisso: '%',
           descrizione: 'Share of matches won, once you have played enough of them.',
           valore: c => num(c.g.percMatch), minimo: { campo: c => num(c.g.match && c.g.match.giocati), valore: 120, etichetta: 'matches played' },
           immagini: perLivelli('badge-allenatore-dominant-{l}.png') },
