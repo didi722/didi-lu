@@ -2724,6 +2724,9 @@ async function validaCoerenzaGenerazione(teamDatiPokeAPI, regolamento, eccezione
 const ORDINE_TIER_REGOLE = ["LC", "NFE", "ZU", "PU", "NU", "RU", "UU", "OU", "Ubers", "AG"];
 
 // 🆕 1. FUNZIONE DI VALIDAZIONE GENERAZIONE CON PROTEZIONE BLINDATA
+// La generazione a cui si riferiscono le tier di pkm-gens/natdex-tiers.json (la National Dex di oggi)
+const GEN_NATDEX = 9;
+
 function validaGenerazione(teamDatiPokeAPI, regolamento, jsonDati) {
     const errori = [];
     if (!regolamento || !regolamento.genRuleType || !regolamento.genRuleValue) return errori;
@@ -2916,6 +2919,12 @@ async function validaTeamDinamico(teamInput, regolamento, altriTeamEsistenti = [
 
             jsonDati = { ...jsonNatDex };
 
+            // Nei formati "fino alla generazione N" la tier della National Dex ha la precedenza su quella della singola generazione, che serve solo per chi nella National Dex non c'è.
+            // Il file natdex-tiers.json descrive la National Dex della Gen 9 (Basculegion maschio è RU, non Doubles Uber): per le generazioni più vecchie non esiste ancora una National Dex
+            // della loro generazione, quindi lì restano le tier di allora (Garchomp era Uber in Gen 4).
+            const preferisciNatDex = genLimite === GEN_NATDEX;
+            const tierValida = t => { const u = String(t || '').toUpperCase(); return !!u && u !== 'ILLEGAL' && u !== 'UNRELEASED'; };
+
             for (const key in jsonGen) {
                 const valGen = jsonGen[key];
                 const valNat = jsonNatDex[key];
@@ -2926,16 +2935,9 @@ async function validaTeamDinamico(teamInput, regolamento, altriTeamEsistenti = [
                 }
 
                 if (typeof valGen === 'object' && valGen !== null) {
-                    const singleGen = (valGen.single_tier || '').toUpperCase();
-                    const doublesGen = (valGen.doubles_tier || '').toUpperCase();
-
-                    const singleValido = singleGen && singleGen !== 'ILLEGAL' && singleGen !== 'UNRELEASED';
-                    const doublesValido = doublesGen && doublesGen !== 'ILLEGAL' && doublesGen !== 'UNRELEASED';
-
-                    jsonDati[key] = {
-                        single_tier: singleValido ? valGen.single_tier : (valNat.single_tier || valGen.single_tier),
-                        doubles_tier: doublesValido ? valGen.doubles_tier : (valNat.doubles_tier || valGen.doubles_tier)
-                    };
+                    const [primo, secondo] = preferisciNatDex && typeof valNat === 'object' ? [valNat, valGen] : [valGen, valNat];
+                    const scegli = campo => (tierValida(primo[campo]) ? primo[campo] : (secondo[campo] || primo[campo]));
+                    jsonDati[key] = { single_tier: scegli('single_tier'), doubles_tier: scegli('doubles_tier') };
                 } else if (typeof valGen === 'string') {
                     if (valGen.toUpperCase() !== 'ILLEGAL' && valGen.toUpperCase() !== 'UNRELEASED') {
                         jsonDati[key] = valGen;

@@ -2828,8 +2828,8 @@
         "doubles_tier": "UU"
     },
     "basculegion": {
-        "single_tier": "NU",
-        "doubles_tier": "Uber"
+        "single_tier": "RU",
+        "doubles_tier": "RU"
     },
     "basculegion-f": {
         "single_tier": "RU",
@@ -5052,8 +5052,8 @@
         "doubles_tier": "UU"
     },
     "archaludon": {
-        "single_tier": "Uber",
-        "doubles_tier": "Uber"
+        "single_tier": "RUBL",
+        "doubles_tier": "RUBL"
     },
     "hydrapple": {
         "single_tier": "UU",
