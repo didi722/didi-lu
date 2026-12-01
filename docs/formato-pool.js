@@ -29,6 +29,7 @@
         'base_friendship', 'habitat', 'name_length', 'name_starts',
         'evolutions_count', 'evolution_stage'
     ];
+    const GEN_NATDEX = 9;     // la generazione a cui si riferisce pkm-gens/natdex-tiers.json (la National Dex di oggi)
     const OPERATORI_VALIDI = ['lt', 'gt', 'lte', 'gte', 'equals', 'neq', 'between', 'starts_with', 'prefix'];
 
     const GERARCHIA_TIER = {
@@ -182,6 +183,8 @@
         dati = dati || {};
         const gens = dati.gens || {};
         const natdexTiers = dati.natdex || {};
+        // nei formati "fino alla generazione" la National Dex ha la precedenza sulle tier della singola generazione (che servono per chi non c'è): il file è quello della Gen 9, per le generazioni più vecchie restano le tier di allora
+        const natdexFormato = parseInt(regolamento.genRuleValue) === GEN_NATDEX;
         const pokedexBase = dati.pokedexBase || null;
         const genLimite = parseInt(regolamento.genRuleValue);
         const poolFiltrato = [];
@@ -389,6 +392,12 @@
                 const tierGenX = ottieniTierDaOggetto(datoGenX, proprietaTierDinamica, regolamento.baseTier);
 
                 let tierFinale = tierGenX;
+
+                // la tier della National Dex ha la precedenza (come nel Box): Basculegion maschio è RU, non Doubles Uber
+                if (natdexFormato) {
+                    const tierNatDexPrima = ottieniTierDaOggetto(natdexTiers[lowKey], proprietaTierDinamica, regolamento.baseTier);
+                    if (tierNatDexPrima && !["PAST", "ILLEGAL", "UNRELEASED"].includes(tierNatDexPrima)) tierFinale = tierNatDexPrima;
+                }
 
                 if (!tierFinale || tierFinale === "PAST" || tierFinale === "ILLEGAL") {
                     const datoNatDex = natdexTiers[lowKey];

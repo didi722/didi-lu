@@ -169,3 +169,25 @@ test('le alternative delle regole: stesso risultato nel confronto di team-cpu e 
     const box = fs.readFileSync(path.join(DOCS, 'box.html'), 'utf8');
     assert.match(box, /regola\.oppure\.some\(v => validaSingoloOperatore/);
 });
+
+test('formati "fino alla Gen 9": la tier della National Dex ha la precedenza su quella della generazione (Basculegion maschio è RU, non Doubles Uber)', () => {
+    const base9 = { genRuleType: 'up_to', genRuleValue: '9', baseTier: 'OU', battleStyle: 'doubles', strutturaSito: 'custom', restrizioni: permessi };
+    const poolDi = r => ids(P.calcolaPool(r, { gens: { 9: g9 }, natdex, pokedexBase: base }));
+    const nat = poolDi(base9);
+    assert.ok(nat.has('basculegion') && nat.has('basculegion-f'), 'nella National Dex entrambi sono legali');
+    assert.ok(nat.has('archaludon'));
+    assert.ok(!nat.has('fluttermane') && !nat.has('darkrai'), 'chi è Uber anche nella National Dex resta fuori');
+    // "entro la generazione" (within) non usa la National Dex: restano le tier di Gen 9 (Doubles Uber)
+    assert.ok(!poolDi({ ...base9, genRuleType: 'within' }).has('basculegion'));
+});
+
+test('Box: nei formati up_to la National Dex (della Gen 9) ha la precedenza; per le generazioni più vecchie restano le tier di allora', () => {
+    const box = fs.readFileSync(path.join(DOCS, 'box.html'), 'utf8');
+    assert.match(box, /const GEN_NATDEX = 9;/);
+    assert.match(box, /const preferisciNatDex = genLimite === GEN_NATDEX;/);
+    assert.match(box, /\[valNat, valGen\] : \[valGen, valNat\]/);
+    assert.equal(natdex.basculegion.doubles_tier, 'RU');
+    // le generazioni più vecchie non cambiano: in Gen 4 Garchomp resta Uber (test "fino alla generazione" sopra)
+    const pool = fs.readFileSync(path.join(DOCS, 'formato-pool.js'), 'utf8');
+    assert.match(pool, /parseInt\(regolamento\.genRuleValue\) === GEN_NATDEX/);
+});
