@@ -32,7 +32,9 @@ test('il formato di Showdown di un fantapokémon è lo stesso sul server e nel s
     for (const reg of [REG, { ...REG, generationalMechanics: true }, { ...REG, battleStyle: 'doubles', genRuleValue: '9' }, { ...REG, genRuleValue: '4' }, { ...REG, genRuleValue: '2', battleStyle: 'doubles' }]) {
         assert.equal(fn.formatoSimulatore(reg), sito.formatoSimulatore(reg), JSON.stringify(reg));
     }
-    assert.equal(fn.formatoSimulatore(REG), 'gen9customgame@@@Picked Team Size = 4,HP Percentage Mod,Sleep Clause Mod,Endless Battle Clause,Terastal Clause');
+    // le meccaniche seguono il Random Battle (Teracristal e Dynamax ammessi), qualunque cosa dica il regolamento
+    assert.equal(fn.formatoSimulatore(REG), 'gen9customgame@@@Picked Team Size = 4,HP Percentage Mod,Sleep Clause Mod,Endless Battle Clause');
+    assert.equal(fn.formatoSimulatore({ ...REG, genRuleValue: '8' }), 'gen8customgame@@@Picked Team Size = 4,HP Percentage Mod,Sleep Clause Mod,Endless Battle Clause');
     assert.equal(fn.formatoSimulatore({ ...REG, strutturaSito: 'anything_goes' }).includes('Sleep Clause Mod'), false, 'Anything Goose resta senza clausole');
 });
 
@@ -63,8 +65,11 @@ test('Formats: il tipo Fantapokémon, i crediti e le fasce, e le regole del cust
     const html = leggi('docs/formats.html');
     assert.match(html, /<script src="fantapokemon\.js"><\/script>/);
     assert.ok(html.indexOf('formato-random.js') < html.indexOf('fantapokemon.js'), 'fantapokemon.js ha bisogno di formato-random.js');
-    assert.match(html, /<option value="fanta">Fantapokémon<\/option>/);
-    for (const id of ['section-fanta', 'fanta-random', 'fanta-crediti', 'fanta-squadra', 'fanta-fasce', 'fanta-aggiungi-fascia', 'fanta-problemi']) assert.match(html, new RegExp(`id="${id}"`), id);
+    assert.doesNotMatch(html, /<option value="fanta">/, 'non è un tipo a parte: è un figlio del Random Battle');
+    assert.match(html, /<input type="checkbox" id="random-fanta" onchange="gestisciCambioTipoFormato\('random'\)">/);
+    assert.match(html, /const tipoFormato = tipoEffettivo\(\);/);
+    assert.match(html, /payload\.generationalMechanics = true;/, 'le meccaniche seguono il Random Battle: niente spunta');
+    for (const id of ['section-fanta', 'random-fanta', 'fanta-crediti', 'fanta-squadra', 'fanta-fasce', 'fanta-aggiungi-fascia', 'fanta-problemi']) assert.match(html, new RegExp(`id="${id}"`), id);
     // salvare: la configurazione si controlla e finisce nel regolamento, insieme alle regole del custom
     assert.match(html, /Object\.assign\(payload, FantaPokemon\.campiRegolamento\(configFanta\)\)/);
     assert.match(html, /FantaPokemon\.problemiConfig\(configFanta\)/);

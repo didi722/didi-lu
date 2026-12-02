@@ -135,7 +135,6 @@
                         <option value="custom">Custom Format</option>
                         <option value="anything_goes">Anything Goose</option>
                         <option value="random">Random Battle</option>
-                        <option value="fanta">Fantapokémon</option>
                     </select>
                 </div>
             </div>
@@ -166,19 +165,21 @@
                 <div class="format-input-row">
                     <div class="format-input-group flex-1">
                         <label for="random-format">SHOWDOWN RANDOM FORMAT</label>
-                        <select id="random-format"></select>
+                        <select id="random-format" onchange="aggiornaProblemiFanta()"></select>
+                    </div>
+                    <div class="format-input-group flex-1" style="justify-content: center;">
+                        <label for="random-fanta" class="fmt-spunta">
+                            <input type="checkbox" id="random-fanta" onchange="gestisciCambioTipoFormato('random')">
+                            <span>FANTAPOKÉMON</span>
+                        </label>
                     </div>
                 </div>
-                <p class="format-random-nota">The teams are composed by Pokémon Showdown, a new one for every battle, exactly like in the official Random Battle. Nothing else can be set: no tier, no clauses, no team to build or register.</p>
+                <p id="nota-random" class="format-random-nota">The teams are composed by Pokémon Showdown, a new one for every battle, exactly like in the official Random Battle. Nothing else can be set: no tier, no clauses, no team to build or register.</p>
             </div>
 
             <div id="section-fanta" class="format-conditional-section" style="display: none;">
                 <h3>FANTAPOKÉMON</h3>
                 <div class="format-input-row">
-                    <div class="format-input-group flex-2">
-                        <label for="fanta-random">POOL OF POKÉMON (RANDOM BATTLE)</label>
-                        <select id="fanta-random" onchange="aggiornaProblemiFanta()"></select>
-                    </div>
                     <div class="format-input-group flex-1">
                         <label for="fanta-crediti">CREDITS FOR EVERY TRAINER</label>
                         <input type="number" id="fanta-crediti" min="1" max="999" value="36" oninput="aggiornaProblemiFanta()">
@@ -617,6 +618,8 @@ function apriCreazioneFormato() {
     if (sceltaRandom) sceltaRandom.selectedIndex = 0;
     const secFanta = document.getElementById('section-fanta');
     if (secFanta) secFanta.style.display = 'none';
+    const spuntaFanta = document.getElementById('random-fanta');
+    if (spuntaFanta) spuntaFanta.checked = false;
     impostaConfigFanta(FantaPokemon.configDi({}));       // un formato fantapokémon nuovo parte da valori sensati
     const scatolaObbligatori = document.querySelector('#section-custom-rules .format-mandatory-box');
     if (scatolaObbligatori) scatolaObbligatori.style.display = '';
@@ -655,16 +658,18 @@ function popolaFormatiRandom() {
 }
 
 // ===== FANTAPOKÉMON: il Random Battle da cui si pesca, i crediti e le fasce di prezzo (docs/fantapokemon.js) =====
-function popolaFormatiFanta() {
-    const select = document.getElementById('fanta-random');
-    if (select && !select.options.length) FormatoRandom.FORMATI.forEach(f => select.add(new Option(f.nome, f.id)));
+// Il fantapokémon è "figlio" del Random Battle: si sceglie il tipo Random Battle e si spunta "Fantapokémon" (il Random Battle scelto è il pool)
+function tipoEffettivo() {
+    const tipo = (document.getElementById('format-type') || {}).value;
+    const spunta = document.getElementById('random-fanta');
+    return tipo === 'random' && spunta && spunta.checked ? 'fanta' : tipo;
 }
 function leggiConfigFanta() {
     const fasce = [...document.querySelectorAll('#fanta-fasce .fanta-fascia-riga')].map(r => ({
         prezzo: Number(r.querySelector('.fanta-input-prezzo').value), quota: Number(r.querySelector('.fanta-input-quota').value)
     }));
     return {
-        formatoRandom: (document.getElementById('fanta-random') || {}).value,
+        formatoRandom: (document.getElementById('random-format') || {}).value,
         crediti: Number((document.getElementById('fanta-crediti') || {}).value),
         squadra: Number((document.getElementById('fanta-squadra') || {}).value),
         fasce
@@ -686,8 +691,8 @@ function disegnaFasceFanta(fasce) {
     aggiornaProblemiFanta();
 }
 function impostaConfigFanta(config) {
-    popolaFormatiFanta();
-    const random = document.getElementById('fanta-random'), crediti = document.getElementById('fanta-crediti'), squadra = document.getElementById('fanta-squadra');
+    popolaFormatiRandom();
+    const random = document.getElementById('random-format'), crediti = document.getElementById('fanta-crediti'), squadra = document.getElementById('fanta-squadra');
     if (random) random.value = config.formatoRandom;
     if (crediti) crediti.value = config.crediti;
     if (squadra) squadra.value = String(config.squadra);
@@ -717,6 +722,8 @@ function aggiornaProblemiFanta() {
 }
 
 function gestisciCambioTipoFormato(tipo) {
+    const mostraRandom = tipo === 'random';
+    if (tipo === 'random' && tipoEffettivo() === 'fanta') tipo = 'fanta';      // Random Battle con la casella "Fantapokémon" spuntata
     const sezioneVGC = document.getElementById('section-official-vgc');
     const sezioneCustom = document.getElementById('section-custom-rules');
     const sezioneRandom = document.getElementById('section-random');
@@ -733,17 +740,21 @@ function gestisciCambioTipoFormato(tipo) {
     const scatolaObbligatori = document.querySelector('#section-custom-rules .format-mandatory-box');
     if (scatolaObbligatori) scatolaObbligatori.style.display = tipo === 'fanta' ? 'none' : '';
     if (tipo !== 'custom' && tipo !== 'fanta') document.querySelectorAll('.format-rule-row').forEach(r => { const c = r.querySelector('.select-category'); if (c && c.value === 'campo') r.remove(); });
-    // in un formato Random non c'è da validare nulla e le meccaniche le decide Showdown: la riga non serve
-    if (rigaShowdown) rigaShowdown.style.display = tipo === 'random' ? 'none' : '';
+    // in un formato Random (anche fantapokémon) non c'è da validare nulla e le meccaniche le decide Showdown: la riga non serve
+    if (rigaShowdown) rigaShowdown.style.display = tipo === 'random' || tipo === 'fanta' ? 'none' : '';
+    const notaRandom = document.getElementById('nota-random');
+    if (notaRandom) notaRandom.style.display = tipo === 'fanta' ? 'none' : '';
 
-    if (tipo === 'fanta') popolaFormatiFanta();
+    if (mostraRandom) {
+        popolaFormatiRandom();
+        if (sezioneRandom) sezioneRandom.style.display = 'block';
+    }
     if (tipo === 'fanta' && sezioneFanta) {
         sezioneFanta.style.display = 'block';
         aggiornaProblemiFanta();
     }
     if (tipo === 'random') {
-        popolaFormatiRandom();
-        if (sezioneRandom) sezioneRandom.style.display = 'block';
+        // (la sezione è già visibile)
     } else if (tipo === 'vgc') {
         sezioneVGC.style.display = 'block';
     } else if (tipo === 'custom' || tipo === 'anything_goes' || tipo === 'fanta') {
@@ -813,7 +824,7 @@ function aggiungiRigaRegola(presetCat = '', presetField = '', presetRule = null)
     row.id = `rule-row-${ruleCounter}`;
     
     let categoryOptions = `<option value="">-- Choose category --</option>`;
-    const eCustom = ['custom', 'fanta'].includes((document.getElementById('format-type') || {}).value);
+    const eCustom = ['custom', 'fanta'].includes(tipoEffettivo());
     Object.keys(MAPPA_DEFINIZIONE_REGOLE).forEach(cat => {
         if (MAPPA_DEFINIZIONE_REGOLE[cat].soloCustom && !eCustom) return;      // "Field effect" c'è solo nei formati custom
         categoryOptions += `<option value="${cat}">${MAPPA_DEFINIZIONE_REGOLE[cat].label}</option>`;
@@ -1418,11 +1429,11 @@ async function salvaNuovoFormato() {
         return;
     }
     if (!fType || !fType.value || fType.value.trim() === "") {
-        alert("Please select a format type (VGC, Custom, Anything Goes, Random or Fantapokémon).");
+        alert("Please select a format type (VGC, Custom, Anything Goes or Random).");
         return;
     }
 
-    const tipoFormato = fType.value;
+    const tipoFormato = tipoEffettivo();      // 'fanta' = Random Battle con la casella "Fantapokémon"
     const nuovoNome = fName.value.trim();
 
     // 3. COSTRUZIONE DEL PAYLOAD BASE (Con inclusione dei nuovi campi)
@@ -1522,6 +1533,8 @@ async function salvaNuovoFormato() {
                 return;
             }
             Object.assign(payload, FantaPokemon.campiRegolamento(configFanta));
+            payload.generationalMechanics = true;      // seguono le regole del Random Battle (Dynamax, Teracristal... dove Showdown li ammette)
+            payload.showdownFormat = "";
             payload.baseTier = "";       // la forza la dà il Random Battle (le fasce di prezzo), non una tier
         }
 
@@ -2193,7 +2206,9 @@ function apriModaleModificaFormato(id, dataJsonB64) {
     }
 
     if (fType) {
-      fType.value = formato.strutturaSito || (formato.gen === "vgc" ? "vgc" : "custom");
+      fType.value = formato.strutturaSito === 'fanta' ? 'random' : (formato.strutturaSito || (formato.gen === "vgc" ? "vgc" : "custom"));
+      const spuntaFanta = document.getElementById('random-fanta');
+      if (spuntaFanta) spuntaFanta.checked = formato.strutturaSito === 'fanta';
       fType.dispatchEvent(new Event('change')); // Aggiorna i sottomenu della modale
     }
     if (formato.strutturaSito === 'random') {

@@ -71,7 +71,8 @@ export function formatoSimulatore(regolamento) {
 }
 
 export function meccanicheAttive(regolamento) {
-    return regolamento.generationalMechanics === true;
+    // un fantapokémon segue le regole del Random Battle: Dynamax e Teracristal ci sono dove Showdown li ammette
+    return regolamento.generationalMechanics === true || String(regolamento.strutturaSito || '').toLowerCase().trim() === 'fanta';
 }
 
 // I dati della generazione del formato (null per la Gen 9 o se non si caricano: restano quelli di oggi)
