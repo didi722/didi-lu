@@ -1519,19 +1519,19 @@ async function salvaNuovoFormato() {
         const mGenVal = document.getElementById('mandatory-gen-value');
         const mTier = document.getElementById('mandatory-tier');
 
-        if (!mStyle || !mStyle.value) {
+        if (tipoFormato !== 'fanta' && (!mStyle || !mStyle.value)) { // (il fantapokémon prende tutto dal Random Battle)
             alert("Please select the Battle Style (Single/Doubles).");
             return;
         }
-        if (!mGenType || !mGenType.value) {
+        if (tipoFormato !== 'fanta' && (!mGenType || !mGenType.value)) { // (il fantapokémon prende tutto dal Random Battle)
             alert("Please select the Generation Rule Type.");
             return;
         }
-        if (!mGenVal || !mGenVal.value) {
+        if (tipoFormato !== 'fanta' && (!mGenVal || !mGenVal.value)) { // (il fantapokémon prende tutto dal Random Battle)
             alert("Please select the Generation value.");
             return;
         }
-        if (!mTier || !mTier.value) {
+        if (tipoFormato !== 'fanta' && (!mTier || !mTier.value)) { // (il fantapokémon prende tutto dal Random Battle)
             alert("Please select the base Tier (e.g., OU, Uber, UU).");
             return;
         }
@@ -1541,7 +1541,7 @@ async function salvaNuovoFormato() {
         payload.genRuleValue = mGenVal.value;
 
         // Controllo pulito del valore testuale / option value per AG e STANDARD
-        const valoreTierSelezionato = mTier.value.trim();
+        const valoreTierSelezionato = (mTier.value || '').trim();
         const opzioneSelezionata = mTier.options[mTier.selectedIndex];
         const testoTierSelezionato = opzioneSelezionata ? opzioneSelezionata.text.toUpperCase().trim() : "";
 
@@ -2478,8 +2478,6 @@ async function apriModaleFormato(formatName, playersEncoded, formatDataEncoded =
                 // Fantapokémon: il Random Battle da cui si pesca, i crediti e le fasce di prezzo; il fantateam si compone prima di ogni match
                 const f = FantaPokemon.configDi(formatoDati);
                 caselle += riquadro('Pool of Pokémon', valore(FormatoRandom.trova(f.formatoRandom).nome, 'fmt-codice'));
-                caselle += riquadro('Credits', valore(`${f.crediti} for ${f.squadra} Pokémon`));
-                caselle += riquadro('Price bands', valore(f.fasce.map(x => `${x.prezzo} × ${x.quota}`).join(' · ')));
                 caselle += riquadro('Teams', valore('Built before each match'));
             }
             if (formatoDati.battleStyle) {

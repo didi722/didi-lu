@@ -89,8 +89,6 @@
                 const f = dati.fanta || {};
                 const fasce = (Array.isArray(f.fasce) ? f.fasce : Object.values(f.fasce || {})).filter(x => x && typeof x === 'object');
                 if (f.formatoRandom) celle += cella('Pool of', f.formatoRandom, 'frt-lower');
-                celle += cella('Credits', `${f.crediti || '?'} for ${f.squadra || 6} Pokémon`);
-                if (fasce.length) celle += cella('Price bands', fasce.map(x => `${x.prezzo} ×${x.quota}`).join(' · '));
                 celle += cella('Teams', 'Built before each match');
             }
             if (dati.battleStyle) celle += cella('Battle Style', umanizzaTermineFormato(dati.battleStyle));
