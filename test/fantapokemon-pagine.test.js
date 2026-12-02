@@ -66,9 +66,9 @@ test('la lobby del fantapokémon: GIF con il tooltip di Showdown, il fantateam n
     assert.match(ui, /'\.fanta-gif, \.fanta-casella\.piena'/, 'sulle GIF del pool e sulle caselle del fantateam');
     assert.match(ui, /pointerType === 'mouse'/, 'sui telefoni il tooltip viene col tocco lungo');
     // lo schermo e la fascia sotto: stesse opzioni, rifatte a ogni disegno (la fascia si ridisegna anche da sola)
-    assert.match(ui, /self\.FantaLobby\.pannello\(document, opzioni\(\)\)/);
-    assert.match(ui, /mostraBarraLobby\(mioLato, \(\) => self\.FantaLobby\.barra\(document, opzioni\(\)\)\)/);
-    assert.match(ui, /mostraBarraLobby\('p1', \(\) => self\.FantaLobby\.barra\(document, opzioni\(\)\)\)/);
+    assert.match(ui, /self\.FantaLobby\.pannello\(document, \{ \.\.\.opzioni\(\), conTestata: inApp\(\) \}\)/);
+    assert.match(ui, /mostraBarraLobby\(mioLato, \(\) => self\.FantaLobby\.barra\(document, opzioni\(\)\), \(\) => self\.FantaLobby\.testata\(document, opzioni\(\)\)\)/);
+    assert.match(ui, /mostraBarraLobby\('p1', \(\) => self\.FantaLobby\.barra\(document, opzioni\(\)\), \(\) => self\.FantaLobby\.testata\(document, opzioni\(\)\)\)/);
     assert.match(ui, /indietro: \(\) => modifica\(\(online\.fantaSel \|\| \[\]\)\.slice\(0, -1\)\),\s*svuota: \(\) => modifica\(\[\]\)/);
     assert.match(ui, /function disegnaPannello\(lato\) \{\n    if \(barraLobby && lato === barraLobby\.lato\) return disegnaBarraLobby\(\);/);
     assert.match(ui, /\$\(`corpo-\$\{barraLobby\.lato\}`\)\.replaceChildren\(barraLobby\.disegna\(\)\)/, 'nella fascia bianca sotto lo schermo');
@@ -227,4 +227,18 @@ test('la lobby non è la pagina di una battaglia: niente scocca del simulatore n
     assert.match(css, /html\[data-lobby-fanta\] \.cab-insegna, html\[data-lobby-fanta\] \.cab-campo \{ display: none; \}/);
     assert.match(css, /html\[data-lobby-fanta\] \{ --w-console: 880px; \}/);
     assert.match(css, /html\[data-modo="fit"\]\[data-lobby-fanta\] \.tavolo \{[^}]*grid-template-areas: "hub cons servizi" "p1 cons p2"/, 'le stesse regole della cronaca nascosta');
+});
+
+test('i crediti e il timer stanno fuori dal rettangolo di scelta (#fanta-cima sopra la console), la console si sdoppia in tre pezzi', () => {
+    const html = leggi('docs/battle.html');
+    assert.match(html, /<div class="fanta-cima" id="fanta-cima" hidden><\/div>\s*<div class="cab-insegna">/);
+    assert.match(html, /<script src="medaglione-pkm\.js"><\/script>/, 'i colori dei tipi per i dischi');
+    const ui = leggi('docs/battle-ui.js');
+    assert.match(ui, /cima\.replaceChildren\(barraLobby\.testata\(\)\)/);
+    assert.match(ui, /self\.FantaLobby\.testata\(document, opzioni\(\)\)/);
+    const css = leggi('docs/style-battle.css');
+    assert.match(css, /html\[data-lobby-fanta\] \.console \{[^}]*background: transparent; border: 0; box-shadow: none/);
+    assert.match(css, /html\[data-lobby-fanta\] \.cab-schermo \{[^}]*border: var\(--bordo-forte\)/);
+    assert.match(css, /html\[data-lobby-fanta\] \.velo\.lobby \{[^}]*repeating-conic-gradient/, 'il rettangolo ha uno sfondo');
+    assert.match(css, /\.lobby \.fanta-sopra \{ position: sticky/, 'sticky solo quando sta dentro la lobby');
 });

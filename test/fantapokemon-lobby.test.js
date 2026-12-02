@@ -345,7 +345,37 @@ test('la barra: i posti liberi sono un cerchio tratteggiato vuoto (niente numeri
     const css = fs.readFileSync(path.join(__dirname, '..', 'docs', 'style-battle.css'), 'utf8');
     assert.match(css, /\.fanta-casella\.vuota \{[^}]*border: 3px dashed[^}]*\}/);
     assert.match(css, /\.fanta-casella \{[^}]*border-radius: 50%/);
-    assert.match(css, /\.fanta-gif \{[^}]*background: transparent[^}]*border: 0/, 'le GIF del pool sono libere, senza riquadro');
-    assert.match(css, /\.fanta-gif:hover:not\(\[aria-disabled="true"\]\)[^{]*\{[^}]*transform: scale\(1\.35\)/, 'passandoci sopra si ingrandiscono');
+    assert.match(css, /\.fanta-gif \{[^}]*var\(--tipo, #d9dde6\)[^}]*border-radius: 50%/, 'il Pokémon sta su un disco del colore del suo tipo, come nel Box');
+    assert.match(css, /\.fanta-gif:hover:not\(\[aria-disabled="true"\]\)[^{]*\{[^}]*transform: scale\(1\.3\)/, 'passandoci sopra si ingrandiscono');
     assert.match(css, /\.fanta-gif\.troppo-caro \{[^}]*filter: grayscale\(1\)/, 'oltre il budget: grigie');
+});
+
+test('i dischi: ogni GIF (nel pool e nella barra) ha il colore del suo primo tipo, ogni fascia il suo colore', () => {
+    const d = dati();
+    d.voci[0].tipi = ['Fire', 'Flying'];
+    d.voci[1].tipi = ['Water'];
+    d.voci[2].tipi = [];
+    d.scelti = [d.voci[0].id];
+    const { radice } = disegna(d);
+    const per = id => conClasse(radice, 'fanta-gif').find(c => c.getAttribute('data-id') === id);
+    assert.equal(per(d.voci[0].id).getAttribute('style'), '--tipo:#ff4422');
+    assert.equal(per(d.voci[1].id).getAttribute('style'), '--tipo:#3399ff');
+    assert.equal(per(d.voci[2].id).getAttribute('style'), '--tipo:#d9dde6', 'senza tipo: grigio');
+    assert.equal(conClasse(disegnaBarra(d).radice, 'piena')[0].getAttribute('style'), '--tipo:#ff4422');
+    const bande = conClasse(radice, 'fanta-fascia').map(f => f.getAttribute('style'));
+    assert.equal(new Set(bande).size, 5, 'cinque fasce, cinque colori');
+    assert.match(bande[0], /^--banda:#/);
+});
+
+test('la testata (crediti e timer) è a parte: il pannello la porta con sé solo se non c\'è di meglio (l\'app); nel browser sta fuori dal rettangolo di scelta', () => {
+    const { radice: pieno } = disegna(dati({ scelti: ['f0p0'] }), { timer: { restano: 90000 } });
+    assert.equal(conClasse(pieno, 'fanta-sopra').length, 1, 'di base dentro');
+    const { radice: senza } = disegna(dati({ scelti: ['f0p0'] }), { timer: { restano: 90000 }, conTestata: false });
+    assert.equal(conClasse(senza, 'fanta-sopra').length, 0);
+    assert.equal(conClasse(senza, 'fanta-conto').length, 0);
+    assert.equal(conClasse(senza, 'fanta-timer').length, 0);
+    const t = L.testata(creaDoc(), OPZIONI(dati({ scelti: ['f0p0'] }), { timer: { restano: 90000 } }));
+    assert.match(conClasse(t, 'fanta-conto')[0].textContent, /24 credits left.*1\/6 Pokémon/);
+    assert.equal(conClasse(t, 'fanta-timer-valore')[0].textContent, '1:30');
+    assert.equal(conClasse(L.testata(creaDoc(), OPZIONI(dati())), 'fanta-timer').length, 0, 'senza timer, solo i crediti');
 });
