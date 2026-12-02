@@ -412,3 +412,20 @@ test('la forza di un Pokémon combina livello e tier: a pari livello conta la ti
     const vecchio = f.candidatiDi('gen4randombattle');
     assert.equal(vecchio.find(c => c.id === 'garchomp').tier, 'Uber', 'la tier è quella della generazione del formato');
 });
+
+test('leggendari, mitici e Mega ci sono di base anche nei fantapokémon (si vietano con "Not allowed"); quelli salvati prima restano come erano', async () => {
+    const f = await fanta();
+    const candidati = f.candidatiDi('gen9randombattle');
+    const speciale = v => { const d = f.pokedex()[candidati.find(c => c.id === v.id).chiaveBase]; return d.is_legendary === true || d.is_mythical === true; };
+    const nuovo = (extra = {}) => REG({ versioneRegole: 2, ...extra });
+    let con = 0, senza = 0, vecchi = 0;
+    const vieta = { mode: 'SPECIFIC', operator: 'equals', value: 'Not allowed' };
+    for (let i = 0; i < 25; i++) {
+        con += f.creaPool({ reg: nuovo(), nome: 'Didi', seme: `n${i}` }).voci.filter(speciale).length;
+        senza += f.creaPool({ reg: nuovo({ restrizioni: { pokemon: { is_legendary: { ...vieta }, is_mythical: { ...vieta } } } }), nome: 'Didi', seme: `n${i}` }).voci.filter(speciale).length;
+        vecchi += f.creaPool({ reg: REG(), nome: 'Didi', seme: `n${i}` }).voci.filter(speciale).length;      // senza versioneRegole: come prima
+    }
+    assert.ok(con > 0, 'di base ci sono');
+    assert.equal(senza, 0, '"Not allowed" li toglie');
+    assert.equal(vecchi, 0, 'un formato salvato prima non li ammetteva: resta così');
+});

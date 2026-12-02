@@ -109,11 +109,6 @@ function naturaImposta(restrizioni) {
     return null;
 }
 
-// "Mega Evolutions: allowed" nelle restrizioni sui Pokémon (senza, le Mega non ci sono, come nei formati custom)
-const megaAmmesse = reg => {
-    const r = reg && reg.restrizioni && reg.restrizioni.pokemon && reg.restrizioni.pokemon.is_mega;
-    return !!r && [true, 'true', 'yes', 'allowed'].includes(typeof r.value === 'string' ? r.value.toLowerCase().trim() : r.value);
-};
 
 // ---------- la forza di un Pokémon: livello e tier insieme ----------
 // Il prezzo dipende da due cose: il livello che il Random Battle dà al Pokémon (59-100, più basso = più forte) e la sua tier nella generazione
@@ -184,16 +179,17 @@ function creaFanta(PS, { pokedexBase } = {}) {
         return elenco;
     }
 
-    // Quali candidati rispettano le restrizioni sui Pokémon del formato (come in un formato custom: leggendari, mitici e Mega solo se ammessi...).
+    // Quali candidati rispettano le restrizioni sui Pokémon del formato (come in ogni formato: leggendari, mitici e Mega ci sono, salvo i divieti...).
     // Lo decide formato-pool.js, lo stesso del Team Builder; qui gli si dà come "generazione" l'elenco del Random.
     function ammessiDaRegole(reg, config, candidati, nome) {
         const chiavi = {};
         candidati.forEach(c => { if (c.chiaveBase) chiavi[c.chiaveBase] = { single_tier: 'OU', doubles_tier: 'OU' }; });
+        reg = FormatoPool.aggiornaRegolamento(reg);        // (un formato salvato con le regole di prima si legge con quelle di adesso)
         const regolamento = FormatoPool.senzaSameAcross({
             ...reg, strutturaSito: 'custom', genRuleType: 'within', genRuleValue: String(config.gen), baseTier: '',
             battleStyle: config.doppio ? 'doubles' : 'singles', restrizioni: reg.restrizioni || {}
         });
-        const consentiMega = megaAmmesse(reg);
+        const consentiMega = FormatoPool.megaAmmesse(reg);
         const pool = FormatoPool.calcolaPool(regolamento, { gens: { [config.gen]: chiavi }, natdex: {}, pokedexBase: pokedex() }, { inizialeNome: nome });
         const chiaviOk = new Set(pool.pokemon.map(p => String(p.id).toLowerCase()));
         return candidati.filter(c => c.chiaveBase && chiaviOk.has(c.chiaveBase) && (consentiMega || !c.mega));

@@ -2814,6 +2814,7 @@ function trovaDatiPokemonNelJson(jsonDati, nomePoke) {
 
 // 🆕 2. VALIDA TEAM DINAMICO CORRETTA
 async function validaTeamDinamico(teamInput, regolamento, altriTeamEsistenti = []) {
+    regolamento = FormatoPool.aggiornaRegolamento(regolamento);       // (un formato salvato con le regole di prima si legge con quelle di adesso)
     let tuttiGliErrori = [];
     
     // 🛡️ Estrazione ed unificazione sicura dei dati dei Pokémon
@@ -3123,15 +3124,20 @@ function eseguiValidazioneRestrizioniAvanzate(team, restrizioni, jsonDati, regol
                         valoreEffettivo = ORDINE_TIER_REGOLE.indexOf(stringaTier);
                     }
 
+                    // leggendari e mitici ci sono di base: la regola li vieta ("Not allowed") o li vuole soli ("Only ...")
                     if (field === 'is_legendary') {
                         if (regola.value === "Only Legendary" && !p.is_legendary) {
                             errori.push(`[${p.name}] Non valido: Il formato accetta esclusivamente Pokémon Leggendari.`);
+                        } else if (FormatoPool.eVietato(regola.value) && p.is_legendary) {
+                            errori.push(`[${p.name}] Non valido: I Pokémon Leggendari sono vietati in questo formato.`);
                         }
                         return;
                     }
                     if (field === 'is_mythical') {
                         if (regola.value === "Only Mythical" && !p.is_mythical) {
                             errori.push(`[${p.name}] Non valido: Il formato accetta esclusivamente Pokémon Misteriosi.`);
+                        } else if (FormatoPool.eVietato(regola.value) && p.is_mythical) {
+                            errori.push(`[${p.name}] Non valido: I Pokémon Misteriosi sono vietati in questo formato.`);
                         }
                         return;
                     }
@@ -5433,8 +5439,7 @@ function tbOggettiLegali() {
     if (tbStato.oggetti) return tbStato.oggetti;
     if (tbStato.gen < 2) return (tbStato.oggetti = []);
 
-    const valoreMega = tbStato.regolamento?.restrizioni?.pokemon?.is_mega?.value;
-    const megaAmmesse = ['true', 'yes', 'allowed'].includes(String(valoreMega).toLowerCase().trim());
+    const megaAmmesse = FormatoPool.megaAmmesse(tbStato.regolamento);       // di base ci sono; no se "Mega Evolutions: NO"
     const regoleStrumenti = tbStato.regolamento?.restrizioni?.strumenti || {};
     const regolaBacche = regoleStrumenti.is_berry;
 
@@ -8349,7 +8354,7 @@ async function apriTeamBuilder() {
         } else if (tbStato.firma !== firma) {
             tbInizializzaStato(firma, regolamento, lista, listaConfronto);
         } else {
-            tbStato.regolamento = regolamento;
+            tbStato.regolamento = FormatoPool.aggiornaRegolamento(regolamento);       // (un formato salvato con le regole di prima si legge con quelle di adesso)
             tbStato.deltaGen = deltaGenCorrente;
             tbStato.cacheMosse = {}; // le regole del formato potrebbero essere cambiate
         }
@@ -8567,7 +8572,7 @@ function tbInizializzaStato(firma, regolamento, lista, listaConfronto) {
                 parseInt(String(regolamento.vgcGen || '').replace(/\D/g, ''), 10) || 9;
 
     tbStato.firma = firma;
-    tbStato.regolamento = regolamento;
+    tbStato.regolamento = FormatoPool.aggiornaRegolamento(regolamento);
     tbStato.gen = gen;
     tbStato.deltaGen = deltaGenCorrente;   // la tabella dei tipi di quella generazione (applicaGenerazioneFormato)
     tbStato.within = regolamento.genRuleType === 'within' || struttura === 'vgc';

@@ -33,6 +33,7 @@ function costruisci() {
     };
     const ctx = vm.createContext({
         deltaGenCorrente: null,
+        FormatoPool: require('../docs/formato-pool.js'),      // (il Box legge i formati salvati con le regole di prima con quelle di adesso)
         tbStato: {},
         tbToID: t => String(t || '').toLowerCase().replace(/[^a-z0-9]/g, ''),
         tbSpecie: id => dex[id] || null,
