@@ -637,13 +637,45 @@ function apriCreazioneFormato() {
 }
 
 // La X e il velo chiudono il modale di creazione/modifica del formato (lo stesso modale: lo collegano sia "aggiungi" sia "modifica")
+// "Are you sure you want to close?": un piccolo popup nello stile del sito e del tema scelto (come quello del replay), non l'avviso del browser.
+// Invio o "Close" chiude, Esc o "Keep editing" resta.
+function chiediChiudiModaleFormato(alChiudere) {
+    if (document.getElementById('formatoConferma')) return;
+    const velo = document.createElement('div');
+    velo.id = 'formatoConferma';
+    velo.className = 'rc-conferma-velo';
+    velo.style.zIndex = '2147483000';      // sopra il modale del formato
+    velo.innerHTML = '<div class="rc-conferma" role="alertdialog" aria-modal="true" aria-labelledby="fcTitolo">'
+        + '<b id="fcTitolo">Are you sure you want to close?</b>'
+        + '<p style="margin:0 0 16px;font:600 .9rem/1.4 var(--nb-font-testo, Montserrat, sans-serif)">What you entered will be lost.</p>'
+        + '<div class="rc-conferma-azioni"><button type="button" class="rc-conferma-tasto" data-x="resta">Keep editing</button>'
+        + '<button type="button" class="rc-conferma-tasto rc-conferma-chiudi" data-x="chiudi">Close</button></div></div>';
+    const finisci = chiudi => {
+        document.removeEventListener('keydown', tastiera, true);
+        velo.remove();
+        if (chiudi) alChiudere();
+    };
+    const tastiera = e => {
+        if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); finisci(false); }
+        else if (e.key === 'Enter' && !velo.contains(document.activeElement)) { e.preventDefault(); finisci(true); }
+    };
+    velo.addEventListener('click', e => {
+        e.stopPropagation();
+        const x = e.target.closest && e.target.closest('[data-x]');
+        if (x) finisci(x.dataset.x === 'chiudi');
+        else if (e.target === velo) finisci(false);
+    });
+    document.addEventListener('keydown', tastiera, true);
+    document.body.appendChild(velo);
+    velo.querySelector('[data-x="chiudi"]').focus();
+}
+
 function collegaChiusuraModaleFormato(modal) {
     // chiudere senza salvare perde quello che si è scritto: si chiede conferma (anche per un clic fuori dal modale fatto per sbaglio)
-    const chiudi = () => {
-        if (!confirm('Are you sure you want to close? What you entered will be lost.')) return;
+    const chiudi = () => chiediChiudiModaleFormato(() => {
         modal.style.setProperty('display', 'none', 'important');
         if (typeof idFormatoInModifica !== 'undefined') idFormatoInModifica = null;      // (finisce la modifica)
-    };
+    });
     const closeBtn = document.getElementById('close-format-modal');
     if (closeBtn) closeBtn.onclick = chiudi;
     // Sfondo cliccabile per chiudere: conta solo il clic sullo sfondo stesso. (Un tasto dentro il modale che sparisce dalla pagina quando lo si preme,

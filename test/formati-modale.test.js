@@ -14,7 +14,9 @@ test('la chiusura del modale del formato sta in una funzione sola e collega X e 
     assert.match(f, /getElementById\('close-format-modal'\)/);
     // chiudere chiede conferma (un clic fuori per sbaglio) e dà il via solo se si dice sì
     assert.match(f, /closeBtn\.onclick = chiudi/);
-    assert.match(f, /if \(!confirm\('Are you sure you want to close\?[^']*'\)\) return;\s*modal\.style\.setProperty\('display', 'none', 'important'\)/);
+    assert.match(f, /chiediChiudiModaleFormato\(\(\) => \{\s*modal\.style\.setProperty\('display', 'none', 'important'\);/);
+    assert.ok(!/confirm\(/.test(f), 'non l\'avviso del browser: un popup nello stile del sito');
+    assert.match(html, /function chiediChiudiModaleFormato\(alChiudere\)[\s\S]*rc-conferma-velo[\s\S]*Are you sure you want to close\?/);
     // e non c'è un secondo gestore che chiude senza chiedere
     assert.ok(!/modal\.addEventListener\('click'/.test(html), 'un solo gestore del clic sul velo');
     // il velo chiude solo se il clic è sul velo stesso: la X di una riga di regola sparisce dalla pagina e prima chiudeva il modale
