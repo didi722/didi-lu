@@ -7,12 +7,12 @@
 .fp-strato { position: fixed; inset: 0; z-index: 600; pointer-events: none; overflow: hidden; }
 .fp-fondo {
     position: absolute; overflow: hidden; pointer-events: auto; cursor: pointer;
-    background: radial-gradient(circle at 50% 46%, transparent 45%, rgba(0, 0, 0, .35) 100%), #ffb703;
-    border: 4px solid var(--inchiostro, #1a1a2e); box-sizing: border-box;
+    background: radial-gradient(circle at 50% 46%, transparent 45%, rgba(0, 0, 0, .35) 100%), var(--ambra, #ffb703);
+    border: var(--bordo-forte, 4px solid #1a1a2e); box-sizing: border-box; border-radius: var(--raggio, 0px);      /* i colori e gli angoli sono quelli del tema scelto */
 }
 .fp-raggi {
     position: absolute; left: -60%; top: -60%; width: 220%; height: 220%; pointer-events: none;
-    background: repeating-conic-gradient(from 0deg at 50% 50%, #ffd166 0 7deg, #ffb703 7deg 14deg);
+    background: repeating-conic-gradient(from 0deg at 50% 50%, color-mix(in srgb, var(--ambra, #ffb703) 62%, #fff) 0 7deg, var(--ambra, #ffb703) 7deg 14deg);
     animation: fp-gira 16s linear infinite;
 }
 .fp-raggi::after { content: ''; position: absolute; inset: 0; background: radial-gradient(rgba(0, 0, 0, .12) 1.3px, transparent 1.7px) 0 0 / 9px 9px; }
@@ -21,7 +21,7 @@
     position: absolute; left: 50%; top: 5%; translate: -50% 0; padding: 6px 16px 4px; white-space: nowrap;
     background: var(--inchiostro, #1a1a2e); color: var(--carta, #fff);
     font: 700 1.1rem var(--nb-font-titoli, 'Josefin Sans', sans-serif); text-transform: uppercase; letter-spacing: .04em;
-    transform: rotate(calc(-2 * var(--nb-rot, 1) * 1deg)); box-shadow: 4px 4px 0 rgba(0, 0, 0, .3);
+    transform: rotate(calc(-2 * var(--nb-rot, 1) * 1deg)); box-shadow: var(--shs-4, 4px 4px 0 rgba(0, 0, 0, .3)); border-radius: var(--raggio, 0px);
 }
 .fp-sprite { position: absolute; left: 0; top: 0; transform-origin: 50% 100%; opacity: 0; pointer-events: none; will-change: translate, scale; }
 .fp-sprite::after {      /* l'ombra a terra */
@@ -38,6 +38,6 @@
     position: absolute; transform: translateX(-50%); padding: 2px 8px 0; white-space: nowrap; pointer-events: none;
     background: var(--inchiostro, #1a1a2e); color: var(--carta, #fff);
     font: 700 .72rem var(--nb-font-titoli, 'Josefin Sans', sans-serif); text-transform: uppercase; letter-spacing: .03em;
-    box-shadow: 2px 2px 0 rgba(0, 0, 0, .3);
+    box-shadow: var(--shs-3, 2px 2px 0 rgba(0, 0, 0, .3)); border-radius: var(--raggio, 0px);
 }
 @media (prefers-reduced-motion: reduce) { .fp-raggi { animation: none; } }

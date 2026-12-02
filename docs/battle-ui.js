@@ -116,6 +116,8 @@ let barraLobby = null;      // { lato, disegna }: la parte della lobby del fanta
 // -----------------------------------------------------
 preparaAudio();
 collegaTooltipFanta();
+// La grandine non ha animazione nello schermo di Showdown: la mette il sito (meteo-palco.js) finché il meteo della partita è 'hail'
+if (self.MeteoPalco) self.MeteoPalco.collega({ doc: document, win: window, contenitore: $('palco'), meteo: () => (scena && scena.battle && scena.battle.weather) || '' });
 $('bot-p2').addEventListener('change', cambioBot);
    if (PS) installaSchede({ BattleTooltips: PS.BattleTooltips, ritardoMosse: 350 });
 if (!PS || !PS.Battle || !jq) {
