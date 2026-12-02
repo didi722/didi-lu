@@ -192,6 +192,18 @@
                         </select>
                     </div>
                 </div>
+                <div class="format-input-row">
+                    <div class="format-input-group flex-1" style="justify-content: center;">
+                        <label for="fanta-timer" class="fmt-spunta">
+                            <input type="checkbox" id="fanta-timer" onchange="aggiornaTimerFanta()">
+                            <span>TIMER</span>
+                        </label>
+                    </div>
+                    <div class="format-input-group flex-1" id="fanta-timer-minuti-gruppo" style="display: none;">
+                        <label for="fanta-timer-minuti">MINUTES TO BUILD THE FANTATEAM</label>
+                        <input type="number" id="fanta-timer-minuti" min="1" max="60" value="5" oninput="aggiornaProblemiFanta()">
+                    </div>
+                </div>
                 <div class="fanta-fasce-editor">
                     <div class="fanta-fascia-riga fanta-fascia-testa"><span>PRICE BANDS (STRONGEST FIRST)</span><span>PRICE</span><span>IN EACH POOL</span><span></span></div>
                     <div id="fanta-fasce"></div>
@@ -708,7 +720,8 @@ function leggiConfigFanta() {
         formatoRandom: (document.getElementById('random-format') || {}).value,
         crediti: Number((document.getElementById('fanta-crediti') || {}).value),
         squadra: Number((document.getElementById('fanta-squadra') || {}).value),
-        fasce
+        fasce,
+        timer: { attivo: !!(document.getElementById('fanta-timer') || {}).checked, minuti: Number((document.getElementById('fanta-timer-minuti') || {}).value) }
     };
 }
 function disegnaFasceFanta(fasce) {
@@ -733,6 +746,17 @@ function impostaConfigFanta(config) {
     if (crediti) crediti.value = config.crediti;
     if (squadra) squadra.value = String(config.squadra);
     disegnaFasceFanta(config.fasce);
+    const timer = document.getElementById('fanta-timer'), minuti = document.getElementById('fanta-timer-minuti');
+    if (timer) timer.checked = !!(config.timer && config.timer.attivo);
+    if (minuti) minuti.value = (config.timer && config.timer.minuti) || FantaPokemon.MINUTI_PREDEFINITI;
+    aggiornaTimerFanta();
+}
+// La spunta TIMER mostra i minuti (standard 5)
+function aggiornaTimerFanta() {
+    const attivo = !!(document.getElementById('fanta-timer') || {}).checked;
+    const gruppo = document.getElementById('fanta-timer-minuti-gruppo');
+    if (gruppo) gruppo.style.display = attivo ? '' : 'none';
+    aggiornaProblemiFanta();
 }
 function aggiungiFasciaFanta() {
     const c = leggiConfigFanta();
@@ -2504,6 +2528,7 @@ async function apriModaleFormato(formatName, playersEncoded, formatDataEncoded =
                 const f = FantaPokemon.configDi(formatoDati);
                 caselle += riquadro('Pool of Pokémon', valore(FormatoRandom.trova(f.formatoRandom).nome, 'fmt-codice'));
                 caselle += riquadro('Teams', valore('Built before each match'));
+                if (f.timer.attivo) caselle += riquadro('Timer', valore(`${f.timer.minuti} minute${f.timer.minuti === 1 ? '' : 's'} to build the team`));
             }
             if (formatoDati.battleStyle) {
                 caselle += riquadro('Battle Style', valore(umanizza(formatoDati.battleStyle)));

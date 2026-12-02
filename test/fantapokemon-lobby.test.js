@@ -177,7 +177,7 @@ test('la barra sotto lo schermo: una casella per posto, i Pokémon nell\'ordine 
     const piene = conClasse(radice, 'piena');
     assert.deepEqual(piene.map(c => c.getAttribute('data-id')), ['f2p0', 'f0p1', 'f4p3'], 'nell\'ordine di scelta, non in quello del pool');
     assert.deepEqual(piene.map(c => conClasse(c, 'fanta-casella-prezzo')[0].textContent), ['5', '12', '1']);
-    assert.deepEqual(piene.map(c => conClasse(c, 'fanta-casella-numero')[0].textContent), ['1', '2', '3']);
+    assert.equal(conClasse(radice, 'fanta-casella-numero').length, 0, 'niente numeri d\'ordine: resta solo il cartellino del prezzo');
     assert.ok(piene.every(c => tutti(c, e => e.tag === 'img').length === 1 && !/Specie/.test(c.textContent)), 'la GIF e basta');
     assert.equal(conClasse(radice, 'vuota').length, 3);
 
@@ -304,4 +304,48 @@ test('il testo non passa mai da innerHTML: un nome o una mossa con simboli resta
     const barra = disegnaBarra(d).radice;
     assert.equal(tutti(barra, e => e.tag === 'img' && e.className !== 'gif').length, 0);
     assert.equal(/innerHTML/.test(fs.readFileSync(path.join(__dirname, '..', 'docs', 'fanta-lobby.js'), 'utf8').replace(/\/\/.*$/gm, '')), false);
+});
+
+test('il timer: uno specchietto accanto ai crediti (solo mentre si costruisce), cifre rosse negli ultimi 30 secondi, tremore negli ultimi 10', () => {
+    assert.equal(L.formattaTempo(300000), '5:00');
+    assert.equal(L.formattaTempo(61000), '1:01');
+    assert.equal(L.formattaTempo(9400), '0:10', 'si arrotonda per eccesso: 0:00 solo a tempo scaduto');
+    assert.equal(L.formattaTempo(0), '0:00');
+    assert.equal(L.formattaTempo(-5), '0:00');
+    assert.equal(L.statoTimer(120000), '');
+    assert.equal(L.statoTimer(30000), 'poco');
+    assert.equal(L.statoTimer(10001), 'poco');
+    assert.equal(L.statoTimer(10000), 'ultimi');
+    assert.equal(L.statoTimer(0), 'ultimi');
+
+    let { radice } = disegna(dati(), { timer: { restano: 187000 } });
+    const t = conClasse(radice, 'fanta-timer')[0];
+    assert.ok(t, 'lo specchietto');
+    assert.equal(conClasse(t, 'fanta-timer-valore')[0].textContent, '3:07');
+    assert.equal(t.className, 'fanta-timer');
+    assert.equal(t.getAttribute('role'), 'timer');
+    assert.ok(conClasse(radice, 'fanta-sopra').length === 1 && conClasse(conClasse(radice, 'fanta-sopra')[0], 'fanta-conto').length === 1, 'accanto ai crediti');
+    ({ radice } = disegna(dati(), { timer: { restano: 20000 } }));
+    assert.equal(conClasse(radice, 'fanta-timer')[0].className, 'fanta-timer poco');
+    ({ radice } = disegna(dati(), { timer: { restano: 4000 } }));
+    assert.equal(conClasse(radice, 'fanta-timer')[0].className, 'fanta-timer ultimi');
+    // senza timer, a Ready premuto o per chi sceglie tra tenere e cambiare, niente specchietto
+    assert.equal(conClasse(disegna(dati()).radice, 'fanta-timer').length, 0);
+    assert.equal(conClasse(disegna(dati({ scelti: ['f0p0'] }), { pronto: true, timer: { restano: 1000 } }).radice, 'fanta-timer').length, 0);
+    assert.equal(conClasse(disegna(dati({ fase: 'scelta', scelti: ['f0p0'] }), { timer: { restano: 1000 } }).radice, 'fanta-timer').length, 0);
+});
+
+test('la barra: i posti liberi sono un cerchio tratteggiato vuoto (niente numeri), quelli pieni solo GIF e cartellino del prezzo', () => {
+    const { radice } = disegnaBarra(dati({ scelti: ['f1p0'] }));
+    const vuota = conClasse(radice, 'vuota')[0];
+    assert.equal(vuota.textContent, '');
+    assert.equal(vuota.figli.length, 0);
+    const piena = conClasse(radice, 'piena')[0];
+    assert.equal(piena.textContent, '8', 'solo il prezzo');
+    const css = fs.readFileSync(path.join(__dirname, '..', 'docs', 'style-battle.css'), 'utf8');
+    assert.match(css, /\.fanta-casella\.vuota \{[^}]*border: 3px dashed[^}]*\}/);
+    assert.match(css, /\.fanta-casella \{[^}]*border-radius: 50%/);
+    assert.match(css, /\.fanta-gif \{[^}]*background: transparent[^}]*border: 0/, 'le GIF del pool sono libere, senza riquadro');
+    assert.match(css, /\.fanta-gif:hover:not\(\[aria-disabled="true"\]\)[^{]*\{[^}]*transform: scale\(1\.35\)/, 'passandoci sopra si ingrandiscono');
+    assert.match(css, /\.fanta-gif\.troppo-caro \{[^}]*filter: grayscale\(1\)/, 'oltre il budget: grigie');
 });

@@ -193,3 +193,38 @@ test('fanta-server.js funziona anche nel browser (self.FantaServer): il pool si 
     assert.equal(F.validaScelta(pool.voci, scelti, F.configDi(REG)).ok, true);
     assert.equal(server.impacchetta(pool.voci, scelti).split(']').length, 6);
 });
+
+test('il timer del fantateam: spunta nell\'editor, specchietto con countdown in lobby, a zero il fantateam si completa a caso (online dal server, contro la CPU dal browser)', () => {
+    const html = leggi('docs/formats.html');
+    assert.match(html, /<input type="checkbox" id="fanta-timer" onchange="aggiornaTimerFanta\(\)">/);
+    assert.match(html, /id="fanta-timer-minuti"[^>]*value="5"/, 'standard 5 minuti');
+    assert.match(html, /timer: \{ attivo: !!\(document\.getElementById\('fanta-timer'\)/);
+    assert.match(html, /config\.timer && config\.timer\.attivo/, 'in modifica la spunta torna com\'era');
+    assert.match(html, /f\.timer\.attivo/, 'e la scheda del formato lo dice');
+
+    const ui = leggi('docs/battle-ui.js');
+    assert.match(ui, /function avviaTimerFanta\(fine, onScade\)/);
+    assert.match(ui, /chiediFanta\(\{ azione: 'scadenza', scelti: online\.fantaSel \|\| \[\] \}\)/, 'online: lo fa il server');
+    assert.match(ui, /online\.fantaFine = r\.timer \? Date\.now\(\) \+ r\.timer\.restano : 0/, 'il server dice quanto resta');
+    assert.match(ui, /FantaPokemon\.squadraCasuale\(f\.pool\.voci, self\.FantaPokemon\.configDi\(f\.reg\), Math\.random\(\)\.toString\(36\)\.slice\(2\), f\.scelti\)/, 'contro la CPU: dal browser, partendo dalle scelte fatte');
+    assert.match(ui, /nascondiLobby\(\) \{[^}]*fermaTimerFanta\(\);[^}]*modoLobbyFanta\(false\)/);
+
+    const server = leggi('functions/partita.js');
+    assert.match(server, /azione === 'scadenza'/);
+    assert.match(server, /FantaPokemon\.squadraCasuale\(stato\.voci, stato\.config, crypto\.randomBytes\(8\)\.toString\('hex'\), parziali\)/);
+    assert.match(server, /The time is not over yet/);
+    assert.match(server, /const \{ timer, \.\.\.config \} = FantaPokemon\.configDi\(reg\)/, 'il timer non entra nella firma del pool');
+});
+
+test('la lobby non è la pagina di una battaglia: niente scocca del simulatore né cronaca, rettangolo centrale più grande (html[data-lobby-fanta])', () => {
+    const ui = leggi('docs/battle-ui.js');
+    assert.match(ui, /function modoLobbyFanta\(attivo\) \{\s*if \(inApp\(\)\) return;/);
+    assert.match(ui, /window\.dispatchEvent\(new Event\('tavolo-rimisura'\)\)/, 'le colonne e gli avatar si risistemano come quando si nasconde la cronaca');
+    assert.match(ui, /function disegnaLobbyFanta\(\) \{\s*nascondiMessaggio\(\);\s*modoLobbyFanta\(true\);/);
+    assert.match(ui, /nascondiEsito\(\);\s*nascondiMessaggio\(\);\s*modoLobbyFanta\(true\);/);
+    const css = leggi('docs/style-battle.css');
+    assert.match(css, /html\[data-lobby-fanta\] \.colonna-log \{ display: none; \}/);
+    assert.match(css, /html\[data-lobby-fanta\] \.cab-insegna, html\[data-lobby-fanta\] \.cab-campo \{ display: none; \}/);
+    assert.match(css, /html\[data-lobby-fanta\] \{ --w-console: 880px; \}/);
+    assert.match(css, /html\[data-modo="fit"\]\[data-lobby-fanta\] \.tavolo \{[^}]*grid-template-areas: "hub cons servizi" "p1 cons p2"/, 'le stesse regole della cronaca nascosta');
+});

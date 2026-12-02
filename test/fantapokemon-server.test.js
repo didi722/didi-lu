@@ -50,6 +50,7 @@ const REGOLAMENTI = {
     r1: { categoria: 'OU', strutturaSito: 'custom', genRuleType: 'up_to', genRuleValue: '9', baseTier: 'OU', battleStyle: 'singles' },
     r2: FANTA,
     r3: { ...FANTA, categoria: 'Fanta Gen 9 Campo', campoFisso: ['rain'] },
+    r5: { ...FANTA, categoria: 'Fanta Timer', fanta: { ...FANTA.fanta, timer: { attivo: true, minuti: 5 } } },
     r4: { ...FANTA, categoria: 'Fanta Doppio', battleStyle: 'doubles', fanta: { ...FANTA.fanta, formatoRandom: 'gen9randomdoublesbattle' } }
 };
 
@@ -71,7 +72,7 @@ function mondo(extra = {}) {
     };
 }
 
-async function creaCasa(dati = mondo()) {
+async function creaCasa(dati = mondo(), orologio = null) {
     const P = await caricaServer();
     contatoreSemi = 0;
     const db = creaDb(dati);
@@ -82,7 +83,7 @@ async function creaCasa(dati = mondo()) {
         registraRisultato: async r => { effetti.registrati.push(r); },
         segreto: 'segreto-di-prova',
         sito: 'https://esempio.test',
-        ora: () => 1_700_000_000_000
+        ora: () => (orologio ? orologio.ms : 1_700_000_000_000)
     });
     return { P, db, servizio, effetti };
 }
@@ -491,4 +492,69 @@ test('un formato Random e un formato custom continuano a funzionare come prima (
     await rifiutata(casa.servizio.fantaPartita('u1', { id: partita }), /not a fantapokémon/);
     // un custom senza team nel Box continua a non poter sfidare
     await rifiutata(casa.servizio.sfidaAmichevole('u2', { a: 'Didi', tipo: 'formato', categoria: 'OU', bestOf: 1 }), /no usable team/);
+});
+
+// ---------- il timer della costruzione ----------
+test('timer: parte quando il giocatore vede il suo pool, i millisecondi li conta il server e ricaricare non lo rimette a zero', async () => {
+    const dati = mondo();
+    dati.seasons.s1.showdowns.sd1.info.categoria = 'Fanta Timer';
+    const orologio = { ms: 1_700_000_000_000 };
+    const casa = await creaCasa(dati, orologio);
+    await apriStagione(casa);
+    const a = await casa.servizio.fantaPartita('u1', { id: idPartita });
+    assert.deepEqual(a.timer, { minuti: 5, restano: 300000 });
+    orologio.ms += 120000;
+    const b = await casa.servizio.fantaPartita('u1', { id: idPartita, azione: 'stato' });
+    assert.equal(b.timer.restano, 180000, 'ricaricando la pagina il tempo è quello che è passato davvero');
+    assert.deepEqual(b.voci, a.voci, 'e il pool è lo stesso');
+    // l'altro giocatore ha il suo, che parte quando vede il suo pool
+    const lui = await casa.servizio.fantaPartita('u2', { id: idPartita });
+    assert.equal(lui.timer.restano, 300000);
+    // un formato senza timer non ne ha
+    const senza = await creaCasa();
+    await apriStagione(senza);
+    assert.equal((await senza.servizio.fantaPartita('u1', { id: idPartita })).timer, undefined);
+    await rifiutata(senza.servizio.fantaPartita('u1', { id: idPartita, azione: 'scadenza' }), /no timer/);
+});
+
+test('timer: a tempo scaduto il server completa il fantateam a caso (tenendo le scelte che ci stanno) e vale come "Ready"; prima no', async () => {
+    const dati = mondo();
+    dati.seasons.s1.showdowns.sd1.info.categoria = 'Fanta Timer';
+    const orologio = { ms: 1_700_000_000_000 };
+    const casa = await creaCasa(dati, orologio);
+    await apriStagione(casa);
+    const a = await casa.servizio.fantaPartita('u1', { id: idPartita });
+    const ordine = a.voci.slice().sort((x, y) => x.prezzo - y.prezzo || x.id.localeCompare(y.id));
+    const poche = [ordine[0].id, ordine[1].id];
+
+    orologio.ms += 100000;
+    await rifiutata(casa.servizio.fantaPartita('u1', { id: idPartita, azione: 'scadenza', scelti: poche }), /not over yet/);
+    assert.notEqual(casa.db.leggi(`partite/${idPartita}/pronti/p1`), true);
+
+    orologio.ms += 200000;
+    const fine = await casa.servizio.fantaPartita('u1', { id: idPartita, azione: 'scadenza', scelti: poche });
+    assert.equal(fine.valida, true);
+    assert.equal(fine.scelti.length, 6);
+    assert.deepEqual(fine.scelti.slice(0, 2), poche, 'le scelte che ci stanno restano, nell\'ordine');
+    assert.ok(fine.spesa <= 36);
+    assert.equal(casa.db.leggi(`partite/${idPartita}/pronti/p1`), true, 'il fantateam completato vale come Ready');
+    assert.equal(fine.timer.restano, 0, 'e il tempo è finito');
+});
+
+test('timer: se le scelte fatte non lasciano crediti per i posti che mancano, si tolgono le ultime e si riassegnano a caso', async () => {
+    const dati = mondo();
+    dati.seasons.s1.showdowns.sd1.info.categoria = 'Fanta Timer';
+    const orologio = { ms: 1_700_000_000_000 };
+    const casa = await creaCasa(dati, orologio);
+    await apriStagione(casa);
+    const a = await casa.servizio.fantaPartita('u1', { id: idPartita });
+    // 12 + 12 + 8 + 8 = 40 > 36 non ci sta; 12 + 12 + 8 = 32 lascia 4 crediti per 3 posti: i più economici costano almeno 1 l'uno, ma qui ne servono di più
+    const alti = a.voci.filter(v => v.fascia === 0).concat(a.voci.filter(v => v.fascia === 1));
+    const impossibili = alti.slice(0, 4).map(v => v.id);      // le due più care e due da 8: sopra i crediti
+    orologio.ms += 400000;
+    const fine = await casa.servizio.fantaPartita('u1', { id: idPartita, azione: 'scadenza', scelti: impossibili });
+    assert.equal(fine.valida, true);
+    assert.equal(fine.scelti.length, 6);
+    assert.deepEqual(fine.scelti.slice(0, 3), impossibili.slice(0, 3), 'finché ci stanno, le prime scelte si tengono');
+    assert.equal(fine.scelti.includes(impossibili[3]), false, 'l\'ultima, che sfondava i crediti, è stata tolta');
 });

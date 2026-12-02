@@ -51,8 +51,10 @@
         squadra: [4, 6],        // Pokémon per fantateam (le partite si giocano 4 su 6, quindi non meno di 4)
         fasce: [2, 8],          // quante fasce di prezzo
         prezzo: [1, 99],        // costo di un Pokémon
-        quota: [1, 30]          // Pokémon di una fascia nel pool di un allenatore
+        quota: [1, 30],         // Pokémon di una fascia nel pool di un allenatore
+        minuti: [1, 60]         // il timer della costruzione del fantateam (se c'è)
     };
+    const MINUTI_PREDEFINITI = 5;
     // Le fasce sono dalla più forte (la più cara) alla più debole. Con questi numeri due Pokémon della fascia più alta (24 crediti) lasciano
     // 12 crediti per altri quattro: ci stanno solo i meno costosi.
     const PREDEFINITA = Object.freeze({
@@ -76,6 +78,7 @@
         if (x && typeof x === 'object') return Object.keys(x).sort((a, b) => Number(a) - Number(b)).map(k => x[k]);
         return [];
     }
+    const eVero = x => x === true || x === 'true' || x === 1;
     function intero(valore, [min, max], ripiego) {
         const n = Math.round(Number(valore));
         return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : ripiego;
@@ -95,7 +98,9 @@
             formatoRandom: random.id, gen: random.gen, doppio: random.doppio,
             crediti: intero(f.crediti, LIMITI.crediti, PREDEFINITA.crediti),
             squadra: intero(f.squadra, LIMITI.squadra, PREDEFINITA.squadra),
-            fasce
+            fasce,
+            // il timer: se c'è, il fantateam si compone entro quei minuti, poi i posti vuoti si riempiono a caso
+            timer: { attivo: eVero(f.timer && f.timer.attivo), minuti: intero(f.timer && f.timer.minuti, LIMITI.minuti, MINUTI_PREDEFINITI) }
         };
     }
 
@@ -113,6 +118,10 @@
         const crediti = Number(c.crediti), squadra = Number(c.squadra);
         if (!Number.isInteger(crediti) || crediti < LIMITI.crediti[0] || crediti > LIMITI.crediti[1]) problemi.push(`Credits go from ${LIMITI.crediti[0]} to ${LIMITI.crediti[1]}`);
         if (!Number.isInteger(squadra) || squadra < LIMITI.squadra[0] || squadra > LIMITI.squadra[1]) problemi.push(`A fantateam has between ${LIMITI.squadra[0]} and ${LIMITI.squadra[1]} Pokémon`);
+        if (c.timer && eVero(c.timer.attivo)) {
+            const minuti = Number(c.timer.minuti);
+            if (!Number.isInteger(minuti) || minuti < LIMITI.minuti[0] || minuti > LIMITI.minuti[1]) problemi.push(`The timer goes from ${LIMITI.minuti[0]} to ${LIMITI.minuti[1]} minutes`);
+        }
         if (problemi.length) return problemi;
 
         const piuAlto = Math.max(...prezzi), piuBasso = Math.min(...prezzi);
@@ -131,7 +140,7 @@
         const c = configDi({ fanta: config });
         return {
             strutturaSito: STRUTTURA,
-            fanta: { formatoRandom: c.formatoRandom, crediti: c.crediti, squadra: c.squadra, fasce: c.fasce.map(f => ({ prezzo: f.prezzo, quota: f.quota })) },
+            fanta: { formatoRandom: c.formatoRandom, crediti: c.crediti, squadra: c.squadra, fasce: c.fasce.map(f => ({ prezzo: f.prezzo, quota: f.quota })), timer: { attivo: c.timer.attivo, minuti: c.timer.minuti } },
             genRuleType: 'within',
             genRuleValue: String(c.gen),
             battleStyle: c.doppio ? 'doubles' : 'singles'
@@ -140,7 +149,7 @@
 
     function riepilogo(config) {
         const c = configDi({ fanta: config });
-        return `${c.crediti} credits · ${c.squadra} Pokémon · ${c.fasce.length} bands (${c.fasce.map(f => f.prezzo).join('/')})`;
+        return `${c.crediti} credits · ${c.squadra} Pokémon · ${c.fasce.length} bands (${c.fasce.map(f => f.prezzo).join('/')})${c.timer.attivo ? ` · ${c.timer.minuti} min timer` : ''}`;
     }
 
     // La chiave del fantateam di un giocatore per un formato: il nome della categoria senza i caratteri che il database non ammette
@@ -265,37 +274,54 @@
 
     // Un fantateam a caso: ogni Pokémon si pesca a caso tra quelli che ci stanno ancora (dopo, ai posti che restano devono bastare i crediti per i più
     // economici). Si riprova finché avanzano al massimo 2 crediti; se non capita mai (pool strano) vale il tentativo che ne ha lasciati meno.
-    function squadraCasuale(voci, config, seme) {
+    // `base`: i Pokémon già scelti (nell'ordine di scelta) da cui partire, se si può: quando il tempo è scaduto si completa il fantateam di chi stava scegliendo.
+    // Se con quelli i posti che restano non ci stanno nei crediti (mancano 2 Pokémon e c'è 1 credito) si toglie l'ultimo scelto, poi il penultimo... e si riassegnano a caso.
+    function squadraCasuale(voci, config, seme, base = []) {
         const c = configDi({ fanta: config });
         const pool = lista(voci).filter(v => v && v.id);
+        const perId = new Map(pool.map(v => [v.id, v]));
         const rng = creaRng(`${seme}:squadra`);
-        let migliore = null;
-        for (let tentativo = 0; tentativo < 300; tentativo++) {
-            const scelti = [];
-            let spesa = 0;
-            let candidati = mescola(pool, rng);
-            while (scelti.length < c.squadra) {
-                const posti = c.squadra - scelti.length - 1;      // quanti ne restano dopo questo
-                const ok = candidati.filter(v => {
-                    const altri = candidati.filter(x => x !== v).map(x => Number(x.prezzo)).sort((a, b) => a - b).slice(0, posti);
-                    return altri.length === posti && spesa + Number(v.prezzo) + altri.reduce((a, b) => a + b, 0) <= c.crediti;
-                });
-                if (!ok.length) break;
-                const v = ok[Math.floor(rng() * ok.length)];
-                scelti.push(v.id);
-                spesa += Number(v.prezzo);
-                candidati = candidati.filter(x => x !== v);
+        const iniziali = [];
+        for (const id of lista(base).map(testo)) if (perId.has(id) && !iniziali.includes(id) && iniziali.length < c.squadra) iniziali.push(id);
+        const costo = id => Number(perId.get(id).prezzo);
+
+        for (let tenuti = iniziali.length; tenuti >= 0; tenuti--) {
+            const partenza = iniziali.slice(0, tenuti);
+            const spesaBase = partenza.reduce((somma, id) => somma + costo(id), 0);
+            const restanti = pool.filter(v => !partenza.includes(v.id));
+            const mancano = c.squadra - partenza.length;
+            // se i posti che restano non ci stanno nemmeno coi più economici, inutile provare: si toglie l'ultimo scelto
+            const economici = restanti.map(v => Number(v.prezzo)).sort((a, b) => a - b).slice(0, mancano);
+            if (spesaBase > c.crediti || economici.length < mancano || spesaBase + economici.reduce((a, b) => a + b, 0) > c.crediti) continue;
+            let migliore = null;
+            for (let tentativo = 0; tentativo < 300; tentativo++) {
+                const scelti = partenza.slice();
+                let spesa = spesaBase;
+                let candidati = mescola(restanti, rng);
+                while (scelti.length < c.squadra) {
+                    const posti = c.squadra - scelti.length - 1;      // quanti ne restano dopo questo
+                    const ok = candidati.filter(v => {
+                        const altri = candidati.filter(x => x !== v).map(x => Number(x.prezzo)).sort((a, b) => a - b).slice(0, posti);
+                        return altri.length === posti && spesa + Number(v.prezzo) + altri.reduce((a, b) => a + b, 0) <= c.crediti;
+                    });
+                    if (!ok.length) break;
+                    const v = ok[Math.floor(rng() * ok.length)];
+                    scelti.push(v.id);
+                    spesa += Number(v.prezzo);
+                    candidati = candidati.filter(x => x !== v);
+                }
+                if (scelti.length !== c.squadra) continue;
+                const avanzo = c.crediti - spesa;
+                if (!migliore || avanzo < migliore.avanzo) migliore = { scelti, avanzo };
+                if (avanzo <= 2) break;
             }
-            if (scelti.length !== c.squadra) continue;
-            const avanzo = c.crediti - spesa;
-            if (!migliore || avanzo < migliore.avanzo) migliore = { scelti, avanzo };
-            if (avanzo <= 2) break;
+            if (migliore) return migliore.scelti;
         }
-        return migliore ? migliore.scelti : [];
+        return [];
     }
 
     return {
-        STRUTTURA, LIMITI, PREDEFINITA,
+        STRUTTURA, LIMITI, PREDEFINITA, MINUTI_PREDEFINITI,
         eFanta, configDi, problemiConfig, campiRegolamento, riepilogo, chiaveFormato,
         soglieFasce, fasciaDi, creaRng, costruisciPool, poolUtilizzabile, validaScelta, squadraCasuale
     };

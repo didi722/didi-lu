@@ -182,7 +182,8 @@ function generaTeamRandom(formato) {
 const fantaSimulatore = creaFanta(PS);
 // Cosa lo rende "lo stesso formato": se l'amministratore cambia crediti, fasce, Random di partenza o restrizioni, i pool già dati non valgono più
 function firmaFanta(reg) {
-    return crypto.createHash('sha1').update(JSON.stringify([FantaPokemon.configDi(reg), FormatoPool.aggiornaRegolamento(reg).restrizioni || null])).digest('hex').slice(0, 16);
+    const { timer, ...config } = FantaPokemon.configDi(reg);      // il timer non cambia il pool: ritoccarlo non butta i fantateam di nessuno
+    return crypto.createHash('sha1').update(JSON.stringify([config, FormatoPool.aggiornaRegolamento(reg).restrizioni || null])).digest('hex').slice(0, 16);
 }
 
 // Righe che può vedere chiunque. Le "custom game" di Showdown mostrano la
@@ -962,19 +963,25 @@ function creaServizio({ db, salvaReplay, registraRisultato, segreto, sito = '', 
     const percorsoFanta = (uid, info) => `fantaSquadre/${uid}/${FantaPokemon.chiaveFormato(info.categoria)}${info.amichevole ? '__amichevole' : ''}`;
 
     // Come lo vede chi sta componendo il team
-    function descriviFanta(stato) {
+    function descriviFanta(stato, timer) {
         const c = stato.config;
         const scelti = Array.isArray(stato.scelti) ? stato.scelti : [];
         const esito = FantaPokemon.validaScelta(stato.voci, scelti, c);
-        return {
+        const fase = stato.giocata && scelti.length ? 'scelta' : 'costruzione';     // 'scelta' = tenere il fantateam o chiederne un altro
+        const risposta = {
             ok: true,
-            fase: stato.giocata && scelti.length ? 'scelta' : 'costruzione',     // 'scelta' = tenere il fantateam o chiederne un altro
+            fase,
             crediti: c.crediti, squadra: c.squadra,
             fasce: c.fasce.map(f => ({ prezzo: f.prezzo, quota: f.quota })),
             tema: stato.tema || [],
             voci: fantaSimulatore.vista(stato.voci),
             scelti, spesa: esito.spesa, valida: esito.ok
         };
+        // il timer della costruzione: i millisecondi che restano (contati dal server, così l'orologio di chi gioca non conta); a zero il client chiede "scadenza"
+        if (timer && timer.attivo && fase === 'costruzione' && stato.inizio) {
+            risposta.timer = { minuti: timer.minuti, restano: Math.max(0, stato.inizio + timer.minuti * 60000 - ora()) };
+        }
+        return risposta;
     }
 
     // Un pool nuovo per questo allenatore (dal nome dipendono le regole "iniziale del nome")
@@ -1031,10 +1038,28 @@ function creaServizio({ db, salvaReplay, registraRisultato, segreto, sito = '', 
             await db.ref(`partite/${id}/pronti/${lato}`).set(false);
         }
 
-        if (azione === 'conferma' || azione === 'tieni') {
+        // il timer parte la prima volta che il giocatore vede il suo pool (e riparte con un pool nuovo): ricaricare la pagina non lo rimette a zero
+        const timer = FantaPokemon.configDi(reg).timer;
+        const inCostruzione = !(stato.giocata && Array.isArray(stato.scelti) && stato.scelti.length);
+        if (timer.attivo && inCostruzione && !stato.inizio) {
+            stato = { ...stato, inizio: ora() };
+            await db.ref(`${percorso}/inizio`).set(stato.inizio);
+        }
+
+        if (azione === 'scadenza') {
+            // il tempo è finito: si completa il fantateam che il giocatore stava componendo (a caso, cercando di finire i crediti) e vale come "Ready"
+            if (!timer.attivo || !inCostruzione) throw new ErroreUtente('This format has no timer running');
+            if (stato.inizio + timer.minuti * 60000 - ora() > 3000) throw new ErroreUtente('The time is not over yet');
+            const parziali = Array.isArray(parametri.scelti) ? parametri.scelti.slice(0, 12).map(String) : [];
+            const completo = FantaPokemon.squadraCasuale(stato.voci, stato.config, crypto.randomBytes(8).toString('hex'), parziali);
+            if (!completo.length) throw new ErroreUtente('No fantateam could be completed');
+            parametri = { ...parametri, scelti: completo };
+        }
+
+        if (azione === 'conferma' || azione === 'tieni' || azione === 'scadenza') {
             const haTeam = Array.isArray(stato.scelti) && stato.scelti.length > 0;
             if (azione === 'tieni' && !haTeam) throw new ErroreUtente('You have no fantateam to keep: build one');
-            if (azione === 'conferma' && stato.giocata && haTeam) throw new ErroreUtente('You already have a fantateam: keep it or ask for a new one');
+            if (azione !== 'tieni' && stato.giocata && haTeam) throw new ErroreUtente('You already have a fantateam: keep it or ask for a new one');
             const scelti = azione === 'tieni' ? stato.scelti : (Array.isArray(parametri.scelti) ? parametri.scelti.slice(0, 12).map(String) : []);
             const esito = FantaPokemon.validaScelta(stato.voci, scelti, stato.config);
             if (!esito.ok) throw new ErroreUtente(esito.errori[0]);
@@ -1045,7 +1070,7 @@ function creaServizio({ db, salvaReplay, registraRisultato, segreto, sito = '', 
         } else if (azione !== undefined && azione !== 'stato' && azione !== 'nuova') {
             throw new ErroreUtente('Unknown action');
         }
-        return descriviFanta(stato);
+        return descriviFanta(stato, timer);
     }
 
     // --- fine di un set di una partita amichevole: si decide se continuare, e non si salva nulla ---
