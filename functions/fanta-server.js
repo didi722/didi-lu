@@ -14,10 +14,15 @@
 //     .impacchetta(voci, idScelti)         il team scelto, nel formato dei team di Showdown
 //     .setAmmesso(set, restrizioni)        un set rispetta le restrizioni su mosse, abilità e strumenti?
 // =====================================================
-const fs = require('fs');
-const path = require('path');
-const FantaPokemon = require('./fantapokemon');
-const FormatoPool = require('./formato-pool');
+//
+// Funziona sia nelle Cloud Functions (require) sia nel browser (self.FantaServer, dopo fantapokemon.js e formato-pool.js): lì `PS` è { Teams, Dex } del
+// simulatore del sito (con pkmn-randoms.js caricato) e la scheda dei Pokémon (pkm-gens/pokedex_base.json) si passa già letta (`pokedexBase`).
+// ATTENZIONE: questo file esiste in due copie identiche, functions/fanta-server.js (partite online) e docs/fanta-server.js (la prova contro la CPU).
+// Modificane una e copiala sull'altra.
+(function (radice, fabbrica) {
+    if (typeof module === 'object' && module.exports) module.exports = fabbrica(require('./fantapokemon'), require('./formato-pool'), require('fs'), require('path'), __dirname);
+    else radice.FantaServer = fabbrica(radice.FantaPokemon, radice.FormatoPool, null, null, '');
+})(typeof self !== 'undefined' ? self : this, function (FantaPokemon, FormatoPool, fs, path, cartella) {
 
 const id = t => String(t == null ? '' : t).toLowerCase().replace(/[^a-z0-9]+/g, '');
 
@@ -139,7 +144,7 @@ function creaFanta(PS, { pokedexBase } = {}) {
 
     function pokedex() {
         if (!base) {
-            const grezzo = pokedexBase || JSON.parse(fs.readFileSync(path.join(__dirname, 'pkm-gens', 'pokedex_base.json'), 'utf8'));
+            const grezzo = pokedexBase || JSON.parse(fs.readFileSync(path.join(cartella, 'pkm-gens', 'pokedex_base.json'), 'utf8'));
             base = FormatoPool.minuscole(grezzo);
             indiceBase = new Map(Object.keys(base).map(k => [id(k), k]));
         }
@@ -283,4 +288,5 @@ function creaFanta(PS, { pokedexBase } = {}) {
     return { candidatiDi, creaPool, vista, impacchetta, setAmmesso, pokedex };
 }
 
-module.exports = { creaFanta, puntiTier, forzaDi, voceBannata, mossaAmmessa, strumentoAmmesso, datiStrumento, naturaImposta, confronta };
+    return { creaFanta, puntiTier, forzaDi, voceBannata, mossaAmmessa, strumentoAmmesso, datiStrumento, naturaImposta, confronta };
+});

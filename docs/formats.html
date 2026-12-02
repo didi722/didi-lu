@@ -2504,6 +2504,12 @@ async function apriModaleFormato(formatName, playersEncoded, formatDataEncoded =
             if (campiFissi.length) caselle += riquadro('Locked Field Effects', valore(campiFissi.map(c => `${c.icona} ${c.nome}`).join(' · ')));
 
             blocksHtml += `<div class="fmt-griglia">${caselle}</div>`;
+            // un fantapokémon è un Random Battle: si prova subito contro la CPU (tu componi il tuo fantateam, la CPU il suo dal suo pool)
+            if (FantaPokemon.eFanta(formatoDati)) {
+                blocksHtml += riquadro('Practice', `
+                    <p class="fmt-testo">Just for fun!.</p>
+                    <a class="fmt-gioca-cpu" href="battle.html?cpu=1&fanta=${encodeURIComponent(formatName)}">⚔ Play vs CPU</a>`);
+            }
         }
 
         // --- 4c. CLAUSES & RESTRICTIONS BLOCK ---

@@ -18,7 +18,7 @@ const { creaFanta } = require('../functions/fanta-server.js');
 const leggi = rel => fs.readFileSync(path.join(__dirname, '..', rel));
 
 test('docs/ e functions/ hanno le stesse copie dei file condivisi del fantapokémon', () => {
-    for (const f of ['fantapokemon.js', 'formato-pool.js', 'formato-random.js', 'pkm-gens/pokedex_base.json']) {
+    for (const f of ['fantapokemon.js', 'fanta-server.js', 'formato-pool.js', 'formato-random.js', 'pkm-gens/pokedex_base.json']) {
         assert.ok(leggi(`docs/${f}`).equals(leggi(`functions/${f}`)), `${f}: le due copie sono diverse`);
     }
 });
@@ -428,4 +428,57 @@ test('leggendari, mitici e Mega ci sono di base anche nei fantapokémon (si viet
     assert.ok(con > 0, 'di base ci sono');
     assert.equal(senza, 0, '"Not allowed" li toglie');
     assert.equal(vecchi, 0, 'un formato salvato prima non li ammetteva: resta così');
+});
+
+test('squadraCasuale (la CPU): sceglie a caso dal suo pool un team valido che riempie il budget o ne lascia al massimo 2; ripetibile dal seme', async () => {
+    const f = await fanta();
+    const config = F.configDi(REG());
+    let diversi = new Set();
+    for (const random of FR.FORMATI) {
+        const reg = REG({ fanta: { formatoRandom: random.id, crediti: 36, squadra: 6, fasce: F.PREDEFINITA.fasce.map(x => ({ ...x })) }, genRuleValue: String(random.gen) });
+        for (let i = 0; i < 6; i++) {
+            const pool = f.creaPool({ reg, nome: 'CPU', seme: `cpu${i}` });
+            const scelti = F.squadraCasuale(pool.voci, F.configDi(reg), `s${i}`);
+            const esito = F.validaScelta(pool.voci, scelti, F.configDi(reg));
+            assert.equal(esito.ok, true, `${random.id}: ${esito.errori}`);
+            assert.ok(esito.rimasti >= 0 && esito.rimasti <= 2, `${random.id}: restano ${esito.rimasti} crediti`);
+            assert.deepEqual(F.squadraCasuale(pool.voci, F.configDi(reg), `s${i}`), scelti, 'stesso seme, stessa squadra');
+            diversi.add(scelti.join());
+        }
+    }
+    assert.ok(diversi.size > 30, 'scelte diverse da un pool all\'altro');
+    // con altri crediti e altre dimensioni
+    const pool = f.creaPool({ reg: REG(), nome: 'CPU', seme: 'x' });
+    for (const cfg of [{ ...config, crediti: 20, squadra: 4 }, { ...config, crediti: 50, squadra: 5 }, { ...config, crediti: 71, squadra: 6 }]) {
+        const s = F.squadraCasuale(pool.voci, cfg, 'y');
+        assert.equal(F.validaScelta(pool.voci, s, cfg).ok, true, JSON.stringify(cfg));
+    }
+    // con un seme diverso, un'altra squadra dallo stesso pool
+    assert.notDeepEqual(F.squadraCasuale(pool.voci, config, 'a'), F.squadraCasuale(pool.voci, config, 'b'));
+    // un pool che non permette un team intero: niente squadra (invece di una squadra non valida)
+    assert.deepEqual(F.squadraCasuale(pool.voci.slice(0, 3), config, 'a'), []);
+});
+
+test('partita vera con i fantateam: la CPU compone il suo e gioca fino in fondo contro un altro fantateam, senza scelte rifiutate', { timeout: 240000 }, async () => {
+    const { giocaPartita, creaCasuale } = require('./ayuda-sim.js');
+    const IA = require('../docs/cpu-ia.js');
+    const { formatoSimulatore } = (() => {
+        const server = fs.readFileSync(path.join(__dirname, '..', 'functions', 'partita.js'), 'utf8');
+        return new Function('FormatoRandom', server.slice(server.indexOf('function generazioneFormato'), server.indexOf('function trovaRegolamento')) + '\nreturn { formatoSimulatore };')(FR);
+    })();
+    const f = await fanta();
+    const reg = REG();
+    const formato = formatoSimulatore(reg);
+    for (let i = 0; i < 2; i++) {
+        const team = seme => { const p = f.creaPool({ reg, nome: 'X', seme }); return f.impacchetta(p.voci, F.squadraCasuale(p.voci, F.configDi(reg), seme)); };
+        const e = await giocaPartita({
+            sim, formato, team1: team(`a${i}`), team2: team(`b${i}`),
+            agente1: { tipo: 'cpu', cerebro: IA.crea({ Dex: sim.Dex, lato: 'p1', casuale: creaCasuale(i + 1) }) },
+            agente2: { tipo: 'cpu', cerebro: IA.crea({ Dex: sim.Dex, lato: 'p2', casuale: creaCasuale(i + 50) }) },
+            casuale: creaCasuale(i + 9), seme: [i + 1, 7, 11, 13]
+        });
+        assert.deepEqual(e.errori.map(x => `${x.lato} ${x.scelta} => ${x.messaggio}`), [], 'nessuna scelta rifiutata');
+        assert.ok(!e.bloccata && !e.scaduta, `la partita deve finire (turni ${e.turni})`);
+        assert.ok(e.turni >= 3);
+    }
 });

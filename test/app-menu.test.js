@@ -803,7 +803,7 @@ test('avvio: prima una schermata di caricamento scura con la barra (gx-avvio), s
 test('simulatore: nell\'app il titolo della prova contro la CPU è solo "Practice"', () => {
     const b = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'docs', 'battle-ui.js'), 'utf8');
     assert.match(b, /function etichettaPractice\(formato\) \{\s*return document\.documentElement\.classList\.contains\('app'\) \? 'Practice' : `Practice vs CPU · \$\{formato\}`;/);
-    assert.equal((b.match(/etichetta: etichettaPractice\(/g) || []).length, 2);
+    assert.equal((b.match(/etichetta: etichettaPractice\(/g) || []).length, 3, 'Random, fantapokémon e team del Box');
 });
 
 test('le scene: anche con uno swipe veloce o un tocco di lato (senza trascinamento) le animazioni stanno ferme finché la scena non è arrivata, poi ripartono', () => {
