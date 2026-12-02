@@ -29,6 +29,7 @@
 <script src="temi.js"></script>
 <script src="menu-sito.js"></script>
 <script src="formato-random.js"></script>
+<script src="formato-pool.js"></script>
 <script src="fantapokemon.js"></script>
 <script src="palestra.js"></script>
 <script src="cosmetici.js"></script>
@@ -445,12 +446,12 @@ const MAPPA_DEFINIZIONE_REGOLE = {
             is_legendary: { 
                 label: "Legendary", 
                 type: "select", 
-                options: ["Only Legendary", "Allowed"] 
+                options: ["Only Legendary", "Not allowed"] 
             },
             is_mythical: { 
                 label: "Mythical", 
                 type: "select", 
-                options: ["Only Mythical", "Allowed"] 
+                options: ["Only Mythical", "Not allowed"] 
             },
             is_mega: {
                 label: "Mega Evolutions",
@@ -768,7 +769,6 @@ function gestisciCambioTipoFormato(tipo) {
                     <div class="nb-badge-tooltip">
                         <div><span>✔</span> Sleep Clause</div>
                         <div><span>✔</span> Pokémon Clause (one per species)</div>
-                        <div><span>✔</span> No legendary / mythical / Mega (unless specified)</div>
                         <div><span>❌</span> Item Clause (the sets come from the Random Battle)</div>
                     </div>
                 `;
@@ -781,7 +781,6 @@ function gestisciCambioTipoFormato(tipo) {
                         <div><span>✔</span> Pokémon Clause</div>
                         <div><span>✔</span> Item Clause</div>
                         <div><span>✔</span> Max. 2 Uber (if Tier = Standard)</div>
-                        <div><span>✔</span> No legendary / mythical (unless specified)</div>
                     </div>
                 `;
             } else {
@@ -793,7 +792,6 @@ function gestisciCambioTipoFormato(tipo) {
                         <div><span>❌</span> Pokémon Clause</div>
                         <div><span>❌</span> Item Clause</div>
                         <div><span>❌</span> Max. 2 Uber (if Tier = Standard)</div>
-                        <div><span>❌</span> No legendary / mythical (unless specified)</div>
                     </div>
                 `;
             }
@@ -1441,6 +1439,7 @@ async function salvaNuovoFormato() {
         categoria: nuovoNome, 
         descrizioneBreve: fDesc.value.trim(),
         strutturaSito: tipoFormato, 
+        versioneRegole: FormatoPool.VERSIONE_REGOLE,      // leggendari, mitici e Mega ci sono di base: si specifica il divieto
         generationalMechanics: fGenMechanics ? fGenMechanics.checked : false, // 🆕 Booleano (true/false)
         showdownFormat: fShowdownFormat ? fShowdownFormat.value.trim() : "",    // 🆕 Stringa ID showdown
         createdAt: new Date().toISOString()
@@ -1980,6 +1979,28 @@ function nascondiLoader(loaderEl) {
 }
 
 // --- 2. FUNZIONE PRINCIPALE DI CARICAMENTO E RENDER ---
+// I formati salvati con le regole di prima (leggendari, mitici e Mega vietati di base) passano a quelle di adesso (ci sono di base, si specifica il divieto):
+// si scrivono le righe che ne mantengono il comportamento (Legendary / Mythical = Not allowed, Mega Evolutions = NO) e la versione. Una volta sola per formato;
+// se chi apre la pagina non può scrivere nel database, i formati si leggono comunque con le regole nuove (FormatoPool.aggiornaRegolamento).
+async function aggiornaRegoleFormati(formati) {
+    const aggiornati = {};
+    const scritture = {};
+    for (const [id, reg] of Object.entries(formati)) {
+        if (!reg || typeof reg !== 'object') { aggiornati[id] = reg; continue; }
+        const nuovo = FormatoPool.aggiornaRegolamento(reg);
+        aggiornati[id] = nuovo;
+        if (nuovo !== reg) {
+            scritture[`${id}/versioneRegole`] = nuovo.versioneRegole;
+            if (nuovo.restrizioni) scritture[`${id}/restrizioni`] = nuovo.restrizioni;
+        }
+    }
+    if (Object.keys(scritture).length) {
+        try { await db.ref('regolamenti').update(scritture); }
+        catch (e) { console.warn('Formats rules not updated in the database (they are read with the new rules anyway):', e.message); }
+    }
+    return aggiornati;
+}
+
 async function caricaEVisualizzaFormati() {
     // MOSTRA IL LOADER ALL'AVVIO
     const loader = document.getElementById('poke-loader');
@@ -2039,7 +2060,8 @@ async function caricaEVisualizzaFormati() {
 
         // 1. RECUPERA REGOLAMENTI E GIOCATORI DA FIREBASE
         const formatsSnap = await db.ref('regolamenti').once('value');
-        const formatsData = formatsSnap.val() || {};
+        let formatsData = formatsSnap.val() || {};
+        formatsData = await aggiornaRegoleFormati(formatsData);
 
         const playersSnap = window.DbLeggero ? await DbLeggero.lettura(db, 'players') : await db.ref('players').once('value');      // con la cache tra le pagine
         const players = playersSnap.val() || {};
@@ -2177,7 +2199,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
 function apriModaleModificaFormato(id, dataJsonB64) {
   try {
-    const formato = JSON.parse(decodeURIComponent(escape(atob(dataJsonB64))));
+    const formato = FormatoPool.aggiornaRegolamento(JSON.parse(decodeURIComponent(escape(atob(dataJsonB64)))));       // (con le regole di adesso)
     idFormatoInModifica = id; // Impostiamo l'id globale della modifica
 
     // Mapping degli elementi del DOM della modale di creazione

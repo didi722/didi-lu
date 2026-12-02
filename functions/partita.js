@@ -21,6 +21,7 @@ const DatiGen = require('./dati-gen');
 const ControlloTeam = require('./controllo-team');
 const FormatoRandom = require('./formato-random');
 const FantaPokemon = require('./fantapokemon');      // il formato fantapokémon: crediti, fasce di prezzo, scelte (copia di docs/fantapokemon.js)
+const FormatoPool = require('./formato-pool');       // (copia di docs/formato-pool.js) per leggere i formati salvati con le regole di prima
 const { creaFanta } = require('./fanta-server');     // il pool di un allenatore, con i set del Random Battle
 const Palestra = require('./palestra');     // gli effetti di campo fissi di un formato (copia di docs/palestra.js)
 const monete = require('./monete');
@@ -181,7 +182,7 @@ function generaTeamRandom(formato) {
 const fantaSimulatore = creaFanta(PS);
 // Cosa lo rende "lo stesso formato": se l'amministratore cambia crediti, fasce, Random di partenza o restrizioni, i pool già dati non valgono più
 function firmaFanta(reg) {
-    return crypto.createHash('sha1').update(JSON.stringify([FantaPokemon.configDi(reg), reg.restrizioni || null])).digest('hex').slice(0, 16);
+    return crypto.createHash('sha1').update(JSON.stringify([FantaPokemon.configDi(reg), FormatoPool.aggiornaRegolamento(reg).restrizioni || null])).digest('hex').slice(0, 16);
 }
 
 // Righe che può vedere chiunque. Le "custom game" di Showdown mostrano la

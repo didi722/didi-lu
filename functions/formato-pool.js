@@ -22,6 +22,44 @@
 })(typeof self !== 'undefined' ? self : this, function () {
     'use strict';
 
+    // ---------- leggendari, mitici e Mega: ammessi di base, si specifica il contrario ----------
+    // In ogni formato i Pokémon leggendari e mitici e le Mega ci sono, salvo una riga nelle restrizioni sui Pokémon: Legendary / Mythical = "Not allowed"
+    // (oppure "Only ..." per ammettere solo quelli), Mega Evolutions = NO. I formati salvati prima di questa regola (senza `versioneRegole`) funzionavano al
+    // contrario (nei custom leggendari e mitici vietati salvo "Allowed", le Mega vietate in tutti salvo "sì"): aggiornaRegolamento() li porta alla struttura
+    // nuova scrivendo le righe che mantengono il loro comportamento, così restano uguali.
+    const VERSIONE_REGOLE = 2;
+    const VALORI_VIETATO = ['not allowed', 'banned', 'no', 'false'];
+    const minuscolo = v => String(v === undefined || v === null ? '' : v).toLowerCase().trim();
+    const eVietato = valore => VALORI_VIETATO.includes(minuscolo(valore));
+    /** Le Mega sono ammesse in questo regolamento? (di base sì; no se Mega Evolutions = NO) */
+    function megaAmmesse(regolamento) {
+        const r = regolamento && regolamento.restrizioni && regolamento.restrizioni.pokemon && regolamento.restrizioni.pokemon.is_mega;
+        return !(r && eVietato(r.value));
+    }
+    /** Il regolamento con la struttura attuale (una copia: quello dato non cambia). Quello già aggiornato si restituisce com'è. */
+    function aggiornaRegolamento(regolamento) {
+        if (!regolamento || typeof regolamento !== 'object' || Number(regolamento.versioneRegole) >= VERSIONE_REGOLE) return regolamento;
+        const copia = JSON.parse(JSON.stringify(regolamento));
+        copia.versioneRegole = VERSIONE_REGOLE;
+        const struttura = minuscolo(copia.strutturaSito || 'custom');
+        if (struttura === 'random') return copia;          // nessuna regola da portare
+        copia.restrizioni = copia.restrizioni || {};
+        const pokemon = copia.restrizioni.pokemon = copia.restrizioni.pokemon || {};
+        const vieta = { mode: 'SPECIFIC', operator: 'equals', value: 'Not allowed' };
+        if (struttura === 'custom' || struttura === 'fanta') {
+            // una volta qui bisognava dire "Allowed": chi lo diceva (o diceva "Only") resta com'era (la riga "Allowed" non fa più niente ma non dà fastidio: nel
+            // Team Builder lascia il pool identico a prima), chi non lo diceva ora lo dice al contrario
+            for (const campo of ['is_legendary', 'is_mythical']) {
+                if (!minuscolo(pokemon[campo] && pokemon[campo].value)) pokemon[campo] = { ...vieta };
+            }
+        }
+        // le Mega erano vietate ovunque salvo "sì"
+        const mega = pokemon.is_mega;
+        if (mega && [true, 'true', 'yes', 'allowed'].includes(typeof mega.value === 'string' ? minuscolo(mega.value) : mega.value)) delete pokemon.is_mega;
+        else if (!mega || !eVietato(mega.value)) pokemon.is_mega = { mode: 'SPECIFIC', operator: 'equals', value: 'false' };
+        return copia;
+    }
+
     const CHIAVI_BIOLOGICHE_VALIDE = [
         'is_legendary', 'is_mythical', 'height', 'weight', 'bst',
         'types', 'highest_stat', 'num', 'type', 'color', 'egg_group',
@@ -180,6 +218,7 @@
     // IL POOL
     // =================================================
     function calcolaPool(regolamento, dati, opzioni) {
+        regolamento = aggiornaRegolamento(regolamento);       // (un formato salvato con le regole di prima si legge con quelle di adesso)
         dati = dati || {};
         const gens = dati.gens || {};
         const natdexTiers = dati.natdex || {};
@@ -219,8 +258,9 @@
 
             const onlyLegendaryActive = valLegendary === "only" || valLegendary === "only legendary";
             const onlyMythicalActive = valMythical === "only" || valMythical === "only mythical";
+            const vietaLegendary = eVietato(valLegendary), vietaMythical = eVietato(valMythical);
 
-            let haFiltriAttivi = onlyLegendaryActive || onlyMythicalActive || (regolamento.strutturaSito === "custom");
+            let haFiltriAttivi = onlyLegendaryActive || onlyMythicalActive || vietaLegendary || vietaMythical;
 
             if (restrizioniPokemon) {
                 for (const chiave in restrizioniPokemon) {
@@ -250,13 +290,8 @@
             const isPkmLegendary = pkmDettaglio.is_legendary === true || pkmDettaglio.is_legendary === 1 || String(pkmDettaglio.is_legendary).trim() === "true";
             const isPkmMythical = pkmDettaglio.is_mythical === true || pkmDettaglio.is_mythical === 1 || String(pkmDettaglio.is_mythical).trim() === "true";
 
-            if (regolamento.strutturaSito === "custom") {
-                const ammessoLegendary = valLegendary === "allowed" || valLegendary === "only" || valLegendary === "only legendary";
-                const ammessoMythical = valMythical === "allowed" || valMythical === "only" || valMythical === "only mythical";
-
-                if (isPkmLegendary && !ammessoLegendary) return false;
-                if (isPkmMythical && !ammessoMythical) return false;
-            }
+            if (isPkmLegendary && vietaLegendary) return false;
+            if (isPkmMythical && vietaMythical) return false;
 
             if (onlyLegendaryActive || onlyMythicalActive) {
                 if (onlyLegendaryActive && onlyMythicalActive) {
@@ -339,9 +374,7 @@
             const isMega = idLower.endsWith('-mega') || idLower.endsWith('-megax') || idLower.endsWith('-megay');
             const isFalsoMega = idLower === 'meganium' || idLower === 'yanmega';
             if (isMega && !isFalsoMega) {
-                const rawValue = regolamento.restrizioni && regolamento.restrizioni.pokemon && regolamento.restrizioni.pokemon.is_mega
-                    ? regolamento.restrizioni.pokemon.is_mega.value : undefined;
-                return [true, "true", "yes", "allowed"].includes(String(rawValue).toLowerCase().trim());
+                return megaAmmesse(regolamento);
             }
 
             return true;
@@ -552,6 +585,7 @@
     }
 
     return {
+        VERSIONE_REGOLE, aggiornaRegolamento, megaAmmesse, eVietato,
         calcolaPool, caricaPool, fileNecessari, minuscole, normalizzaChiaveDatabase,
         chiaviSameAcross, senzaSameAcross, valoreCaratteristica, corrispondeAllaScelta, valoriPossibili,
         calcolaSpriteId, determinaRadice
