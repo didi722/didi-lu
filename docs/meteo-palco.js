@@ -2,11 +2,11 @@
 // METEO DEL PALCO — la grandine (battle.html)
 //
 // Lo schermo di Showdown disegna da sé la pioggia, il sole, la tempesta di sabbia e la neve, ma la grandine (Hail) non ha nessuna animazione: nel nostro simulatore ce
-// l'ha. Quando il meteo del campo è la grandine un canvas trasparente, davanti al campo e dietro a tutto il resto (lobby, cartelli), fa cadere chicchi di ghiaccio di tre
-// profondità, sbattuti dal vento a raffiche; arrivati a terra rimbalzano in schegge e sollevano una nuvoletta gelida. Il meteo è quello vero della partita
-// (battle.weather): compare quando parte la grandine (anche quella fissa di un formato) e si dissolve quando finisce. Non cambia niente della partita.
+// l'ha. Quando il meteo del campo è la grandine un canvas trasparente, davanti al campo e dietro a tutto il resto (lobby, cartelli), fa cadere chicchi di ghiaccio in pixel art
+// (come gli sprite dello schermo): tre profondità, in diagonale, a raffiche; a terra fanno un lampo e schizzano pixel. Il meteo è quello vero della partita (battle.weather):
+// compare quando parte la grandine (anche quella fissa di un formato) e si dissolve quando finisce. Non cambia niente della partita.
 //
-//   MeteoPalco.grandine(S)        i chicchi: { frame(ctx, dt, t) }; S = { w, h, u } (u = 1/100 dell'altezza del palco)
+//   MeteoPalco.grandine(S)        i chicchi: { frame(ctx, dt, t) }; S = { w, h } (la tela piccola, in pixel: il palco diviso PIXEL)
 //   MeteoPalco.collega(opzioni)   { doc, win, contenitore, meteo: () => 'hail' | ... }  -> { ferma() }: controlla il meteo e, con la grandine, anima un canvas nel contenitore
 //
 // Funziona nel browser (self.MeteoPalco) e in Node (le particelle con un finto contesto: test/meteo-palco.test.js).
@@ -23,100 +23,106 @@
     const TAU = Math.PI * 2;
 
     // =================================================
-    // GRANDINE: chicchi che cadono veloci in diagonale (i vicini grandi e rapidi, i lontani piccoli e lenti), a terra rimbalzano in schegge e fanno una nuvoletta
+    // GRANDINE in pixel art (come lo schermo di Showdown, che ha sprite e fondali a pixel): si disegna su una tela piccola (S.w × S.h pixel, ingrandita dal browser senza
+    // sfumature) con quadratini interi. Tre strati: chicchi lontani (1 pixel, lenti, a mezz'aria), medi (2 pixel) e vicini (3 pixel con la faccia in ombra e la scia),
+    // tutti in diagonale sbattuti dal vento a raffiche. Arrivati a terra (più in basso i vicini, più in alto i lontani: la prospettiva) fanno un lampo bianco e
+    // schizzano pixel; i vicini più grossi rimbalzano una volta. In cima un velo azzurro freddo, e un po' di gelo ai bordi.
     // =================================================
     function grandine(S) {
-        const { w, h, u } = S;
-        const GRAVITA = 120 * u;
-        const nuovo = inizio => {
-            const d = Math.pow(Math.random(), 0.75);                // profondità: 0 lontano, 1 vicino
-            return {
-                x: rnd(-0.1 * w, 1.25 * w), y: inizio ? rnd(-h * 0.2, h * 0.9) : rnd(-14 * u, -1 * u), d,
-                r: (0.45 + d * 0.8) * u, vy: (52 + d * 42) * u, vx: -(15 + d * 12) * u,
-                suolo: h * (0.56 + d * 0.4) + rnd(-2 * u, 2 * u),    // dove arriva: i lontani più in alto, i vicini più in basso
-                grosso: d > 0.55 && Math.random() < 0.3, rimbalzato: false
-            };
-        };
-        const chicchi = Array.from({ length: clamp(Math.round(w * h / 1500), 60, 190) }, () => nuovo(true));
-        chicchi.sort((a, b) => a.d - b.d);
-        const schegge = [];       // i pezzetti che saltano a terra
-        const nuvole = [];        // le nuvolette dell'impatto
+        const { w, h } = S;
+        const scala = clamp((w * h) / (160 * 120), 0.5, 4);          // il numero dei chicchi segue la grandezza della tela
+        const STRATI = [
+            { dim: 1, vy: 62, n: 80, suolo: [0.58, 0.68], alfa: 0.6, colore: '#d6ebfb' },
+            { dim: 2, vy: 104, n: 52, suolo: [0.68, 0.84], alfa: 0.85, colore: '#ffffff' },
+            { dim: 3, vy: 158, n: 24, suolo: [0.84, 0.98], alfa: 1, colore: '#ffffff' }
+        ];
+        const nuovo = (st, inizio) => ({
+            st, x: rnd(-0.15 * w, 1.3 * w), y: inizio ? rnd(-0.2 * h, 0.95 * h) : rnd(-0.18 * h, -2),
+            vy: st.vy * rnd(0.9, 1.12), suolo: h * rnd(st.suolo[0], st.suolo[1]), rimbalzo: st.dim === 3 && Math.random() < 0.4, rimbalzato: false
+        });
+        const chicchi = [];
+        for (const st of STRATI) for (let i = 0, n = Math.round(st.n * scala); i < n; i++) chicchi.push(nuovo(st, true));
+        const schizzi = [];            // i pixel che saltano a terra
+        const lampi = [];              // i lampi bianchi dell'impatto
 
+        const pixel = (ctx, x, y, dim, colore, alfa) => {
+            ctx.globalAlpha = alfa;
+            ctx.fillStyle = colore;
+            ctx.fillRect(Math.round(x), Math.round(y), dim, dim);
+        };
         function impatto(c) {
-            const n = c.grosso ? 4 : 2;
-            for (let i = 0; i < n; i++) {
-                schegge.push({ x: c.x, y: c.suolo, vx: rnd(-16, 10) * u * (0.6 + c.d), vy: -rnd(12, 30) * u * (0.6 + c.d), r: c.r * rnd(0.4, 0.75), vita: rnd(0.28, 0.55), eta: 0 });
-            }
-            nuvole.push({ x: c.x, y: c.suolo, r: (0.9 + c.d * 1.4) * u, vita: 0.32, eta: 0, a: 0.15 + c.d * 0.22 });
+            const n = c.st.dim;
+            for (let i = 0; i < n + 1; i++) schizzi.push({ x: c.x, y: c.suolo, vx: rnd(-14, 8) * (0.5 + n * 0.3), vy: -rnd(14, 34) * (0.5 + n * 0.3), vita: rnd(0.22, 0.42), eta: 0 });
+            lampi.push({ x: c.x, y: c.suolo, larg: 2 + n * 2, vita: 0.13, eta: 0, alfa: 0.35 + n * 0.2 });
         }
 
         return {
             frame(ctx, dt, t) {
-                // le raffiche: il vento va e viene
-                const vento = 1 + 0.22 * Math.sin(t * 0.7) + 0.18 * Math.max(0, Math.sin(t * 0.23 + 1));
+                const raffica = 1 + 0.2 * Math.sin(t * 0.8) + 0.2 * Math.max(0, Math.sin(t * 0.21 + 1));
+                ctx.globalAlpha = 1;
 
-                // un velo freddo su tutto e un po' di gelo a terra
-                ctx.fillStyle = 'rgba(160,200,240,0.07)';
+                // il velo freddo: azzurro in alto che sfuma, e il gelo ai bordi
+                const alto = ctx.createLinearGradient(0, 0, 0, h * 0.7);
+                alto.addColorStop(0, 'rgba(140,185,235,0.30)');
+                alto.addColorStop(1, 'rgba(140,185,235,0)');
+                ctx.fillStyle = alto;
                 ctx.fillRect(0, 0, w, h);
-                const g = ctx.createLinearGradient(0, h * 0.7, 0, h);
-                g.addColorStop(0, 'rgba(225,240,255,0)');
-                g.addColorStop(1, 'rgba(225,240,255,0.2)');
-                ctx.fillStyle = g;
-                ctx.fillRect(0, h * 0.7, w, h * 0.3);
+                const bordi = ctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.35, w / 2, h / 2, Math.max(w, h) * 0.72);
+                bordi.addColorStop(0, 'rgba(225,240,255,0)');
+                bordi.addColorStop(1, 'rgba(225,240,255,0.32)');
+                ctx.fillStyle = bordi;
+                ctx.fillRect(0, 0, w, h);
 
-                // le nuvolette dell'impatto
-                for (let i = nuvole.length - 1; i >= 0; i--) {
-                    const n = nuvole[i];
-                    n.eta += dt;
-                    const k = n.eta / n.vita;
-                    if (k >= 1) { nuvole.splice(i, 1); continue; }
-                    ctx.fillStyle = `rgba(235,246,255,${(n.a * (1 - k)).toFixed(3)})`;
-                    ctx.beginPath(); ctx.ellipse(n.x, n.y, n.r * (1 + 2 * k), n.r * 0.4 * (1 + k), 0, 0, TAU); ctx.fill();
+                // i lampi a terra
+                for (let i = lampi.length - 1; i >= 0; i--) {
+                    const l = lampi[i];
+                    l.eta += dt;
+                    if (l.eta >= l.vita) { lampi.splice(i, 1); continue; }
+                    ctx.globalAlpha = l.alfa * (1 - l.eta / l.vita);
+                    ctx.fillStyle = '#ffffff';
+                    ctx.fillRect(Math.round(l.x - l.larg / 2), Math.round(l.y), l.larg, 1);
                 }
 
-                // i chicchi: una striscia nella direzione della caduta e la testa luminosa
+                // i chicchi, dai lontani ai vicini
                 for (const c of chicchi) {
-                    c.x += c.vx * vento * dt;
+                    const st = c.st;
                     c.y += c.vy * dt;
+                    c.x -= c.vy * 0.4 * raffica * dt;                   // in diagonale, verso sinistra
+                    if (c.x < -0.2 * w) c.x += w * 1.45;
                     if (c.y >= c.suolo) {
                         impatto(c);
-                        if (c.grosso && !c.rimbalzato) {          // i chicchi grossi rimbalzano una volta
-                            c.rimbalzato = true;
-                            c.y = c.suolo;
-                            c.vy = -c.vy * 0.3;
-                        } else {
-                            Object.assign(c, nuovo(false));
-                            if (c.x < -0.1 * w) c.x += w * 1.3;
-                        }
-                    } else if (c.rimbalzato && c.vy < 0) {
-                        c.vy += GRAVITA * dt * 3;                // il rimbalzo risale e ricade presto
+                        if (c.rimbalzo && !c.rimbalzato) { c.rimbalzato = true; c.y = c.suolo - 1; c.vy = -c.vy * 0.26; }
+                        else Object.assign(c, nuovo(st, false));
+                        continue;
                     }
-                    if (c.x < -0.15 * w) c.x += w * 1.4;
-                    const lung = 0.035 * (c.vy > 0 ? 1 : 0.3);
-                    ctx.strokeStyle = `rgba(150,196,242,${(0.4 + c.d * 0.4).toFixed(2)})`;
-                    ctx.lineWidth = Math.max(0.8, c.r * 1.1);
-                    ctx.beginPath(); ctx.moveTo(c.x, c.y); ctx.lineTo(c.x - c.vx * vento * lung, c.y - c.vy * lung); ctx.stroke();
-                    ctx.fillStyle = `rgba(248,252,255,${(0.8 + c.d * 0.2).toFixed(2)})`;
-                    ctx.strokeStyle = `rgba(86,140,206,${(0.45 + c.d * 0.4).toFixed(2)})`;      // un contorno azzurro: il chicco si vede anche su un cielo chiaro
-                    ctx.lineWidth = Math.max(0.5, c.r * 0.28);
-                    ctx.beginPath(); ctx.arc(c.x, c.y, c.r, 0, TAU); ctx.fill(); ctx.stroke();
-                    if (c.d > 0.6) {                              // il riflesso sui chicchi vicini
-                        ctx.fillStyle = 'rgba(150,200,255,0.55)';
-                        ctx.beginPath(); ctx.arc(c.x + c.r * 0.25, c.y + c.r * 0.25, c.r * 0.45, 0, TAU); ctx.fill();
+                    if (c.rimbalzato && c.vy < 0) c.vy += 260 * dt;      // il rimbalzo sale e ricade
+                    if (st.dim === 3) {
+                        // la scia, a quadratini sempre più chiari
+                        const dx = 0.4 * raffica, dy = -1;
+                        for (let k = 1; k <= 5 && c.vy > 0; k++) pixel(ctx, c.x + dx * k * 1.6, c.y + dy * k * 1.6, 1, '#cfe6f8', 0.5 - k * 0.08);
+                        pixel(ctx, c.x, c.y, 3, '#ffffff', 1);
+                        pixel(ctx, c.x + 2, c.y + 1, 1, '#9fc8ec', 1); pixel(ctx, c.x + 2, c.y + 2, 1, '#9fc8ec', 1); pixel(ctx, c.x + 1, c.y + 2, 1, '#9fc8ec', 1);
+                    } else if (st.dim === 2) {
+                        pixel(ctx, c.x + 1.6, c.y - 3.2, 1, '#cfe6f8', 0.3);
+                        pixel(ctx, c.x + 0.8, c.y - 1.6, 1, '#cfe6f8', 0.45);
+                        pixel(ctx, c.x, c.y, 2, st.colore, st.alfa);
+                        pixel(ctx, c.x + 1, c.y + 1, 1, '#a9d0f0', st.alfa);
+                    } else {
+                        pixel(ctx, c.x, c.y, 1, st.colore, st.alfa);
                     }
                 }
 
-                // le schegge
-                for (let i = schegge.length - 1; i >= 0; i--) {
-                    const s = schegge[i];
-                    s.eta += dt;
-                    if (s.eta >= s.vita) { schegge.splice(i, 1); continue; }
-                    s.vy += GRAVITA * dt;
-                    s.x += s.vx * dt;
-                    s.y += s.vy * dt;
-                    ctx.fillStyle = `rgba(240,248,255,${(0.9 * (1 - s.eta / s.vita)).toFixed(2)})`;
-                    ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, TAU); ctx.fill();
+                // i pixel schizzati
+                for (let i = schizzi.length - 1; i >= 0; i--) {
+                    const z = schizzi[i];
+                    z.eta += dt;
+                    if (z.eta >= z.vita) { schizzi.splice(i, 1); continue; }
+                    z.vy += 150 * dt;
+                    z.x += z.vx * dt;
+                    z.y += z.vy * dt;
+                    pixel(ctx, z.x, z.y, 1, '#f4faff', 0.9 * (1 - z.eta / z.vita));
                 }
+                ctx.globalAlpha = 1;
             }
         };
     }
@@ -126,21 +132,19 @@
     // =================================================
     function collega({ doc, win, contenitore, meteo }) {
         if (!doc || !win || !contenitore || typeof meteo !== 'function') return { ferma() {} };
-        let canvas = null, ctx = null, eff = null, t = 0, ciclo = 0, ultimo = 0, acceso = false, w = 0, h = 0, sc = 1;
+        let canvas = null, ctx = null, eff = null, t = 0, ciclo = 0, ultimo = 0, acceso = false, w = 0, h = 0, pix = 3;
         const riduci = () => !!(win.matchMedia && win.matchMedia('(prefers-reduced-motion: reduce)').matches);
 
-        // la misura vera del contenitore (a vista: la pagina può essere rimpicciolita) e le particelle che ne dipendono
+        // la tela è piccola (un terzo del palco, circa 120 righe) e il browser la ingrandisce senza sfumarla: pixel grossi, come quelli degli sprite
         function misura() {
             const cw = contenitore.clientWidth, ch = contenitore.clientHeight;
             if (!cw || !ch || !canvas) return false;
-            const r = contenitore.getBoundingClientRect();
-            const zoom = r.width && cw ? r.width / cw : 1;
-            const s = clamp((win.devicePixelRatio || 1) * zoom, 1, 2.5);
-            if (cw === w && ch === h && s === sc && eff) return true;
-            w = cw; h = ch; sc = s;
-            canvas.width = Math.round(w * sc); canvas.height = Math.round(h * sc);
-            ctx.setTransform(sc, 0, 0, sc, 0, 0);
-            eff = grandine({ w, h, u: h / 100 });
+            const p = clamp(Math.round(ch / 120), 2, 6);
+            const tw = Math.max(40, Math.round(cw / p)), th = Math.max(30, Math.round(ch / p));
+            if (tw === w && th === h && eff) return true;
+            w = tw; h = th; pix = p;
+            canvas.width = w; canvas.height = h;
+            eff = grandine({ w, h });
             return true;
         }
         function disegna(dt) {

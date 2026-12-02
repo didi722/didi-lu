@@ -61,7 +61,7 @@ test('battle-ui.js: lo stato "tra_set" riporta alla scelta del team, a campo fer
     const src = leggi('battle-ui.js');
     const fase = corpo(src, 'aggiornaFase');
     assert.match(fase, /s === 'tra_set'/);
-    assert.match(fase, /if \(s !== 'tra_set'\) nascondiLobby\(\)/, 'la lobby tra i set non va nascosta');
+    assert.match(fase, /if \(s !== 'tra_set' && !parata\) nascondiLobby\(\)/, 'la lobby tra i set non va nascosta (e con la parata sparisce da sola, a sfocatura piena)');
     assert.match(fase, /quandoScenaFerma\(ridisegnaLobby\)/);
     const lobby = corpo(src, 'ridisegnaLobby');
     assert.match(lobby, /online\.stato === 'tra_set' && !animazioneInCorso\(\)/);

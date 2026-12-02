@@ -866,7 +866,7 @@ html.app .fanta-conto, html.app .fanta-sopra { top: 46px; }      /* sotto i tast
 }
 
 /* Il meteo del palco (meteo-palco.js): la grandine, che lo schermo di Showdown non anima, ha un canvas trasparente davanti al campo e dietro a lobby e cartelli */
-.mp-canvas { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 12; pointer-events: none; opacity: 0; transition: opacity .6s ease; }
+.mp-canvas { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 12; pointer-events: none; opacity: 0; transition: opacity .6s ease; image-rendering: pixelated; }
 .mp-canvas.acceso { opacity: 1; }
 
 /* Prova contro la CPU: pulsanti di fine partita nel pannello (solo sui telefoni, vedi sotto) */

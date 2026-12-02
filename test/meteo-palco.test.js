@@ -12,33 +12,48 @@ const M = require('../docs/meteo-palco.js');
 const leggi = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 
 function contestoFinto() {
-    const chiamate = {};
+    const chiamate = { nonIntere: 0, lampi: 0, dimensioni: new Set() };
     const conta = nome => (...a) => { chiamate[nome] = (chiamate[nome] || 0) + 1; if (a.some(x => typeof x === 'number' && !Number.isFinite(x))) chiamate.NaN = (chiamate.NaN || 0) + 1; };
-    return new Proxy({ chiamate, createLinearGradient: () => ({ addColorStop() {} }) }, {
+    const gradiente = () => ({ addColorStop() {} });
+    // fillRect è il solo disegno della grandine (pixel art: quadratini interi): si guarda che le coordinate siano intere e che larghezze e altezze siano quelle attese
+    const fillRect = (x, y, w, h) => {
+        chiamate.fillRect = (chiamate.fillRect || 0) + 1;
+        if ([x, y, w, h].some(v => !Number.isFinite(v))) chiamate.NaN = (chiamate.NaN || 0) + 1;
+        if ([x, y, w, h].some(v => !Number.isInteger(v))) chiamate.nonIntere++;
+        if (w === h) chiamate.dimensioni.add(w);
+        if (h === 1 && w >= 4) chiamate.lampi++;           // la linea bianca che lampeggia dove un chicco tocca terra
+    };
+    return new Proxy({ chiamate, createLinearGradient: gradiente, createRadialGradient: gradiente, fillRect }, {
         get: (t, k) => (k in t ? t[k] : conta(k)),
         set: () => true
     });
 }
 
-test('grandine: chicchi e schegge disegnati a ogni fotogramma, mai un numero non valido, e con il tempo ci sono impatti (schegge e nuvolette)', () => {
+test('grandine: pixel art — quadratini interi (mai sfumature) in tre grandezze, lampi e schizzi a terra, mai un numero non valido', () => {
     const ctx = contestoFinto();
-    const e = M.grandine({ w: 440, h: 360, u: 3.6 });
+    const e = M.grandine({ w: 147, h: 120 });
     let t = 0;
     for (let i = 0; i < 400; i++) { t += 0.016; e.frame(ctx, 0.016, t); }
     assert.equal(ctx.chiamate.NaN || 0, 0, 'tutte le misure sono numeri');
-    assert.ok(ctx.chiamate.arc > 400 * 60, 'una pallina per chicco a ogni fotogramma');
-    assert.ok(ctx.chiamate.stroke > 400 * 50, 'la striscia di ogni chicco');
-    assert.ok(ctx.chiamate.ellipse > 20, 'le nuvolette degli impatti');
-    assert.ok(ctx.chiamate.fillRect >= 800, 'il velo freddo e il gelo a terra');
+    assert.equal(ctx.chiamate.nonIntere, 0, 'ogni quadratino è su un pixel intero: niente mezzi pixel, niente sfumature');
+    assert.ok(ctx.chiamate.fillRect > 400 * 120, 'molti chicchi a ogni fotogramma, con scia e ombra');
+    assert.deepEqual([...ctx.chiamate.dimensioni].filter(d => d <= 3).sort(), [1, 2, 3], 'lontani da 1 pixel, medi da 2, vicini da 3');
+    assert.ok(ctx.chiamate.lampi > 20, 'con il tempo i chicchi arrivano a terra e fanno il lampo');
+    for (const vietato of ['arc', 'ellipse', 'stroke', 'beginPath']) assert.equal(ctx.chiamate[vietato] || 0, 0, `niente ${vietato}: non si disegnano cerchi né linee morbide`);
 });
 
-test('grandine: funziona a ogni misura (anche un palco piccolo) e con salti di tempo grandi', () => {
-    for (const [w, h] of [[110, 90], [440, 360], [880, 720]]) {
+test('grandine: funziona a ogni misura (anche una tela piccola) e con salti di tempo grandi; più grande è la tela più chicchi ci sono', () => {
+    const conta = (w, h) => {
         const ctx = contestoFinto();
-        const e = M.grandine({ w, h, u: h / 100 });
+        const e = M.grandine({ w, h });
         for (let i = 0; i < 50; i++) e.frame(ctx, i % 5 === 0 ? 0.05 : 0.01, i);
         assert.equal(ctx.chiamate.NaN || 0, 0, `${w}x${h}`);
-    }
+        assert.equal(ctx.chiamate.nonIntere, 0, `${w}x${h}: pixel interi`);
+        return ctx.chiamate.fillRect;
+    };
+    const piccola = conta(40, 30), media = conta(147, 120), grande = conta(300, 240);
+    assert.ok(piccola > 0);
+    assert.ok(media > piccola && grande >= media, 'il numero dei chicchi segue la grandezza della tela (fino a un tetto)');
 });
 
 // ---- il controllo del meteo, con un documento finto ----
@@ -80,7 +95,8 @@ test('collega: con la grandine compare un canvas nel palco (si accende con la di
     assert.equal(canvas.attrs['aria-hidden'], 'true');
     a.fotogrammi(3);
     assert.ok(canvas.classList.contains('acceso'), 'dissolvenza in entrata');
-    assert.equal(canvas.width, 440, 'la misura vera del palco');
+    assert.equal(canvas.width, Math.round(440 / 3), 'la tela è piccola, un terzo del palco: il browser la ingrandisce a pixel grossi');
+    assert.equal(canvas.height, 120);
     a.passa();
     assert.equal(a.contenitore.figli.length, 1, 'un solo canvas anche se il controllo ripassa');
     meteo = '';
@@ -112,5 +128,6 @@ test('battle.html e battle-ui collegano la grandine al meteo vero della partita;
     assert.match(ui, /self\.MeteoPalco\.collega\(\{ doc: document, win: window, contenitore: \$\('palco'\), meteo: \(\) => \(scena && scena\.battle && scena\.battle\.weather\) \|\| '' \}\)/);
     const css = leggi('docs/style-battle.css');
     assert.match(css, /\.mp-canvas \{[^}]*z-index: 12[^}]*pointer-events: none[^}]*\}/);
+    assert.match(css, /\.mp-canvas \{[^}]*image-rendering: pixelated[^}]*\}/, 'ingrandita senza sfumature');
     assert.match(css, /\.velo \{\s*position: absolute; inset: 0; z-index: 20;/, 'la lobby sta sopra');
 });
