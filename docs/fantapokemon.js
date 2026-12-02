@@ -3,7 +3,7 @@
 //
 // Un formato "fantapokémon" funziona come un fantacalcio: ogni giocatore riceve gli stessi CREDITI e con quelli deve formare il suo team
 // (il "fantateam") pescando da un POOL di Pokémon presi dal pool del formato Random scelto. Ogni Pokémon sta in una FASCIA DI PREZZO
-// in base alla sua forza (il livello che gli dà il Random Battle di Showdown: più è basso, più il Pokémon è forte), e il pool presentato
+// in base alla sua forza (il livello che gli dà il Random Battle di Showdown, più basso = più forte, insieme alla sua tier), e il pool presentato
 // a ogni allenatore ha un certo numero di Pokémon per fascia. I crediti non bastano per comprare una squadra tutta della fascia più
 // alta: costringono a scegliere.
 //
@@ -204,7 +204,7 @@
     // ---------- il pool di un allenatore ----------
     // candidati: [{ id, base, livello, forza? }]: i Pokémon del Random Battle (base = la specie base, per non avere due forme dello stesso Pokémon).
     // La forza è un numero che sale quando il Pokémon è più debole: di solito è il livello, ma chi sa di più può dare un numero più fine
-    // (nelle generazioni vecchie metà dei Pokémon ha lo stesso livello: a parità di livello vale di più chi ha più statistiche).
+    // (il server combina livello e tier, e a parità le statistiche).
     // Le fasce si calcolano su TUTTI i candidati (il prezzo dipende dalla forza, non da quali Pokémon il formato ammette); da ogni fascia si
     // pescano a caso `quota` Pokémon, tra quelli che passano `ammessa(candidato)` (le restrizioni del formato) e per cui `provaVoce(candidato, fascia)`
     // dà un set (null = scartato: si prova col successivo). Una fascia con meno candidati della quota ne dà meno.
