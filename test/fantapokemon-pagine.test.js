@@ -118,3 +118,32 @@ test('REGOLE-DATABASE.md spiega il formato e il nodo chiuso fantaSquadre', () =>
     assert.match(doc, /\(`partiteServer`, `fantaSquadre`,/);
     assert.equal(/"fantaSquadre"\s*:\s*\{[^}]*"\.read"\s*:\s*true/.test(doc), false, 'il nodo non si apre mai al sito');
 });
+
+test('Practice vs CPU: ogni formato Random Battle (anche il fantapokémon) ha il suo tasto nella scheda del formato', () => {
+    const html = leggi('docs/formats.html');
+    assert.match(html, /href="battle\.html\?cpu=1&random=\$\{encodeURIComponent\(random\.id\)\}/, 'il Random di sempre');
+    assert.match(html, /if \(FantaPokemon\.eFanta\(formatoDati\)\) \{\s*blocksHtml \+= riquadro\('Practice'[\s\S]*battle\.html\?cpu=1&fanta=\$\{encodeURIComponent\(formatName\)\}/);
+    const ui = leggi('docs/battle-ui.js');
+    assert.match(ui, /else if \(parametri\.get\('fanta'\)\) preparaCpuFanta\(parametri\.get\('fanta'\)\)/);
+    assert.match(ui, /import '\.\/fanta-server\.js'/);
+    assert.match(ui, /FantaPokemon\.squadraCasuale\(sue\.voci, c, /, 'la CPU sceglie a caso dal suo pool');
+    assert.match(ui, /if \(cpu\.fanta\) \{[\s\S]*Rematch · same fantateams[\s\S]*New fantateams/);
+});
+
+test('fanta-server.js funziona anche nel browser (self.FantaServer): il pool si crea con { Teams, Dex } del sito e la scheda dei Pokémon già letta', async () => {
+    const vm = require('node:vm');
+    const { caricaRandoms } = require('./ayuda-sim.js');
+    const { sim } = await caricaRandoms();
+    const FormatoPool = require('../docs/formato-pool.js');
+    const finestra = { FantaPokemon: F, FormatoPool };
+    finestra.self = finestra;
+    vm.runInNewContext(leggi('docs/fanta-server.js'), finestra);
+    assert.equal(typeof finestra.FantaServer.creaFanta, 'function');
+    const base = JSON.parse(leggi('docs/pkm-gens/pokedex_base.json'));
+    const server = finestra.FantaServer.creaFanta({ Teams: sim.Teams, Dex: sim.Dex }, { pokedexBase: base });
+    const pool = server.creaPool({ reg: { ...REG }, nome: 'Didi', seme: 'browser' });
+    assert.equal(pool.voci.length, 20);
+    const scelti = F.squadraCasuale(pool.voci, F.configDi(REG), 'x');
+    assert.equal(F.validaScelta(pool.voci, scelti, F.configDi(REG)).ok, true);
+    assert.equal(server.impacchetta(pool.voci, scelti).split(']').length, 6);
+});

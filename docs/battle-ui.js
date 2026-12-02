@@ -21,13 +21,15 @@ import {
     bersagliScegliibili, candidatiCambio, mossaEffettiva, sceltaCasuale, setDaTeam
 } from './motore-battaglia.js';
 import { Dex as DexSim, Teams } from './pkmn-sim.js';
-import { caricaMatch, caricaPerProva, caricaAmichevole, caricaTappaPalestra, caricaAspetto } from './team-sito.js';
+import { caricaMatch, caricaPerProva, caricaAmichevole, caricaTappaPalestra, caricaAspetto, formatoSimulatore } from './team-sito.js';
 import { nuovoTeamCpu, nuovoCervello, meccanicheDelFormato, nomeNeutro, caricaStile, pescaPersonalita } from './cpu-partita.js';
 import { BattagliaOnline } from './motore-online.js';
 import { TEAM_PROVA_1, TEAM_PROVA_2 } from './team-prova.js';
 import './formato-random.js';   // self.FormatoRandom: i formati Random Battle di Showdown
 import './fantapokemon.js';       // self.FantaPokemon: i formati fantapokémon (crediti, fasce di prezzo)
 import './fanta-lobby.js';        // self.FantaLobby: il pannello dove si compone il fantateam
+import './formato-pool.js';       // self.FormatoPool: le regole del formato (leggendari, tipi...) per il pool del fantateam
+import './fanta-server.js';       // self.FantaServer: il pool di un fantateam (lo stesso del server), qui per la prova contro la CPU
 import './nomi-unici.js';       // self.NomiUnici
 import './nomi-log.js';         // self.NomiLog
 import './illusione-client.js'; // self.IllusioneClient: l'Illusione svelata non azzera i potenziamenti
@@ -130,6 +132,7 @@ if (!PS || !PS.Battle || !jq) {
         else preparaOnline(chiavi);
     } else if (parametri.get('cpu')) {
         if (parametri.get('random')) preparaCpuRandom(parametri.get('random'), parametri.get('nome'));
+        else if (parametri.get('fanta')) preparaCpuFanta(parametri.get('fanta'));
         else if (parametri.get('palestra')) preparaPalestra(parametri.get('palestra'), parseInt(parametri.get('tappa'), 10) || 0, parametri.get('team'));
         else if (parametri.get('allenamento') != null) preparaAllenamento(parametri.get('team'), parseInt(parametri.get('allenamento'), 10) || 0);
         else preparaCpu(parametri.get('team'));
@@ -370,6 +373,105 @@ async function iniziaRandom() {
     avviaBattaglia();
 }
 
+// -----------------------------------------------------
+// Fantapokémon contro la CPU: ognuno compone il suo fantateam dal suo pool
+// -----------------------------------------------------
+// Il formato lo decide l'indirizzo (?cpu=1&fanta=nome del formato). Il pool è lo stesso che dà il server (fanta-server.js, con le regole del formato): tu lo
+// vedi e scegli nel pannello della lobby (come in una partita vera), la CPU ha il suo e ne sceglie a caso un team che riempie il budget (al massimo 2 crediti
+// avanzati). Con l'anteprima squadre, come un custom. A fine partita: stesso fantateam, o fantateam nuovi.
+async function preparaCpuFanta(nomeFormato) {
+    $('opzione-bot').hidden = true;
+    const ritorno = $('link-hub');
+    ritorno.href = inApp() ? 'practice.html' : 'formats.html';
+    ritorno.textContent = inApp() ? '← Play' : '← Formats';
+    mostraProgresso('Getting the fantateams ready…');
+    let io, reg, pokedexBase;
+    const generatori = caricaGeneratoriRandom();
+    generatori.catch(() => { /* l'errore lo gestisce l'await qui sotto */ });
+    try {
+        const snap = await firebase.database().ref('regolamenti').once('value');
+        reg = Object.values(snap.val() || {}).find(r => r && String(r.categoria || '').toLowerCase().trim() === String(nomeFormato).toLowerCase().trim());
+        if (!reg || !self.FantaPokemon.eFanta(reg)) return mostraMessaggioCampo(`"${nomeFormato}" isn't a fantapokémon format.`);
+        reg = self.FormatoPool.aggiornaRegolamento(reg);
+        io = await profiloDiChiGioca();
+        await generatori;
+        pokedexBase = await (await fetch('pkm-gens/pokedex_base.json')).json();
+    } catch (errore) {
+        console.error(errore);
+        return mostraMessaggioCampo(`Couldn't get the fantapokémon ready: ${errore.message}`);
+    }
+
+    document.body.classList.add('prova-cpu');
+    const regolamento = { ...reg, generationalMechanics: true };       // le meccaniche seguono il Random Battle
+    cpu = {
+        cerebro: null, team: { piano: null }, giocatore: { regolamento, iniziali: [] },
+        errori: 0, rqid: null, chiaveTeam: null, modificabile: false, avviso: '', problemi: [], ultimoVincitore: null, generando: false,
+        fanta: { reg, server: self.FantaServer.creaFanta({ Teams, Dex: DexSim }, { pokedexBase }), pool: null, scelti: [], nuova: false }
+    };
+    config = {
+        formato: formatoSimulatore(regolamento),
+        etichetta: etichettaPractice(reg.categoria),
+        p1: { nome: io.nome, id: io.id, team: [], nomeTeam: 'Fantateam', avatar: io.avatar },
+        p2: { nome: 'CPU', team: [], nomeTeam: 'Fantateam' }
+    };
+    if (io.colore) document.documentElement.style.setProperty('--colore-p1', io.colore);
+    impostaPannelli();
+    nuovoFantateamCpu();
+}
+
+// Il tuo pool nuovo e la lobby dove scegliere
+function nuovoFantateamCpu() {
+    const f = cpu.fanta;
+    try {
+        f.pool = f.server.creaPool({ reg: f.reg, nome: config.p1.nome, seme: Math.random().toString(36).slice(2) });
+    } catch (errore) {
+        return mostraMessaggioCampo(`This format can't build a pool right now: ${errore.message}`);
+    }
+    f.scelti = [];
+    disegnaLobbyFantaCpu();
+}
+
+function disegnaLobbyFantaCpu() {
+    const f = cpu.fanta;
+    nascondiEsito();
+    nascondiMessaggio();
+    const c = self.FantaPokemon.configDi(f.reg);
+    const dati = { ok: true, fase: 'costruzione', crediti: c.crediti, squadra: c.squadra, fasce: c.fasce, tema: f.pool.tema, voci: f.server.vista(f.pool.voci), scelti: f.scelti };
+    mostraLobby(
+        el('h2', { class: 'lobby-titolo', testo: `${f.reg.categoria}: build your fantateam` }),
+        el('p', { class: 'lobby-sotto', testo: 'Practice vs CPU: the CPU builds its own from its pool.' }),
+        self.FantaLobby.pannello(document, {
+            dati, selezione: f.scelti, pronto: false, occupato: false, errore: '', nuovaArmata: false, icona,
+            azioni: {
+                scegli: id => { f.scelti = f.scelti.includes(id) ? f.scelti.filter(x => x !== id) : [...f.scelti, id]; disegnaLobbyFantaCpu(); },
+                conferma: () => iniziaFantaCpu(true),
+                annulla() {}, tieni() {}, nuova() {}, armaNuova() {}, disarmaNuova() {}
+            }
+        })
+    );
+}
+
+// I due fantateam (nuovi, o quelli di prima per la rivincita) e si parte
+async function iniziaFantaCpu(nuovi) {
+    const f = cpu.fanta;
+    nascondiLobby();
+    copriSubito();
+    await assegnaPersonaCpu();
+    cpu.avviso = '';
+    cpu.ultimoVincitore = null;
+    const c = self.FantaPokemon.configDi(f.reg);
+    if (nuovi || !f.cpuScelti) {
+        const sue = f.server.creaPool({ reg: f.reg, nome: 'CPU', seme: Math.random().toString(36).slice(2) });
+        f.cpuPool = sue.voci;
+        f.cpuScelti = self.FantaPokemon.squadraCasuale(sue.voci, c, Math.random().toString(36).slice(2));
+    }
+    const sets = (voci, ids) => ids.map(id => JSON.parse(voci.find(v => v.id === id).json));
+    config.p1.team = sets(f.pool.voci, f.scelti);
+    config.p2.team = sets(f.cpuPool, f.cpuScelti);
+    schedeCpu();
+    avviaBattaglia();
+}
+
 // Colonne dei player: il proprio team si vede, quello della CPU solo man mano che scende in campo (nel Random non c'è anteprima)
 function schedeRandom() {
     impostaPartita({
@@ -550,6 +652,13 @@ function ricordaLaPartita() {
 function azioniCpu() {
     if (cpu.allenamento) return azioniAllenamento();
     const azioni = [];
+    if (cpu.fanta) {        // fantapokémon: stessi fantateam, oppure si ricomincia dalla scelta (anche la CPU ne compone uno nuovo)
+        return [
+            el('button', { type: 'button', class: 'btn primario', onclick: () => iniziaFantaCpu(false) }, 'Rematch · same fantateams'),
+            el('button', { type: 'button', class: 'btn secondario', onclick: () => { cpu.fanta.cpuScelti = null; nuovoFantateamCpu(); } }, 'New fantateams'),
+            el('a', { class: 'btn secondario', href: inApp() ? 'practice.html' : 'formats.html' }, inApp() ? 'Back to Play' : 'Back to Formats')
+        ];
+    }
     if (cpu.random) {       // Random Battle: due team nuovi a ogni partita, niente Box da cui modificare
         return [
             el('button', { type: 'button', class: 'btn primario', onclick: iniziaRandom }, 'Rematch · new random teams'),
@@ -570,6 +679,7 @@ function azioniCpu() {
 // Quello che sta scritto sul cartello sotto il titolo: i due team, e se serve una nota (team aggiornato, team bloccato, errori)
 function riepilogoFineCpu() {
     if (cpu.random) return `${cpu.random.nome} · random teams, new every battle`;
+    if (cpu.fanta) return `${cpu.fanta.reg.categoria} · fantateams`;
     const nota = cpu.avviso || (cpu.modificabile === false ? '🔒 Locked team: it can\'t be edited' : '');
     // il conto della sessione di prova di questo team (si perde uscendo dalla pagina)
     const q = cpu.conMemoria && cpu.sessione;

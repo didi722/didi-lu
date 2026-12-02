@@ -32,6 +32,8 @@
 //   costruisciPool(candidati, config, seme, { ammessa, provaVoce }) -> { voci, soglie } il pool di un allenatore
 //   poolUtilizzabile(voci, config)         -> [] se con quel pool si può comporre un fantateam completo entro i crediti
 //   validaScelta(voci, idScelti, config)   -> { ok, errori, spesa, rimasti } controlla un fantateam (conta, crediti, doppioni)
+//   squadraCasuale(voci, config, seme)     -> gli id di un fantateam scelto a caso dal pool (è come compone il suo la CPU): riempie il budget
+//                                             o ne lascia da parte al massimo 2 crediti, e sta sempre nelle regole (validaScelta)
 //
 // Funziona sia nelle Cloud Functions (require) sia nel browser (self.FantaPokemon).
 // ATTENZIONE: questo file esiste in due copie identiche, functions/fantapokemon.js (partite online)
@@ -261,9 +263,40 @@
         return { ok: !errori.length, errori, spesa, rimasti: c.crediti - spesa };
     }
 
+    // Un fantateam a caso: ogni Pokémon si pesca a caso tra quelli che ci stanno ancora (dopo, ai posti che restano devono bastare i crediti per i più
+    // economici). Si riprova finché avanzano al massimo 2 crediti; se non capita mai (pool strano) vale il tentativo che ne ha lasciati meno.
+    function squadraCasuale(voci, config, seme) {
+        const c = configDi({ fanta: config });
+        const pool = lista(voci).filter(v => v && v.id);
+        const rng = creaRng(`${seme}:squadra`);
+        let migliore = null;
+        for (let tentativo = 0; tentativo < 300; tentativo++) {
+            const scelti = [];
+            let spesa = 0;
+            let candidati = mescola(pool, rng);
+            while (scelti.length < c.squadra) {
+                const posti = c.squadra - scelti.length - 1;      // quanti ne restano dopo questo
+                const ok = candidati.filter(v => {
+                    const altri = candidati.filter(x => x !== v).map(x => Number(x.prezzo)).sort((a, b) => a - b).slice(0, posti);
+                    return altri.length === posti && spesa + Number(v.prezzo) + altri.reduce((a, b) => a + b, 0) <= c.crediti;
+                });
+                if (!ok.length) break;
+                const v = ok[Math.floor(rng() * ok.length)];
+                scelti.push(v.id);
+                spesa += Number(v.prezzo);
+                candidati = candidati.filter(x => x !== v);
+            }
+            if (scelti.length !== c.squadra) continue;
+            const avanzo = c.crediti - spesa;
+            if (!migliore || avanzo < migliore.avanzo) migliore = { scelti, avanzo };
+            if (avanzo <= 2) break;
+        }
+        return migliore ? migliore.scelti : [];
+    }
+
     return {
         STRUTTURA, LIMITI, PREDEFINITA,
         eFanta, configDi, problemiConfig, campiRegolamento, riepilogo, chiaveFormato,
-        soglieFasce, fasciaDi, creaRng, costruisciPool, poolUtilizzabile, validaScelta
+        soglieFasce, fasciaDi, creaRng, costruisciPool, poolUtilizzabile, validaScelta, squadraCasuale
     };
 });
