@@ -146,13 +146,12 @@ test('la palestra non ammette un fantapokémon (i suoi team sono quelli del Box)
     assert.equal(Palestra.eDoppio({ categoria: 'Custom doppio', strutturaSito: 'custom', battleStyle: 'doubles', genRuleValue: '9' }), true);
 });
 
-test('il riepilogo del formato (tooltip) dice pool, crediti e fasce; il campo fisso resta come nei custom', () => {
+test('il riepilogo del formato (tooltip) dice il pool (non crediti e fasce); il campo fisso resta come nei custom', () => {
     const T = require('../docs/formato-tooltip.js');
     const html = T.generaRiepilogoFormatoHtml('Fanta Gen 9', { ...REG, descrizioneBreve: 'Fantacalcio con i Pokémon', campoFisso: ['rain'] });
     assert.match(html, /Fantapok.mon/);
     assert.match(html, /gen9randombattle/);
-    assert.match(html, /36 for 6 Pok.mon/);
-    assert.match(html, /12 ×2 · 8 ×3 · 5 ×4 · 3 ×5 · 1 ×6/);
+    assert.doesNotMatch(html, /for 6 Pok.mon|Price bands|Credits/, 'crediti e fasce non stanno nel riepilogo');
     assert.match(html, /Built before each match/);
     assert.match(html, /Pokémon Origin/);
 });
