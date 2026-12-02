@@ -169,6 +169,8 @@
 
             <!-- Console: insegna col formato, schermo di Showdown, i comandi subito sotto -->
             <section class="console" aria-label="Battle">
+                <!-- Solo nella lobby del fantapokémon (battle-ui.js, mostraBarraLobby): i crediti che restano e il timer, due specchietti sopra il rettangolo di scelta -->
+                <div class="fanta-cima" id="fanta-cima" hidden></div>
                 <div class="cab-insegna">
                     <div class="info-turno" id="info-turno"></div>
                     <span class="badge-live" id="badge-live" hidden>Watching live</span>
@@ -296,6 +298,7 @@
     <script src="tooltip.js" defer></script>
     <script src="nome-scorrevole.js"></script>
     <script src="reazioni-live.js"></script>
+    <script src="medaglione-pkm.js"></script>
     <script src="sprites/indice.js"></script>
     <script src="sprite-pkm.js"></script>
     <script src="altezze-pkm.js"></script>

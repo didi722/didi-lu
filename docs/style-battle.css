@@ -724,26 +724,27 @@ html:not(.app) #campo { transform: translateX(calc(-100px * var(--scala-campo, 1
 .fanta-fascia-prezzo { padding: 1px 8px; background: var(--inchiostro); color: var(--carta); font-size: .75rem; letter-spacing: .06em; }
 .fanta-fascia-quanti { font-size: .7rem; opacity: .6; }
 .fanta-gifs { display: flex; flex-wrap: wrap; gap: 12px; padding: 4px 8px 8px 4px; }
-/* una GIF del pool: il Pokémon e basta, libero (niente riquadro). Il prezzo è quello della fascia (sul titolo), il resto sta nel tooltip.
-   Passandoci sopra si ingrandisce; scelto ha un cerchio color ambra dietro; se non ci sta più nei crediti è grigio. */
+/* una GIF del pool: il Pokémon su un disco del colore del suo primo tipo, a mezzatinta, come nel Box (--tipo la scrive FantaLobby). Il prezzo è quello della fascia
+   (sul titolo), il resto sta nel tooltip. Passandoci sopra si ingrandisce; scelto ha un anello ambra; se non ci sta più nei crediti è grigio. */
 .fanta-gif {
     position: relative;
-    box-sizing: border-box; width: 78px; height: 78px; padding: 4px;
+    box-sizing: border-box; width: 78px; height: 78px; padding: 6px;
     display: flex; align-items: center; justify-content: center;
-    background: transparent; color: var(--inchiostro); border: 0; border-radius: 50%;
+    background: radial-gradient(rgba(0, 0, 0, .18) 1.1px, transparent 1.4px) 0 0 / 7px 7px, var(--tipo, #d9dde6);
+    color: var(--inchiostro); border: 3px solid var(--inchiostro); border-radius: 50%; box-shadow: var(--sh-3);
     font: inherit; cursor: pointer;
-    transition: transform .16s ease, background-color var(--tempo), filter var(--tempo), opacity var(--tempo);
+    transition: transform .16s ease, box-shadow .16s ease, filter var(--tempo), opacity var(--tempo);
     -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; touch-action: manipulation;
 }
-.fanta-gif:hover:not([aria-disabled="true"]), .fanta-gif:focus-visible, .fanta-casella.piena:hover:not([aria-disabled="true"]), .fanta-casella.piena:focus-visible { z-index: 5; transform: scale(1.35); }
-.fanta-gif[aria-disabled="true"]:hover { z-index: 5; transform: scale(1.2); }
-.fanta-gif:active:not([aria-disabled="true"]) { transform: scale(1.15); }
-.fanta-gif:focus-visible, .fanta-casella:focus-visible { outline: 3px dashed var(--inchiostro); outline-offset: 2px; }
+.fanta-gif:hover:not([aria-disabled="true"]), .fanta-gif:focus-visible, .fanta-casella.piena:hover:not([aria-disabled="true"]), .fanta-casella.piena:focus-visible { z-index: 5; transform: scale(1.3); box-shadow: var(--sh-6); }
+.fanta-gif[aria-disabled="true"]:hover { z-index: 5; transform: scale(1.15); }
+.fanta-gif:active:not([aria-disabled="true"]) { transform: scale(1.12); }
+.fanta-gif:focus-visible, .fanta-casella:focus-visible { outline: 3px dashed var(--inchiostro); outline-offset: 3px; }
 .fanta-gif[aria-disabled="true"] { cursor: default; }
 .fanta-gif.troppo-caro { filter: grayscale(1); opacity: .5; }
-.fanta-gif.scelta { background: color-mix(in srgb, var(--ambra) 75%, transparent); }
+.fanta-gif.scelta { box-shadow: 0 0 0 4px var(--ambra), 0 0 0 7px var(--inchiostro); transform: scale(1.08); }
 .fanta-sprite { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; min-height: 0; pointer-events: none; }
-.fanta-sprite img { max-width: 100%; max-height: 100%; image-rendering: pixelated; -webkit-user-drag: none; }
+.fanta-sprite img { max-width: 112%; max-height: 112%; image-rendering: pixelated; -webkit-user-drag: none; filter: drop-shadow(0 2px 0 rgba(0, 0, 0, .25)); }      /* un po' più grande del disco: il Pokémon "esce" */
 .fanta-nome { font: 700 .75rem var(--nb-font-titoli, 'Josefin Sans', sans-serif); text-transform: uppercase; }
 .fanta-squadra .fanta-gif { cursor: default; }
 
@@ -758,16 +759,20 @@ html:not(.app) #campo { transform: translateX(calc(-100px * var(--scala-campo, 1
     -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; touch-action: manipulation;
 }
 .fanta-casella.vuota { border: 3px dashed color-mix(in srgb, var(--inchiostro) 40%, transparent); }
-.fanta-casella.piena { cursor: pointer; }
+.fanta-casella.piena {
+    cursor: pointer; padding: 6px; border: 3px solid var(--inchiostro); box-shadow: var(--sh-3);
+    background: radial-gradient(rgba(0, 0, 0, .18) 1.1px, transparent 1.4px) 0 0 / 7px 7px, var(--tipo, #d9dde6);
+}
 .fanta-casella.piena[aria-disabled="true"] { cursor: default; }
 .fanta-casella-prezzo {
-    position: absolute; top: 0; right: 0; z-index: 1; min-width: 24px; padding: 1px 6px; box-sizing: border-box;
+    position: absolute; top: -6px; right: -6px; z-index: 1; min-width: 24px; padding: 1px 6px; box-sizing: border-box;
     background: var(--inchiostro); color: var(--carta); text-align: center; border-radius: 10px;
     font: 700 .78rem/1.3 var(--nb-font-titoli, 'Josefin Sans', sans-serif);
 }
 
 /* Il timer: uno specchietto accanto ai crediti. Negli ultimi 30 secondi le cifre sono rosse, negli ultimi 10 il timer trema */
-.fanta-sopra { position: sticky; top: -20px; z-index: 3; display: flex; align-items: stretch; gap: 12px; }
+.fanta-sopra { display: flex; align-items: stretch; gap: 12px; }
+.lobby .fanta-sopra { position: sticky; top: -20px; z-index: 3; }        /* nell'app, dove sta in cima al pannello: resta in vista mentre si scorre */
 .fanta-sopra .fanta-conto { position: static; flex: 1 1 auto; min-width: 0; }
 .fanta-timer {
     flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 78px; padding: 4px 12px;
@@ -803,7 +808,27 @@ html[data-lobby-fanta] .palco-box { max-width: none; }
 html[data-lobby-fanta] .palco-box::before, html[data-lobby-fanta] .palco-box::after { display: none; }
 html[data-lobby-fanta]:not(.app) .palco { width: 100%; height: 440px; }
 html[data-lobby-fanta] .velo.lobby { padding: 22px 26px; }
-html[data-lobby-fanta] .console { border-radius: var(--raggio); }
+/* la console si sdoppia in tre pezzi separati: i crediti e il timer (sopra), il rettangolo di scelta, la fascia col fantateam */
+html[data-lobby-fanta] .console { display: flex; flex-direction: column; gap: 16px; background: transparent; border: 0; box-shadow: none; }
+.fanta-cima { display: block; }
+html[data-lobby-fanta] .cab-schermo { background: var(--carta); border: var(--bordo-forte); box-shadow: var(--sh-12); }
+html[data-lobby-fanta] .comandi { border: var(--bordo-forte); box-shadow: var(--sh-8);
+    background: radial-gradient(color-mix(in srgb, var(--inchiostro) 9%, transparent) 1.2px, transparent 1.6px) 0 0 / 9px 9px, var(--crema); }
+/* il rettangolo di scelta: raggi di sole a due toni (come gli sfondi "sfida") con una mezzatinta sopra; le fasce sono mensole colorate */
+html[data-lobby-fanta] .velo.lobby {
+    background:
+        radial-gradient(color-mix(in srgb, var(--inchiostro) 8%, transparent) 1.3px, transparent 1.7px) 0 0 / 10px 10px,
+        repeating-conic-gradient(from 0deg at 50% 30%, color-mix(in srgb, var(--ambra) 24%, var(--crema)) 0 6deg, var(--crema) 6deg 12deg);
+}
+html[data-lobby-fanta] .fanta-fascia {
+    padding: 8px 14px 12px; background: color-mix(in srgb, var(--carta) 78%, transparent); border: 3px solid var(--inchiostro); border-left: 10px solid var(--banda, var(--ambra));
+    box-shadow: var(--sh-3);
+}
+html[data-lobby-fanta] .fanta-fascia-prezzo { background: var(--banda, var(--inchiostro)); color: var(--inchiostro); border: 2px solid var(--inchiostro); }
+html[data-lobby-fanta] .fanta-fasce { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 18px 16px; }      /* le mensole una accanto all'altra finché c'è posto */
+html[data-lobby-fanta] .fanta-fascia { flex: 0 1 auto; max-width: 100%; }
+html[data-lobby-fanta] .fanta-gifs { padding: 6px 8px 4px 4px; gap: 14px; }
+html[data-lobby-fanta] .fanta-regole, html[data-lobby-fanta] .fanta-tema { padding: 6px 10px; background: color-mix(in srgb, var(--carta) 80%, transparent); }
 
 .fanta-azioni { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 .fanta-azioni-sx { display: flex; gap: 8px; }

@@ -493,9 +493,9 @@ function disegnaLobbyFantaCpu() {
     mostraLobby(
         el('h2', { class: 'lobby-titolo', testo: `${f.reg.categoria}: build your fantateam` }),
         el('p', { class: 'lobby-sotto', testo: 'Practice vs CPU: the CPU builds its own from its pool.' }),
-        self.FantaLobby.pannello(document, opzioni())
+        self.FantaLobby.pannello(document, { ...opzioni(), conTestata: inApp() })
     );
-    mostraBarraLobby('p1', () => self.FantaLobby.barra(document, opzioni()));
+    mostraBarraLobby('p1', () => self.FantaLobby.barra(document, opzioni()), () => self.FantaLobby.testata(document, opzioni()));
 }
 
 // "Ready": i due fantateam (il tuo, e uno nuovo per la CPU) e si parte, senza un'altra intro: c'è già stata prima della lobby
@@ -1254,8 +1254,8 @@ function disegnaLobbyFanta() {
             disarmaNuova: () => { online.fantaNuova = false; disegnaLobby(); }
         }
     });
-    mostraLobby(titolo, intro, self.FantaLobby.pannello(document, opzioni()));
-    mostraBarraLobby(mioLato, () => self.FantaLobby.barra(document, opzioni()));
+    mostraLobby(titolo, intro, self.FantaLobby.pannello(document, { ...opzioni(), conTestata: inApp() }));
+    mostraBarraLobby(mioLato, () => self.FantaLobby.barra(document, opzioni()), () => self.FantaLobby.testata(document, opzioni()));
 }
 
 // Chiede al server il pool e il fantateam (azione: niente | 'conferma' + scelti | 'tieni' | 'nuova'); confermare o tenere vale anche come "pronto"
@@ -1582,14 +1582,18 @@ function tictacTimerFanta() {
 
 // La lobby del fantapokémon ha anche una parte nella fascia bianca sotto lo schermo (quella delle mosse): il fantateam che si compone, con i tasti.
 // `disegna` ritorna l'elemento; si ridisegna insieme alla lobby e ogni volta che la fascia dei comandi si ridisegna (disegnaPannello).
-function mostraBarraLobby(lato, disegna) {
-    barraLobby = { lato, disegna };
+function mostraBarraLobby(lato, disegna, testata) {
+    barraLobby = { lato, disegna, testata };
     document.body.classList.add('lobby-fanta');         // (nell'app la lobby copre lo schermo e l'insegna del formato non deve stare sopra la barra: style-battle.css)
     disegnaBarraLobby();
 }
 function disegnaBarraLobby() {
     if (!barraLobby) return;
     nascondiTooltipSet();
+    // i crediti e il timer stanno sopra il rettangolo di scelta (nell'app, dove la lobby copre tutto, sono in cima al pannello)
+    const cima = $('fanta-cima');
+    if (barraLobby.testata && !inApp()) { cima.replaceChildren(barraLobby.testata()); cima.hidden = false; }
+    else { cima.replaceChildren(); cima.hidden = true; }
     if (inApp()) {
         // nell'app la lobby copre tutto lo schermo, la fascia dei comandi compresa: la barra sta in fondo alla lobby
         const dentro = $('lobby').querySelector('.lobby-interno');
@@ -1603,6 +1607,8 @@ function togliBarraLobby() {
     if (!barraLobby) return;
     const lato = barraLobby.lato;
     barraLobby = null;
+    $('fanta-cima').replaceChildren();
+    $('fanta-cima').hidden = true;
     document.body.classList.remove('lobby-fanta');
     nascondiTooltipSet();
     $(`corpo-${lato}`).replaceChildren();      // la fascia riprende i suoi contenuti alla prossima richiesta del simulatore
