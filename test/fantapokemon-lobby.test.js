@@ -1,0 +1,214 @@
+'use strict';
+// La lobby del fantapokémon (docs/fanta-lobby.js): il pannello dove si compone il fantateam subito prima del match.
+//   - i crediti e i posti che restano, e cosa si può ancora comprare;
+//   - il pool diviso in fasce, i più forti prima;
+//   - "Ready" solo con una squadra completa e dentro i crediti; chi è pronto non cambia più nulla (ma può ritirare il "pronto");
+//   - chi ha già giocato con il suo fantateam lo tiene o ne chiede uno nuovo (con una conferma, perché il vecchio si perde).
+//
+//   npm test        (dalla cartella principale)
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const F = require('../docs/fantapokemon.js');
+const L = require('../docs/fanta-lobby.js');
+
+// Un DOM minimo: elementi con classe, testo, attributi, figli e gestori di eventi
+function creaDoc() {
+    const crea = tag => {
+        const e = {
+            tag, figli: [], attributi: {}, gestori: {}, className: '',
+            setAttribute(k, v) { this.attributi[k] = String(v); },
+            getAttribute(k) { return k in this.attributi ? this.attributi[k] : null; },
+            hasAttribute(k) { return k in this.attributi; },
+            append(...x) { x.forEach(f => this.figli.push(typeof f === 'string' ? { tag: '#testo', testo: f, figli: [], get textContent() { return this.testo; } } : f)); },
+            addEventListener(ev, f) { (this.gestori[ev] ||= []).push(f); },
+            click() { if (this.hasAttribute('disabled')) return; (this.gestori.click || []).forEach(f => f()); }
+        };
+        Object.defineProperty(e, 'textContent', {
+            get() { return this.tag === '#testo' ? this.testo : (this.proprio ?? '') + this.figli.map(f => f.textContent).join(''); },
+            set(v) { this.proprio = String(v); this.figli = []; }
+        });
+        return e;
+    };
+    return { createElement: crea };
+}
+const tutti = (radice, pred, out = []) => { if (pred(radice)) out.push(radice); radice.figli.forEach(f => tutti(f, pred, out)); return out; };
+const conClasse = (radice, c) => tutti(radice, e => (e.className || '').split(/\s+/).includes(c));
+const bottone = (radice, testo) => tutti(radice, e => e.tag === 'button' && e.textContent.includes(testo))[0];
+
+// Un pool di 20 Pokémon come lo dà il server (5 fasce, 2+3+4+5+6)
+function dati(extra = {}) {
+    const voci = [];
+    F.PREDEFINITA.fasce.forEach((f, i) => {
+        for (let k = 0; k < f.quota; k++) voci.push({
+            id: `f${i}p${k}`, specie: `Specie${i}${k}`, tipi: ['Fire', 'Flying'], livello: 70 + i * 5 + k, fascia: i, prezzo: f.prezzo,
+            abilita: 'Blaze', strumento: 'Leftovers', tera: i === 0 ? 'Fire' : '', mosse: ['Flamethrower', 'Roost', 'U-turn', 'Protect']
+        });
+    });
+    return {
+        ok: true, fase: 'costruzione', crediti: 36, squadra: 6,
+        fasce: F.PREDEFINITA.fasce.map(f => ({ prezzo: f.prezzo, quota: f.quota })), tema: [], voci, scelti: [], spesa: 0, valida: false, ...extra
+    };
+}
+const AZIONI = () => {
+    const chiamate = [];
+    const a = {};
+    for (const n of ['scegli', 'conferma', 'annulla', 'tieni', 'armaNuova', 'disarmaNuova', 'nuova']) a[n] = (...x) => chiamate.push([n, ...x]);
+    return { azioni: a, chiamate };
+};
+const disegna = (d, extra = {}) => {
+    const { azioni, chiamate } = AZIONI();
+    const radice = L.pannello(creaDoc(), { dati: d, selezione: d.scelti || [], pronto: false, occupato: false, errore: '', nuovaArmata: false, icona: specie => ({ tag: 'span', figli: [], className: 'icona', specie }), azioni, ...extra });
+    return { radice, chiamate };
+};
+
+test('docs/ ha il file della lobby e funziona anche in Node (modulo UMD come gli altri)', () => {
+    assert.equal(typeof L.pannello, 'function');
+    assert.ok(fs.existsSync(path.join(__dirname, '..', 'docs', 'fanta-lobby.js')));
+});
+
+test('conto: i crediti spesi e quelli che restano, e se la squadra è completa', () => {
+    const d = dati();
+    assert.deepEqual(L.conto(d, []), { spesa: 0, rimasti: 36, scelti: 0, completa: false, errori: ['Pick exactly 6 Pokémon (you have 0)'] });
+    const scelta = ['f0p0', 'f1p0', 'f2p0', 'f3p0', 'f4p0', 'f4p1'];     // 12 + 8 + 5 + 3 + 1 + 1
+    const c = L.conto(d, scelta);
+    assert.equal(c.spesa, 30);
+    assert.equal(c.rimasti, 6);
+    assert.equal(c.completa, true);
+    assert.equal(L.conto(d, ['f0p0', 'f0p1', 'f1p0', 'f1p1', 'f2p0', 'f2p1']).completa, false, '12+12+8+8+5+5 = 50: troppo');
+});
+
+test('acquistabile: un Pokémon già scelto si può sempre restituire; uno nuovo se c\'è posto e bastano i crediti', () => {
+    const d = dati();
+    const v = id => d.voci.find(x => x.id === id);
+    assert.equal(L.acquistabile(d, [], v('f0p0')), true);
+    assert.equal(L.acquistabile(d, ['f0p0', 'f0p1'], v('f0p0')), true, 'già scelto: si restituisce');
+    assert.equal(L.acquistabile(d, ['f0p0', 'f0p1'], v('f1p0')), true, '24 + 8 = 32');
+    assert.equal(L.acquistabile(d, ['f0p0', 'f0p1', 'f1p0'], v('f1p1')), false, '32 + 8 = 40: sopra i crediti');
+    assert.equal(L.acquistabile(d, ['f0p0', 'f0p1', 'f1p0'], v('f4p0')), true, '32 + 1');
+    assert.equal(L.acquistabile(d, ['f4p0', 'f4p1', 'f4p2', 'f4p3', 'f4p4', 'f4p5'], v('f3p0')), false, 'la squadra è già piena');
+});
+
+test('fasceDelPool: dalla fascia più cara alla più economica, i più forti (livello più basso) prima', () => {
+    const fasce = L.fasceDelPool(dati());
+    assert.deepEqual(fasce.map(f => [f.indice, f.prezzo, f.voci.length]), [[0, 12, 2], [1, 8, 3], [2, 5, 4], [3, 3, 5], [4, 1, 6]]);
+    const d = dati();
+    d.voci.reverse();
+    for (const f of L.fasceDelPool(d)) assert.deepEqual(f.voci.map(v => v.livello), f.voci.map(v => v.livello).slice().sort((a, b) => a - b));
+});
+
+test('il pannello: regole e crediti, una sezione per fascia, una carta per Pokémon con prezzo, livello, tipi e set', () => {
+    const { radice } = disegna(dati());
+    assert.match(radice.textContent, /You have 36 credits to buy 6 Pokémon from your pool/);
+    assert.equal(conClasse(radice, 'fanta-fascia').length, 5);
+    assert.equal(conClasse(radice, 'fanta-carta').length, 20);
+    const titoli = conClasse(radice, 'fanta-fascia-titolo').map(t => t.textContent);
+    assert.match(titoli[0], /Band 1.*12 credits each.*2 in your pool/);
+    assert.match(titoli[4], /Band 5.*1 credit each.*6 in your pool/);
+    const carta = conClasse(radice, 'fanta-carta')[0];
+    assert.match(carta.textContent, /12.*Specie00.*Lv 70.*Fire \/ Flying.*Blaze · Leftovers · Tera Fire.*Flamethrower · Roost · U-turn · Protect/);
+    assert.equal(carta.getAttribute('data-id'), 'f0p0');
+    assert.equal(carta.getAttribute('aria-pressed'), 'false');
+    assert.match(conClasse(radice, 'fanta-conto')[0].textContent, /36 credits left.*0\/6 Pokémon/);
+    assert.equal(conClasse(radice, 'fanta-icona').length, 20, 'l\'icona di ogni Pokémon');
+});
+
+test('"Ready" c\'è solo con una squadra completa dentro i crediti; chi sceglie vede cosa manca', () => {
+    let { radice } = disegna(dati());
+    assert.equal(bottone(radice, 'Ready').hasAttribute('disabled'), true);
+    ({ radice } = disegna(dati({ scelti: ['f0p0', 'f1p0'] })));
+    assert.equal(bottone(radice, 'Ready').hasAttribute('disabled'), true);
+    assert.match(conClasse(radice, 'fanta-nota')[0].textContent, /Pick exactly 6 Pokémon \(you have 2\)/);
+    assert.match(conClasse(radice, 'fanta-conto')[0].textContent, /16 credits left.*2\/6 Pokémon/);
+
+    const completa = ['f0p0', 'f1p0', 'f2p0', 'f3p0', 'f4p0', 'f4p1'];
+    let chiamate;
+    ({ radice, chiamate } = disegna(dati({ scelti: completa })));
+    assert.equal(bottone(radice, 'Ready').hasAttribute('disabled'), false);
+    assert.equal(conClasse(radice, 'fanta-nota').length, 0);
+    bottone(radice, 'Ready').click();
+    assert.deepEqual(chiamate, [['conferma']]);
+});
+
+test('una carta si compra e si restituisce con un tocco; quelle che non ci stanno più nei crediti sono spente', () => {
+    let { radice, chiamate } = disegna(dati());
+    conClasse(radice, 'fanta-carta')[0].click();
+    assert.deepEqual(chiamate, [['scegli', 'f0p0']]);
+
+    // due della fascia alta (24) + una da 8: le altre da 8 e da 12 non ci stanno
+    ({ radice } = disegna(dati({ scelti: ['f0p0', 'f0p1', 'f1p0'] })));
+    const per = id => conClasse(radice, 'fanta-carta').find(c => c.getAttribute('data-id') === id);
+    assert.equal(per('f0p0').getAttribute('aria-pressed'), 'true');
+    assert.ok(per('f0p0').className.includes('scelta'));
+    assert.equal(per('f0p0').hasAttribute('disabled'), false, 'quelli scelti si restituiscono');
+    assert.equal(per('f1p1').hasAttribute('disabled'), true, '32 + 8 = 40');
+    assert.ok(per('f1p1').className.includes('troppo-caro'));
+    assert.equal(per('f4p0').hasAttribute('disabled'), false, 'ma uno da 1 credito sì');
+    assert.match(conClasse(radice, 'fanta-conto')[0].textContent, /4 credits left.*3\/6 Pokémon/);
+});
+
+test('con la squadra piena si può solo restituire: nessun altro Pokémon si compra', () => {
+    const { radice } = disegna(dati({ scelti: ['f4p0', 'f4p1', 'f4p2', 'f4p3', 'f4p4', 'f4p5'] }));
+    const per = id => conClasse(radice, 'fanta-carta').find(c => c.getAttribute('data-id') === id);
+    assert.equal(per('f3p0').hasAttribute('disabled'), true);
+    assert.equal(per('f4p0').hasAttribute('disabled'), false);
+});
+
+test('chi è pronto non cambia più la squadra, ma può ritirare il "pronto"', () => {
+    const d = dati({ scelti: ['f0p0', 'f1p0', 'f2p0', 'f3p0', 'f4p0', 'f4p1'] });
+    const { radice, chiamate } = disegna(d, { pronto: true });
+    assert.ok(conClasse(radice, 'fanta-carta').every(c => c.hasAttribute('disabled')));
+    assert.equal(bottone(radice, 'Ready ✓ (undo)').hasAttribute('disabled'), false);
+    assert.equal(bottone(radice, 'Ready ✓ (undo)').className.includes('scelto'), true);
+    bottone(radice, 'Ready ✓ (undo)').click();
+    assert.deepEqual(chiamate, [['annulla']]);
+    assert.equal(tutti(radice, e => e.tag === 'button' && e.textContent === 'Ready').length, 0);
+});
+
+test('mentre il server lavora (occupato) niente si può toccare', () => {
+    const d = dati({ scelti: ['f0p0', 'f1p0', 'f2p0', 'f3p0', 'f4p0', 'f4p1'] });
+    const { radice } = disegna(d, { occupato: true });
+    assert.ok(conClasse(radice, 'fanta-carta').every(c => c.hasAttribute('disabled')));
+    assert.equal(bottone(radice, 'Ready').hasAttribute('disabled'), true);
+});
+
+test('un errore del server si legge sotto il pool; il tema (stesso tipo per tutto il team) si dice', () => {
+    const { radice } = disegna(dati({ tema: [{ chiave: 'type', valore: 'water' }, { chiave: 'color', valore: 'blue' }] }), { errore: 'You are 2 credits over budget' });
+    assert.match(conClasse(radice, 'errore')[0].textContent, /2 credits over budget/);
+    assert.match(conClasse(radice, 'fanta-tema')[0].textContent, /Team theme: Type: Water · Color: Blue/);
+});
+
+test('chi ha già giocato: il fantateam si tiene o si chiede uno nuovo, e il nuovo vuole una conferma (il vecchio si perde)', () => {
+    const squadra = ['f0p0', 'f1p0', 'f2p0', 'f3p0', 'f4p0', 'f4p1'];
+    let { radice, chiamate } = disegna(dati({ fase: 'scelta', scelti: squadra }));
+    assert.match(radice.textContent, /the fantateam you played your last match with/);
+    assert.match(radice.textContent, /Keep it, or build a new one: the old team is lost/);
+    assert.equal(conClasse(radice, 'fanta-carta').length, 6, 'si vede il team, non tutto il pool');
+    assert.equal(conClasse(radice, 'fanta-fascia').length, 0);
+    assert.ok(conClasse(radice, 'fanta-carta').every(c => c.hasAttribute('disabled')), 'il team non si ritocca');
+    bottone(radice, 'Keep this team').click();
+    bottone(radice, 'Build a new team').click();
+    assert.deepEqual(chiamate, [['tieni'], ['armaNuova']], 'il primo tocco su "nuovo team" non butta niente');
+
+    ({ radice, chiamate } = disegna(dati({ fase: 'scelta', scelti: squadra }), { nuovaArmata: true }));
+    assert.equal(tutti(radice, e => e.tag === 'button' && e.textContent === 'Build a new team').length, 0);
+    bottone(radice, 'Yes, drop it and build a new one').click();
+    bottone(radice, 'Keep it').click();
+    assert.deepEqual(chiamate, [['nuova'], ['disarmaNuova']]);
+
+    // pronto: solo il ritiro
+    ({ radice } = disegna(dati({ fase: 'scelta', scelti: squadra }), { pronto: true }));
+    assert.ok(bottone(radice, 'Ready ✓ (undo)'));
+    assert.equal(tutti(radice, e => e.tag === 'button' && /Keep this team|new/.test(e.textContent)).length, 0);
+});
+
+test('il testo non passa mai da innerHTML: un nome o una mossa con simboli resta testo', () => {
+    const d = dati();
+    d.voci[0].specie = '<img src=x onerror=alert(1)>';
+    d.voci[0].mosse = ['<b>Boom</b>'];
+    const { radice } = disegna(d);
+    assert.match(radice.textContent, /<img src=x onerror=alert\(1\)>/);
+    assert.equal(tutti(radice, e => e.tag === 'img').length, 0);
+    assert.equal(/innerHTML/.test(fs.readFileSync(path.join(__dirname, '..', 'docs', 'fanta-lobby.js'), 'utf8').replace(/\/\/.*$/gm, '')), false);
+});

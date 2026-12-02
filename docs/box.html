@@ -3830,7 +3830,7 @@ function sincronizzaCategorie() {
 
         if (data) {
             Object.keys(data).forEach(key => {
-                if (FormatoRandom.eRandom(data[key])) return;      // un formato Random non ha team: niente da filtrare
+                if (FormatoRandom.eRandom(data[key]) || String(data[key] && data[key].strutturaSito || '').toLowerCase().trim() === 'fanta') return;      // un formato Random (o fantapokémon) non ha team nel Box: niente da filtrare
                 const nomeCat = data[key].categoria;
                 filterHtml += `<option value="${nomeCat}">${nomeCat}</option>`;
             });
@@ -3959,7 +3959,7 @@ async function popolaSelettoreFormati() {
         snapshot.forEach((childSnapshot) => {
             const id = childSnapshot.key;
             const data = childSnapshot.val();
-            if (FormatoRandom.eRandom(data)) return;      // i team del formato Random li dà Showdown: niente da costruire
+            if (FormatoRandom.eRandom(data) || String(data && data.strutturaSito || '').toLowerCase().trim() === 'fanta') return;      // i team del formato Random li dà Showdown, il fantateam si compone prima del match: niente da costruire
             const nomeVisualizzato = data.categoria || id;
 
             const option = document.createElement('option');

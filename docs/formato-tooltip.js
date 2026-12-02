@@ -12,7 +12,7 @@
 
     const DIZIONARIO_TERMINI_FORMATO = {
         'custom': 'Custom', 'vgc': 'Official VGC', 'singles': 'Singles', 'doubles': 'Doubles',
-        'anything_goes': 'Goose', 'random': 'Random Battle',
+        'anything_goes': 'Goose', 'random': 'Random Battle', 'fanta': 'Fantapokémon',
         'pokemon': 'Pokémon', 'items': 'Items', 'abilities': 'Abilities', 'moves': 'Moves',
         'species': 'Specific Pokémon', 'duplicates': 'Duplicate Clause', 'total_allowed': 'Total Allowed',
         'same_across_team': 'Same Across Team', 'uber_limit': 'Uber / Legendary Limit',
@@ -75,6 +75,7 @@
         let celle = cella('Format Type', umanizzaTermineFormato(dati.strutturaSito || 'custom'));
 
         const eRandom = String(dati.strutturaSito || '').toLowerCase().trim() === 'random';
+        const eFanta = String(dati.strutturaSito || '').toLowerCase().trim() === 'fanta';
         if (eRandom) {
             // Random Battle di Showdown: lo decide tutto Showdown, i team compresi
             if (dati.formatoSimulatore) celle += cella('Showdown Format', dati.formatoSimulatore, 'frt-lower');
@@ -83,6 +84,15 @@
             if (dati.vgcGen) celle += cella('Generation', `GEN ${dati.vgcGen}`);
             if (dati.vgcFormat) celle += cella('VGC Regulation', dati.vgcFormat);
         } else {
+            if (eFanta) {
+                // Fantapokémon: crediti uguali per tutti, un pool di Pokémon del Random Battle in fasce di prezzo, il fantateam si compone prima di ogni match
+                const f = dati.fanta || {};
+                const fasce = (Array.isArray(f.fasce) ? f.fasce : Object.values(f.fasce || {})).filter(x => x && typeof x === 'object');
+                if (f.formatoRandom) celle += cella('Pool of', f.formatoRandom, 'frt-lower');
+                celle += cella('Credits', `${f.crediti || '?'} for ${f.squadra || 6} Pokémon`);
+                if (fasce.length) celle += cella('Price bands', fasce.map(x => `${x.prezzo} ×${x.quota}`).join(' · '));
+                celle += cella('Teams', 'Built before each match');
+            }
             if (dati.battleStyle) celle += cella('Battle Style', umanizzaTermineFormato(dati.battleStyle));
             if (dati.genRuleValue) {
                 const tipoGen = dati.genRuleType ? ` (${umanizzaTermineFormato(dati.genRuleType)})` : '';

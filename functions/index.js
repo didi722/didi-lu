@@ -109,6 +109,7 @@ exports.reagisciPartita = onCall({ region: REGIONE, memory: '256MiB', timeoutSec
 
 exports.apriPartita = richiamabile('apriPartita');
 exports.prontoPartita = richiamabile('pronto');
+exports.fantaPartita = richiamabile('fantaPartita');   // fantapokémon: il pool, il team scelto e i crediti di chi sta per giocare (functions/fanta-server.js)
 exports.inviaScelta = richiamabile('inviaScelta', { minInstances: 0 });
 exports.annullaScelta = richiamabile('annullaScelta');   // ritirare la propria scelta finché l'avversario non ha scelto
 

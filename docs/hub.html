@@ -796,23 +796,26 @@ async function renderHub(data, nomeUtenteClean, myRenderID) {
             const iscrizione = teamsIscritti[format] ? teamsIscritti[format][nomeUtenteClean] : null;
             const count = iscrizione ? (iscrizione.count || 0) : 0;
             const datiFormato = mappaRegolamenti[String(format).toLowerCase().trim()] || null;
-            // un formato Random non ha team da iscrivere: Showdown ne dà uno nuovo a ognuno a ogni set
-            const eRandom = !!datiFormato && String(datiFormato.strutturaSito || '').toLowerCase().trim() === 'random';
-            const isOverLimit = !eRandom && !isNoLimit && count > maxTeamsPerFormat;
-            const isFull = eRandom || (isNoLimit ? (count > 0) : (count >= maxTeamsPerFormat));
+            // un formato Random non ha team da iscrivere: Showdown ne dà uno nuovo a ognuno a ogni set. Un fantapokémon neppure: il fantateam si compone con i crediti subito prima di ogni match
+            const struttura = !!datiFormato ? String(datiFormato.strutturaSito || '').toLowerCase().trim() : '';
+            const eRandom = struttura === 'random', eFanta = struttura === 'fanta';
+            const senzaTeam = eRandom || eFanta;
+            const isOverLimit = !senzaTeam && !isNoLimit && count > maxTeamsPerFormat;
+            const isFull = senzaTeam || (isNoLimit ? (count > 0) : (count >= maxTeamsPerFormat));
 
             const btn = document.createElement('button');
-            btn.className = `btn-team ${isOverLimit ? 'overlimit' : (isFull ? 'registered' : '')}${eRandom ? ' btn-random' : ''}`;
+            btn.className = `btn-team ${isOverLimit ? 'overlimit' : (isFull ? 'registered' : '')}${senzaTeam ? ' btn-random' : ''}`;
             
-            let counterHTML = eRandom ? 'RANDOM' : (isNoLimit ? (count > 0 ? `${count}` : "∞") : `${count}/${maxTeamsPerFormat}`);
+            let counterHTML = eRandom ? 'RANDOM' : eFanta ? 'FANTA' : (isNoLimit ? (count > 0 ? `${count}` : "∞") : `${count}/${maxTeamsPerFormat}`);
 
             btn.innerHTML = `
                 <div class="btn-team-label">${format.toUpperCase()}</div>
                 <div class="btn-team-counter">${counterHTML}</div>
                 <span class="btn-team-info" title="Format rules">i</span>
             `;
-            if (eRandom) {
-                btn.title = 'Nothing to pick here: Showdown gives you a random team in every set';
+            if (senzaTeam) {
+                btn.title = eFanta ? 'Nothing to register here: you build your fantateam with the format credits just before each match'
+                    : 'Nothing to pick here: Showdown gives you a random team in every set';
             } else {
                 btn.onclick = () => openTeamPicker(format, nomeUtenteClean);
             }

@@ -83,6 +83,8 @@ function eseguiApri({ info, matches, stili }) {
         document: documento,
         getPlayersColors: async () => ({ c1: '#31c489', c2: '#8e44ad' }),
         getPlayersStili: async () => stili || { s1: '', s2: '' },       // le cornici comprate nello Shop (stile-card.css), '' se non ne hanno
+        struttureFormatiPronte: Promise.resolve(),                      // la struttura dei formati (Random o fantapokémon) per l'etichetta dei match senza team
+        etichettaSenzaTeam: () => 'Random teams',
         pSBC: c => c,
         generaHtmlGifs: () => '<img class="mini-gif" alt="">',
         formattaDataItaliana: d => d.split('-').reverse().join('/'),

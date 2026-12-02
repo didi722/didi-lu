@@ -29,6 +29,7 @@
 <script src="temi.js"></script>
 <script src="menu-sito.js"></script>
 <script src="formato-random.js"></script>
+<script src="fantapokemon.js"></script>
 <script src="palestra.js"></script>
 <script src="cosmetici.js"></script>
     <!-- Il sito come app: manifest, icona, aspetto da app (app.css) e barra in basso (app.js) -->
@@ -134,6 +135,7 @@
                         <option value="custom">Custom Format</option>
                         <option value="anything_goes">Anything Goose</option>
                         <option value="random">Random Battle</option>
+                        <option value="fanta">Fantapokémon</option>
                     </select>
                 </div>
             </div>
@@ -168,6 +170,33 @@
                     </div>
                 </div>
                 <p class="format-random-nota">The teams are composed by Pokémon Showdown, a new one for every battle, exactly like in the official Random Battle. Nothing else can be set: no tier, no clauses, no team to build or register.</p>
+            </div>
+
+            <div id="section-fanta" class="format-conditional-section" style="display: none;">
+                <h3>FANTAPOKÉMON</h3>
+                <div class="format-input-row">
+                    <div class="format-input-group flex-2">
+                        <label for="fanta-random">POOL OF POKÉMON (RANDOM BATTLE)</label>
+                        <select id="fanta-random" onchange="aggiornaProblemiFanta()"></select>
+                    </div>
+                    <div class="format-input-group flex-1">
+                        <label for="fanta-crediti">CREDITS FOR EVERY TRAINER</label>
+                        <input type="number" id="fanta-crediti" min="1" max="999" value="36" oninput="aggiornaProblemiFanta()">
+                    </div>
+                    <div class="format-input-group flex-1">
+                        <label for="fanta-squadra">POKÉMON IN THE FANTATEAM</label>
+                        <select id="fanta-squadra" onchange="aggiornaProblemiFanta()">
+                            <option value="4">4</option><option value="5">5</option><option value="6" selected>6</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="fanta-fasce-editor">
+                    <div class="fanta-fascia-riga fanta-fascia-testa"><span>PRICE BANDS (STRONGEST FIRST)</span><span>PRICE</span><span>IN EACH POOL</span><span></span></div>
+                    <div id="fanta-fasce"></div>
+                    <button type="button" id="fanta-aggiungi-fascia" class="btn-add-rule" onclick="aggiungiFasciaFanta()">+ Add band</button>
+                </div>
+                <p id="fanta-problemi" class="format-random-nota" role="status"></p>
+                <p class="format-random-nota">Every trainer gets the same credits and builds a fantateam right before each match from their own pool: Pokémon taken from the Random Battle, split into price bands by strength (the Random Battle level: the lower, the stronger). The credits can't buy a whole team from the top band, so they force to choose. The team is valid for one match, then it can be kept or replaced. Stats count like in Random: the trainer counts, teams and Pokémon don't. The rules below work like in a custom format.</p>
             </div>
 
             <div id="section-official-vgc" class="format-conditional-section" style="display: none;">
@@ -587,6 +616,11 @@ function apriCreazioneFormato() {
     if (rigaShowdown) rigaShowdown.style.display = '';
     const sceltaRandom = document.getElementById('random-format');
     if (sceltaRandom) sceltaRandom.selectedIndex = 0;
+    const secFanta = document.getElementById('section-fanta');
+    if (secFanta) secFanta.style.display = 'none';
+    impostaConfigFanta(FantaPokemon.configDi({}));       // un formato fantapokémon nuovo parte da valori sensati
+    const scatolaObbligatori = document.querySelector('#section-custom-rules .format-mandatory-box');
+    if (scatolaObbligatori) scatolaObbligatori.style.display = '';
 
     if (container) container.innerHTML = ""; 
 
@@ -621,10 +655,73 @@ function popolaFormatiRandom() {
     FormatoRandom.FORMATI.forEach(f => select.add(new Option(f.nome, f.id)));
 }
 
+// ===== FANTAPOKÉMON: il Random Battle da cui si pesca, i crediti e le fasce di prezzo (docs/fantapokemon.js) =====
+function popolaFormatiFanta() {
+    const select = document.getElementById('fanta-random');
+    if (select && !select.options.length) FormatoRandom.FORMATI.forEach(f => select.add(new Option(f.nome, f.id)));
+}
+function leggiConfigFanta() {
+    const fasce = [...document.querySelectorAll('#fanta-fasce .fanta-fascia-riga')].map(r => ({
+        prezzo: Number(r.querySelector('.fanta-input-prezzo').value), quota: Number(r.querySelector('.fanta-input-quota').value)
+    }));
+    return {
+        formatoRandom: (document.getElementById('fanta-random') || {}).value,
+        crediti: Number((document.getElementById('fanta-crediti') || {}).value),
+        squadra: Number((document.getElementById('fanta-squadra') || {}).value),
+        fasce
+    };
+}
+function disegnaFasceFanta(fasce) {
+    const box = document.getElementById('fanta-fasce');
+    if (!box) return;
+    const min = FantaPokemon.LIMITI.fasce[0], max = FantaPokemon.LIMITI.fasce[1];
+    box.innerHTML = fasce.map((f, i) => `
+        <div class="fanta-fascia-riga">
+            <span class="fanta-fascia-nome">Band ${i + 1}${i === 0 ? ' · strongest' : (i === fasce.length - 1 ? ' · weakest' : '')}</span>
+            <input type="number" class="fanta-input-prezzo" min="1" max="99" value="${Number(f.prezzo) || ''}" aria-label="Price of band ${i + 1}" oninput="aggiornaProblemiFanta()">
+            <input type="number" class="fanta-input-quota" min="1" max="30" value="${Number(f.quota) || ''}" aria-label="Pokémon of band ${i + 1} in every pool" oninput="aggiornaProblemiFanta()">
+            <button type="button" class="btn-remove-rule" ${fasce.length <= min ? 'disabled' : ''} onclick="rimuoviFasciaFanta(${i})" aria-label="Remove band ${i + 1}">&times;</button>
+        </div>`).join('');
+    const aggiungi = document.getElementById('fanta-aggiungi-fascia');
+    if (aggiungi) aggiungi.disabled = fasce.length >= max;
+    aggiornaProblemiFanta();
+}
+function impostaConfigFanta(config) {
+    popolaFormatiFanta();
+    const random = document.getElementById('fanta-random'), crediti = document.getElementById('fanta-crediti'), squadra = document.getElementById('fanta-squadra');
+    if (random) random.value = config.formatoRandom;
+    if (crediti) crediti.value = config.crediti;
+    if (squadra) squadra.value = String(config.squadra);
+    disegnaFasceFanta(config.fasce);
+}
+function aggiungiFasciaFanta() {
+    const c = leggiConfigFanta();
+    if (c.fasce.length >= FantaPokemon.LIMITI.fasce[1]) return;
+    const ultima = c.fasce[c.fasce.length - 1] || { prezzo: 2, quota: 4 };
+    c.fasce.push({ prezzo: Math.max(1, (ultima.prezzo || 2) - 1), quota: ultima.quota || 4 });
+    disegnaFasceFanta(c.fasce);
+}
+function rimuoviFasciaFanta(i) {
+    const c = leggiConfigFanta();
+    if (c.fasce.length <= FantaPokemon.LIMITI.fasce[0]) return;
+    c.fasce.splice(i, 1);
+    disegnaFasceFanta(c.fasce);
+}
+// Sotto le fasce: cosa non va, oppure il riepilogo ("36 credits · 6 Pokémon · 5 bands (12/8/5/3/1)")
+function aggiornaProblemiFanta() {
+    const box = document.getElementById('fanta-problemi');
+    if (!box) return;
+    const c = leggiConfigFanta();
+    const problemi = FantaPokemon.problemiConfig(c);
+    box.textContent = problemi.length ? problemi.join(' · ') : FantaPokemon.riepilogo(c);
+    box.classList.toggle('fanta-errore', problemi.length > 0);
+}
+
 function gestisciCambioTipoFormato(tipo) {
     const sezioneVGC = document.getElementById('section-official-vgc');
     const sezioneCustom = document.getElementById('section-custom-rules');
     const sezioneRandom = document.getElementById('section-random');
+    const sezioneFanta = document.getElementById('section-fanta');
     const rigaShowdown = document.getElementById('row-showdown-meccaniche');
     const badgeClausole = document.getElementById('clause-badge');
     const containerRegole = document.getElementById('dynamic-rules-container');
@@ -632,20 +729,40 @@ function gestisciCambioTipoFormato(tipo) {
     sezioneVGC.style.display = 'none';
     sezioneCustom.style.display = 'none';
     if (sezioneRandom) sezioneRandom.style.display = 'none';
-    if (tipo !== 'custom') document.querySelectorAll('.format-rule-row').forEach(r => { const c = r.querySelector('.select-category'); if (c && c.value === 'campo') r.remove(); });
+    if (sezioneFanta) sezioneFanta.style.display = 'none';
+    // stile, generazione e tier di un fantapokémon li decide il Random Battle da cui si pesca: la scatola non serve
+    const scatolaObbligatori = document.querySelector('#section-custom-rules .format-mandatory-box');
+    if (scatolaObbligatori) scatolaObbligatori.style.display = tipo === 'fanta' ? 'none' : '';
+    if (tipo !== 'custom' && tipo !== 'fanta') document.querySelectorAll('.format-rule-row').forEach(r => { const c = r.querySelector('.select-category'); if (c && c.value === 'campo') r.remove(); });
     // in un formato Random non c'è da validare nulla e le meccaniche le decide Showdown: la riga non serve
     if (rigaShowdown) rigaShowdown.style.display = tipo === 'random' ? 'none' : '';
 
+    if (tipo === 'fanta') popolaFormatiFanta();
+    if (tipo === 'fanta' && sezioneFanta) {
+        sezioneFanta.style.display = 'block';
+        aggiornaProblemiFanta();
+    }
     if (tipo === 'random') {
         popolaFormatiRandom();
         if (sezioneRandom) sezioneRandom.style.display = 'block';
     } else if (tipo === 'vgc') {
         sezioneVGC.style.display = 'block';
-    } else if (tipo === 'custom' || tipo === 'anything_goes') {
+    } else if (tipo === 'custom' || tipo === 'anything_goes' || tipo === 'fanta') {
         sezioneCustom.style.display = 'block';
         
         if (badgeClausole) {
-            if (tipo === 'custom') {
+            if (tipo === 'fanta') {
+                badgeClausole.classList.remove('disabled');
+                badgeClausole.innerHTML = `
+                    FANTAPOKÉMON CLAUSES
+                    <div class="nb-badge-tooltip">
+                        <div><span>✔</span> Sleep Clause</div>
+                        <div><span>✔</span> Pokémon Clause (one per species)</div>
+                        <div><span>✔</span> No legendary / mythical / Mega (unless specified)</div>
+                        <div><span>❌</span> Item Clause (the sets come from the Random Battle)</div>
+                    </div>
+                `;
+            } else if (tipo === 'custom') {
                 badgeClausole.classList.remove('disabled');
                 badgeClausole.innerHTML = `
                     STANDARD CLAUSES ACTIVE
@@ -697,7 +814,7 @@ function aggiungiRigaRegola(presetCat = '', presetField = '', presetRule = null)
     row.id = `rule-row-${ruleCounter}`;
     
     let categoryOptions = `<option value="">-- Choose category --</option>`;
-    const eCustom = (document.getElementById('format-type') || {}).value === 'custom';
+    const eCustom = ['custom', 'fanta'].includes((document.getElementById('format-type') || {}).value);
     Object.keys(MAPPA_DEFINIZIONE_REGOLE).forEach(cat => {
         if (MAPPA_DEFINIZIONE_REGOLE[cat].soloCustom && !eCustom) return;      // "Field effect" c'è solo nei formati custom
         categoryOptions += `<option value="${cat}">${MAPPA_DEFINIZIONE_REGOLE[cat].label}</option>`;
@@ -1302,7 +1419,7 @@ async function salvaNuovoFormato() {
         return;
     }
     if (!fType || !fType.value || fType.value.trim() === "") {
-        alert("Please select a format type (VGC, Custom, Anything Goes or Random).");
+        alert("Please select a format type (VGC, Custom, Anything Goes, Random or Fantapokémon).");
         return;
     }
 
@@ -1393,10 +1510,26 @@ async function salvaNuovoFormato() {
             payload.baseTier = valoreTierSelezionato;
         }
 
-        // gli effetti di campo (solo custom) non sono restrizioni sui team: diventano campoFisso
+        // fantapokémon: il Random Battle da cui si pesca dà generazione e stile; crediti e fasce sono la sua configurazione (docs/fantapokemon.js)
+        if (tipoFormato === 'fanta') {
+            const configFanta = leggiConfigFanta();
+            if (!FormatoRandom.trova(configFanta.formatoRandom)) {
+                alert("Please select the Random Battle the Pokémon are taken from.");
+                return;
+            }
+            const problemiFanta = FantaPokemon.problemiConfig(configFanta);
+            if (problemiFanta.length) {
+                alert(problemiFanta[0]);
+                return;
+            }
+            Object.assign(payload, FantaPokemon.campiRegolamento(configFanta));
+            payload.baseTier = "";       // la forza la dà il Random Battle (le fasce di prezzo), non una tier
+        }
+
+        // gli effetti di campo (solo custom e fantapokémon) non sono restrizioni sui team: diventano campoFisso
         const tutteLeRegole = raccogliDatiRegole();
         const regoleInserite = tutteLeRegole.filter(r => r.category !== 'campo');
-        if (tipoFormato === 'custom') {
+        if (tipoFormato === 'custom' || tipoFormato === 'fanta') {
             const campi = [...new Set(tutteLeRegole.filter(r => r.category === 'campo' && r.mode === 'SPECIFIC' && r.value).map(r => r.value))];
             if (campi.length) payload.campoFisso = campi;
         }
@@ -2069,6 +2202,7 @@ function apriModaleModificaFormato(id, dataJsonB64) {
       const sceltaRandom = document.getElementById('random-format');
       if (sceltaRandom) sceltaRandom.value = FormatoRandom.idSimulatore(formato);
     }
+    if (formato.strutturaSito === 'fanta') impostaConfigFanta(FantaPokemon.configDi(formato));
 
     // 🌟 CORREZIONE: Svuotiamo il container delle regole ADESSO, 
     // rimuovendo la riga vuota di default generata automaticamente dal dispatchEvent precedente
@@ -2089,8 +2223,8 @@ function apriModaleModificaFormato(id, dataJsonB64) {
       if (document.getElementById('mandatory-gen-value')) document.getElementById('mandatory-gen-value').value = formato.genRuleValue || formato.gen || "";
       if (document.getElementById('mandatory-tier')) document.getElementById('mandatory-tier').value = formato.baseTier || formato.tier || "";
 
-      // gli effetti di campo fissi tornano righe "Field effect" (solo nei formati custom)
-      if (formato.strutturaSito === 'custom') {
+      // gli effetti di campo fissi tornano righe "Field effect" (solo nei formati custom e fantapokémon)
+      if (formato.strutturaSito === 'custom' || formato.strutturaSito === 'fanta') {
           const campoDi = id => { const o = Object.entries(MAPPA_DEFINIZIONE_REGOLE.campo.fields).find(([, f]) => f.options.some(x => x[0] === id)); return o ? o[0] : ''; };
           Palestra.campiDelRegolamento(formato).forEach(id => aggiungiRigaRegola('campo', campoDi(id), { mode: 'SPECIFIC', operator: 'equals', value: id }));
       }
@@ -2207,6 +2341,7 @@ async function apriModaleFormato(formatName, playersEncoded, formatDataEncoded =
             'doubles': 'Doubles',
             'anything_goes': 'Goose',
             'random': 'Random Battle',
+            'fanta': 'Fantapokémon',
 
             // Database Categories (Main nodes)
             'pokemon': 'Pokémon',
@@ -2281,6 +2416,14 @@ async function apriModaleFormato(formatName, playersEncoded, formatDataEncoded =
                 caselle += riquadro('VGC Regulation', valore(formatoDati.vgcFormat));
             }
         } else {
+            if (FantaPokemon.eFanta(formatoDati)) {
+                // Fantapokémon: il Random Battle da cui si pesca, i crediti e le fasce di prezzo; il fantateam si compone prima di ogni match
+                const f = FantaPokemon.configDi(formatoDati);
+                caselle += riquadro('Pool of Pokémon', valore(FormatoRandom.trova(f.formatoRandom).nome, 'fmt-codice'));
+                caselle += riquadro('Credits', valore(`${f.crediti} for ${f.squadra} Pokémon`));
+                caselle += riquadro('Price bands', valore(f.fasce.map(x => `${x.prezzo} × ${x.quota}`).join(' · ')));
+                caselle += riquadro('Teams', valore('Built before each match'));
+            }
             if (formatoDati.battleStyle) {
                 caselle += riquadro('Battle Style', valore(umanizza(formatoDati.battleStyle)));
             }

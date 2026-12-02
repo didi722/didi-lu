@@ -461,6 +461,20 @@ test('iscriviTeamDovuto / notificaIscriviTeam: a metà tempo tra apertura e scad
     assert.equal((await P.notificaIscriviTeam({ db, messaging, stagione: 's3', info })).saltata, true);
 });
 
+test('notificaIscriviTeam: i formati Random e fantapokémon non hanno team da iscrivere, quindi non sono mai un motivo per il promemoria', async () => {
+    const info = { status: 'open', deadline: '2026-11-11T00:00:00Z', selected_formats: { a: 'OU', b: 'Fanta Gen 9', c: 'Random Gen 9' } };
+    const stagioni = { s3: { iscritti: { didi: true, lu: true }, teams_iscritti: { OU: { didi: { count: 1 }, lu: { count: 1 } } } } };
+    const regolamenti = { r1: { categoria: 'OU', strutturaSito: 'custom' }, r2: { categoria: 'Fanta Gen 9', strutturaSito: 'fanta' }, r3: { categoria: 'Random Gen 9', strutturaSito: 'random' } };
+    const messaging = messagingFinto();
+    const r = await P.notificaIscriviTeam({ db: dbFinto({ users: UTENTI, pushTokens: TOKEN, seasons: stagioni, regolamenti }), messaging, stagione: 's3', info });
+    assert.equal(r.inviate, 0, 'tutti hanno i team dell\'unico formato che li vuole: nessun promemoria');
+    assert.equal(messaging.inviati.length, 0);
+    // senza saperlo (formati non nel database) un formato senza team varrebbe come "manca il team": è quello che il promemoria faceva
+    const m2 = messagingFinto();
+    const r2 = await P.notificaIscriviTeam({ db: dbFinto({ users: UTENTI, pushTokens: TOKEN, seasons: stagioni }), messaging: m2, stagione: 's3', info });
+    assert.ok(r2.inviate > 0);
+});
+
 test('notificaMvpNomina: l\'MVP ufficiale a tutti con le notifiche, col Pokémon e il giocatore; senza vincitori niente', async () => {
     const db = dbFinto({ users: UTENTI, pushTokens: TOKEN });
     const messaging = messagingFinto();

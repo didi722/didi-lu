@@ -1369,6 +1369,16 @@ body {
 /* Il formato Random non ha nulla da impostare: una nota lo spiega */
 .format-random-nota { margin: 4px 0 0; font: 600 .9rem/1.45 var(--nb-font-testo, 'Montserrat', sans-serif); }
 
+/* Fantapokémon: le fasce di prezzo (una riga per fascia: nome, prezzo, quanti Pokémon ci sono nel pool di ognuno) */
+.fanta-fasce-editor { margin-top: 14px; display: grid; gap: 6px; }
+.fanta-fascia-riga { display: grid; grid-template-columns: minmax(130px, 1.6fr) minmax(70px, 1fr) minmax(70px, 1fr) 40px; gap: 8px; align-items: center; }
+.fanta-fascia-testa { font: 700 .72rem var(--nb-font-titoli, 'Josefin Sans', sans-serif); text-transform: uppercase; letter-spacing: .05em; }
+.fanta-fascia-nome { font: 700 .85rem var(--nb-font-titoli, 'Josefin Sans', sans-serif); text-transform: uppercase; }
+.fanta-fascia-riga input[type="number"] { width: 100%; box-sizing: border-box; }
+#fanta-aggiungi-fascia { justify-self: start; margin-top: 4px; }
+#fanta-aggiungi-fascia:disabled { opacity: .4; cursor: not-allowed; }
+.format-random-nota.fanta-errore { color: #c0141a; font-weight: 700; }
+
 /* Titoli delle sotto-sezioni: un cartellino sulla carta */
 .format-conditional-section h3,
 .rules-header-badge-container h3 {

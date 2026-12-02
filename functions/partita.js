@@ -20,6 +20,8 @@ const EsitoSet = require('./esito-set');
 const DatiGen = require('./dati-gen');
 const ControlloTeam = require('./controllo-team');
 const FormatoRandom = require('./formato-random');
+const FantaPokemon = require('./fantapokemon');      // il formato fantapokémon: crediti, fasce di prezzo, scelte (copia di docs/fantapokemon.js)
+const { creaFanta } = require('./fanta-server');     // il pool di un allenatore, con i set del Random Battle
 const Palestra = require('./palestra');     // gli effetti di campo fissi di un formato (copia di docs/palestra.js)
 const monete = require('./monete');
 const fs = require('fs');
@@ -62,7 +64,7 @@ function formatoSimulatore(reg) {
     if (gen < 5) regole.push('Team Preview');
     regole.push('Picked Team Size = 4');
     if (gen >= 4) regole.push('HP Percentage Mod');
-    if (struttura === 'custom') regole.push('Sleep Clause Mod', 'Endless Battle Clause');
+    if (struttura === 'custom' || struttura === 'fanta') regole.push('Sleep Clause Mod', 'Endless Battle Clause');
     if (!meccanicheAttive(reg)) {
         if (gen === 8) regole.push('Dynamax Clause');
         if (gen === 9) regole.push('Terastal Clause');
@@ -172,6 +174,13 @@ function creaBattaglia(stato, teams, send) {
 // Un team dei formati Random: lo compone il generatore di Showdown (lo stesso del Random Battle ufficiale), impacchettato come gli altri
 function generaTeamRandom(formato) {
     return PS.Teams.pack(PS.Teams.generate(formato, { seed: PS.PRNG.generateSeed() }));
+}
+
+// Il pool dei fantapokémon (Pokémon e set del Random Battle, fasce di prezzo, regole del formato custom): vedi fanta-server.js
+const fantaSimulatore = creaFanta(PS);
+// Cosa lo rende "lo stesso formato": se l'amministratore cambia crediti, fasce, Random di partenza o restrizioni, i pool già dati non valgono più
+function firmaFanta(reg) {
+    return crypto.createHash('sha1').update(JSON.stringify([FantaPokemon.configDi(reg), reg.restrizioni || null])).digest('hex').slice(0, 16);
 }
 
 // Righe che può vedere chiunque. Le "custom game" di Showdown mostrano la
@@ -325,6 +334,8 @@ function creaServizio({ db, salvaReplay, registraRisultato, segreto, sito = '', 
             };
             // formato Random (nelle stagioni come nelle amichevoli): nessun team da portare, a ogni set due team nuovi di Showdown
             if (FormatoRandom.eRandom(reg)) nuovo.random = true;
+            // fantapokémon: il team non è del Box ma si compone subito prima del match, dal pool che il server dà a ognuno (fantaPartita)
+            if (FantaPokemon.eFanta(reg)) nuovo.fanta = true;
             const campi = Palestra.campiDelRegolamento(reg);       // meteo, terreno o Trick Room fissi per tutta la partita (campoFisso del regolamento)
             if (campi.length) nuovo.campoFisso = campi;
             const esito = await db.ref(`partite/${id}/info`).transaction(cur => cur || nuovo);
@@ -346,8 +357,9 @@ function creaServizio({ db, salvaReplay, registraRisultato, segreto, sito = '', 
         const statoPrima = await leggi(`partite/${id}/stato`);
         // nelle amichevoli con team cambiabili i team si scelgono anche tra un set e l'altro
         if (statoPrima !== 'lobby' && !(info.amichevole && statoPrima === 'tra_set')) throw new ErroreUtente('Il match è già iniziato');
-        // un formato Random non ha team da iscrivere (li dà Showdown, nuovi a ogni set); le amichevoli portano i team dal Box
-        if (info.amichevole || info.random) return prontoLobby(parametri, info, lato, statoPrima);
+        // un formato Random non ha team da iscrivere (li dà Showdown, nuovi a ogni set), un fantapokémon li compone il giocatore subito prima
+        // del match; le amichevoli portano i team dal Box
+        if (info.amichevole || info.random || info.fanta) return prontoLobby(parametri, info, lato, statoPrima);
 
         if (!team) {   // annulla il "pronto"
             await db.ref(`partite/${id}/pronti/${lato}`).set(false);
@@ -749,9 +761,10 @@ function creaServizio({ db, salvaReplay, registraRisultato, segreto, sito = '', 
             if (!reg) throw new ErroreUtente(`Format "${String(categoria || '')}" not found`);
         }
         const random = !!reg && eRandomSfida(reg);
+        const fanta = !!reg && FantaPokemon.eFanta(reg);
 
-        // chi sfida deve poter giocare: almeno un team utilizzabile (non nei Random, dove i team li dà Showdown)
-        if (!random) {
+        // chi sfida deve poter giocare: almeno un team utilizzabile (non nei Random, dove i team li dà Showdown, né nei fantapokémon, dove si compongono prima del match)
+        if (!random && !fanta) {
             const miei = await teamUtilizzabili(io.id, { libera: tipo === 'libera', categoria: reg && reg.categoria }, regolamenti);
             if (!miei.some(t => !t.problemi.length)) {
                 throw new ErroreUtente(tipo === 'libera'
@@ -780,12 +793,12 @@ function creaServizio({ db, salvaReplay, registraRisultato, segreto, sito = '', 
         const sfida = {
             da: io.nome, daId: io.id, daUid: uid,
             a: lui.nome, aId: lui.id, aUid: lui.uid,
-            tipo, libera: tipo === 'libera', random,
+            tipo, libera: tipo === 'libera', random, ...(fanta ? { fanta: true } : {}),
             categoria: tipo === 'libera' ? 'Free battle' : reg.categoria,
             stile: tipo === 'libera' && stile === 'doubles' ? 'doubles' : 'singles',
             bestOf: serie,
-            // team cambiabili tra un set e l'altro: ha senso solo in una serie, e non nei Random (lì cambiano comunque a ogni set)
-            cambioTeam: serie > 1 && !random && cambioTeam === true,
+            // team cambiabili tra un set e l'altro: ha senso solo in una serie, e non nei Random (lì cambiano comunque a ogni set) né nei fantapokémon (il fantateam vale per tutto il match)
+            cambioTeam: serie > 1 && !random && !fanta && cambioTeam === true,
             stato: 'in_attesa',
             creata: ora()
         };
@@ -825,8 +838,8 @@ function creaServizio({ db, salvaReplay, registraRisultato, segreto, sito = '', 
         const regolamenti = await leggi('regolamenti') || {};
         const reg = sf.libera ? null : trovaRegolamento(regolamenti, sf.categoria);
         if (!sf.libera && !reg) throw new ErroreUtente(`The format "${sf.categoria}" no longer exists`);
-        // chi accetta deve poter giocare (nei Random i team li dà Showdown)
-        if (!sf.random) {
+        // chi accetta deve poter giocare (nei Random i team li dà Showdown, nei fantapokémon si compongono prima del match)
+        if (!sf.random && !sf.fanta) {
             const miei = await teamUtilizzabili(sf.aId, { libera: !!sf.libera, categoria: sf.categoria }, regolamenti);
             if (!miei.some(t => !t.problemi.length)) {
                 throw new ErroreUtente(sf.libera
@@ -847,13 +860,13 @@ function creaServizio({ db, salvaReplay, registraRisultato, segreto, sito = '', 
         const info = {
             amichevole: true, sfida: id,
             categoria: sf.categoria,
-            libera: !!sf.libera, random: !!sf.random,
+            libera: !!sf.libera, random: !!sf.random, ...(sf.fanta ? { fanta: true } : {}),
             stile: sf.stile || 'singles',
             // in modalità libera la generazione si sa solo quando i due hanno scelto il team: finché non si sa, quella di oggi
             formato: sf.libera ? formatoLibero(9, sf.stile === 'doubles') : formatoSimulatore(reg),
             livello: sf.libera ? LIVELLO_LIBERO : livelloFormato(reg),
             bestOf: serieDi(sf.bestOf),
-            cambioTeam: !!sf.cambioTeam && !sf.random,       // si sceglie il team anche tra un set e l'altro
+            cambioTeam: !!sf.cambioTeam && !sf.random && !sf.fanta,       // si sceglie il team anche tra un set e l'altro
             ...(reg && Palestra.campiDelRegolamento(reg).length ? { campoFisso: Palestra.campiDelRegolamento(reg) } : {}),
             match: 1,
             data: `${adesso.getFullYear()}-${String(adesso.getMonth() + 1).padStart(2, '0')}-${String(adesso.getDate()).padStart(2, '0')}`,
@@ -883,14 +896,18 @@ function creaServizio({ db, salvaReplay, registraRisultato, segreto, sito = '', 
     // parte il set successivo, con i team che hanno scelto (anche gli stessi).
     async function prontoLobby(parametri, info, lato, statoPrima = 'lobby') {
         const { id, team } = parametri;
-        const vuolePartire = info.random ? parametri.pronto !== false : !!team;
+        // nei Random e nei fantapokémon non si sceglie un team del Box: basta dire "pronto" (nel fanta il team lo ha già confermato fantaPartita)
+        const vuolePartire = (info.random || info.fanta) ? parametri.pronto !== false : !!team;
         if (!vuolePartire) {
             await db.ref(`partite/${id}/pronti/${lato}`).set(false);
             return { ok: true };
         }
 
         const regolamenti = await leggi('regolamenti') || {};
-        if (!info.random) {
+        if (info.fanta) {
+            const mio = await leggi(`partiteServer/${id}/team/${lato}`);
+            if (!mio || !mio.packed) throw new ErroreUtente('Build your fantateam first');
+        } else if (!info.random) {
             const mioId = info[lato].id;
             const usabili = await teamUtilizzabili(mioId, { libera: !!info.libera, categoria: info.categoria }, regolamenti);
             const scelto = usabili.find(t => t.nome === team);
@@ -920,10 +937,113 @@ function creaServizio({ db, salvaReplay, registraRisultato, segreto, sito = '', 
             partita = { ...info, formato: formatoLibero(gen, info.stile === 'doubles') };
             await db.ref(`partite/${id}/info/formato`).set(partita.formato);
         }
-        if (!info.random) await db.ref(`partite/${id}/team`).set({ p1: t.p1.nome, p2: t.p2.nome });
+        // nei Random e nei fantapokémon non ci sono team del Box: niente nomi, e quindi niente statistiche di team (contano il match e l'Elo)
+        if (!info.random && !info.fanta) await db.ref(`partite/${id}/team`).set({ p1: t.p1.nome, p2: t.p2.nome });
+        if (info.fanta) await segnaFantaGiocata(info);
         const set = statoPrima === 'tra_set' ? (Number(await leggi(`partite/${id}/setProssimo`)) || 1) : 1;
         await avviaSet(id, partita, set);
         return { ok: true };
+    }
+
+    // =================================================
+    // FANTAPOKÉMON
+    // =================================================
+    // Il fantateam non si fa nel Team Builder: si compone subito prima del match, con i crediti del formato, scegliendo dal pool che il server dà a
+    // ogni allenatore (Pokémon del Random Battle del formato, divisi in fasce di prezzo in base alla forza). Il pool e il team stanno sul server, nel
+    // nodo chiuso fantaSquadre/{uid}/{formato} (o {formato}__amichevole) = { firma, seme, config, soglie, tema, voci, scelti, giocata }: non si vedono dal sito (solo da qui,
+    // per mezzo di fantaPartita) e non sono nei team del Box. Il team vale per un match (tutti i suoi set): quando il match inizia `giocata` diventa
+    // vero e al match successivo chi lo ha giocato lo tiene oppure ne chiede un altro (nuovo pool: perde quello vecchio). Finché non l'ha giocato non
+    // si può chiedere un pool nuovo (si può solo cambiare la scelta dallo stesso pool), così non si "pesca" finché non esce il pool giusto.
+    // In partita il team è come tutti gli altri (impacchettato in partiteServer/{id}/team/{lato}), ma senza nome: come nei Random, il match conta per
+    // l'allenatore e per l'Elo, non per team e Pokémon.
+    // (le amichevoli hanno il loro fantateam, a parte: allenarsi con un amico non cambia quello delle stagioni, e non serve a ripescare un pool migliore)
+    const percorsoFanta = (uid, info) => `fantaSquadre/${uid}/${FantaPokemon.chiaveFormato(info.categoria)}${info.amichevole ? '__amichevole' : ''}`;
+
+    // Come lo vede chi sta componendo il team
+    function descriviFanta(stato) {
+        const c = stato.config;
+        const scelti = Array.isArray(stato.scelti) ? stato.scelti : [];
+        const esito = FantaPokemon.validaScelta(stato.voci, scelti, c);
+        return {
+            ok: true,
+            fase: stato.giocata && scelti.length ? 'scelta' : 'costruzione',     // 'scelta' = tenere il fantateam o chiederne un altro
+            crediti: c.crediti, squadra: c.squadra,
+            fasce: c.fasce.map(f => ({ prezzo: f.prezzo, quota: f.quota })),
+            tema: stato.tema || [],
+            voci: fantaSimulatore.vista(stato.voci),
+            scelti, spesa: esito.spesa, valida: esito.ok
+        };
+    }
+
+    // Un pool nuovo per questo allenatore (dal nome dipendono le regole "iniziale del nome")
+    async function nuovoStatoFanta(reg, info, lato) {
+        const config = FantaPokemon.configDi(reg);
+        const seme = crypto.randomBytes(8).toString('hex');
+        let pool;
+        try { pool = fantaSimulatore.creaPool({ reg, nome: info[lato].nome, seme }); }
+        catch (e) { throw new ErroreUtente(`This format can't build a pool right now: ${e.message}`); }
+        return {
+            categoria: info.categoria, firma: firmaFanta(reg), seme, creato: ora(),
+            config: { crediti: config.crediti, squadra: config.squadra, fasce: config.fasce },
+            soglie: pool.soglie.filter(Number.isFinite), tema: pool.tema, voci: pool.voci,
+            scelti: null, giocata: false
+        };
+    }
+
+    // Il match inizia: i due fantateam hanno "giocato" (al prossimo match si tengono o si cambiano)
+    async function segnaFantaGiocata(info) {
+        for (const lato of ['p1', 'p2']) {
+            const uid = info[lato] && info[lato].uid;
+            if (uid) await db.ref(`${percorsoFanta(uid, info)}/giocata`).set(true);
+        }
+    }
+
+    // parametri: { id, azione }
+    //   'stato' (o niente): il pool, il team scelto e i crediti (se è la prima volta, il pool nasce adesso)
+    //   'conferma' + scelti: si controlla il team (quanti, crediti, solo Pokémon del pool) e si dice "pronto"
+    //   'tieni': si tiene il fantateam del match precedente (tutto controllato di nuovo) e si dice "pronto"
+    //   'nuova': si butta il fantateam che ha già giocato e si riceve un pool nuovo
+    async function fantaPartita(uid, parametri = {}) {
+        const { id, azione } = parametri;
+        if (typeof id !== 'string' || !/^[A-Za-z0-9_-]{1,80}$/.test(id)) throw new ErroreUtente('Invalid match');
+        const info = await leggi(`partite/${id}/info`);
+        if (!info) throw new ErroreUtente('Partita inesistente');
+        if (!info.fanta) throw new ErroreUtente('This match is not a fantapokémon');
+        const lato = latoDi(info, uid);
+        if (!lato) throw new ErroreUtente('Non sei uno dei due giocatori di questo match');
+        if ((await leggi(`partite/${id}/stato`)) !== 'lobby') throw new ErroreUtente('Il match è già iniziato');
+        const reg = trovaRegolamento(await leggi('regolamenti'), info.categoria);
+        if (!reg || !FantaPokemon.eFanta(reg)) throw new ErroreUtente(`The format "${info.categoria}" is no longer a fantapokémon`);
+
+        const percorso = percorsoFanta(uid, info);
+        let stato = await leggi(percorso);
+        const valido = !!stato && stato.firma === firmaFanta(reg) && Array.isArray(stato.voci) && stato.voci.length;
+        if (azione === 'nuova') {
+            if (valido && !stato.giocata) throw new ErroreUtente('You can ask for a new pool only after playing a match with your fantateam: until then, change your picks from the same pool');
+            stato = null;
+        }
+        if (!valido || !stato) {
+            stato = await nuovoStatoFanta(reg, info, lato);
+            await db.ref(percorso).set(stato);
+            // un pool nuovo non ha team: se c'era un "pronto" di prima, non vale più
+            await db.ref(`partite/${id}/pronti/${lato}`).set(false);
+        }
+
+        if (azione === 'conferma' || azione === 'tieni') {
+            const haTeam = Array.isArray(stato.scelti) && stato.scelti.length > 0;
+            if (azione === 'tieni' && !haTeam) throw new ErroreUtente('You have no fantateam to keep: build one');
+            if (azione === 'conferma' && stato.giocata && haTeam) throw new ErroreUtente('You already have a fantateam: keep it or ask for a new one');
+            const scelti = azione === 'tieni' ? stato.scelti : (Array.isArray(parametri.scelti) ? parametri.scelti.slice(0, 12).map(String) : []);
+            const esito = FantaPokemon.validaScelta(stato.voci, scelti, stato.config);
+            if (!esito.ok) throw new ErroreUtente(esito.errori[0]);
+            await db.ref(`partiteServer/${id}/team/${lato}`).set({ nome: '', packed: fantaSimulatore.impacchetta(stato.voci, scelti) });
+            await db.ref(`${percorso}/scelti`).set(scelti);
+            stato = { ...stato, scelti };
+            await prontoLobby({ id, pronto: true }, info, lato);
+        } else if (azione !== undefined && azione !== 'stato' && azione !== 'nuova') {
+            throw new ErroreUtente('Unknown action');
+        }
+        return descriviFanta(stato);
     }
 
     // --- fine di un set di una partita amichevole: si decide se continuare, e non si salva nulla ---
@@ -958,7 +1078,7 @@ function creaServizio({ db, salvaReplay, registraRisultato, segreto, sito = '', 
         await db.ref(`partiteServer/${id}`).remove();
     }
 
-    return { apriPartita, pronto, inviaScelta, annullaScelta, salvaPartita, sfidaAmichevole, rispondiAmichevole, pulisciAmichevoli };
+    return { apriPartita, pronto, inviaScelta, annullaScelta, salvaPartita, fantaPartita, sfidaAmichevole, rispondiAmichevole, pulisciAmichevoli };
 }
 
 module.exports = {

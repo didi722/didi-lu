@@ -77,6 +77,7 @@
         const r = regolamento || {};
         if (/random/i.test(String(r.categoria || r.nome || ''))) return false;
         const struttura = String(r.strutturaSito || 'custom').toLowerCase().trim();
+        if (struttura === 'fanta') return false;      // il fantateam si compone prima del match: la palestra ha i team del Box
         const doppio = struttura === 'vgc'
             ? !String(r.vgcFormat || 'doubles').toLowerCase().startsWith('singles')
             : r.battleStyle === 'doubles';
