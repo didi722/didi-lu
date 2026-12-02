@@ -438,6 +438,7 @@ async function nuovoFantateamCpu() {
     f.scelti = [];
     f.cpuScelti = null;
     f.chiuso = false;
+    f.partendo = false;
     f.fine = 0;
     try {
         // la prima volta l'intro è già partita (anticipaIntroCpu) e con lei l'avversario; dopo una battaglia riparte qui, con un avversario nuovo
@@ -482,7 +483,7 @@ function disegnaLobbyFantaCpu() {
     f.dati = { ok: true, fase: 'costruzione', crediti: c.crediti, squadra: c.squadra, fasce: c.fasce, tema: f.pool.tema, voci: f.server.vista(f.pool.voci), scelti: f.scelti };
     const modifica = nuova => { f.scelti = nuova; disegnaLobbyFantaCpu(); };
     const opzioni = () => ({
-        dati: f.dati, selezione: f.scelti, pronto: false, occupato: !!f.chiuso, errore: '', nuovaArmata: false, sprite: specie => sprite(specie),
+        dati: f.dati, selezione: f.scelti, pronto: false, occupato: !!f.chiuso, errore: '', nuovaArmata: false, sprite: specie => spriteFanta(specie),
         timer: f.fine && !f.chiuso ? { restano: restanoFanta() } : null,
         azioni: {
             scegli: id => modifica(f.scelti.includes(id) ? f.scelti.filter(x => x !== id) : [...f.scelti, id]),
@@ -503,9 +504,11 @@ function disegnaLobbyFantaCpu() {
 // "Ready": i due fantateam (il tuo, e uno nuovo per la CPU) e si parte, senza un'altra intro: c'è già stata prima della lobby
 async function iniziaFantaCpu() {
     const f = cpu.fanta;
+    if (f.partendo) return;         // un secondo "Ready" mentre i Pokémon stanno uscendo dalle caselle
+    f.partendo = true;
+    fermaTimerFanta();
     const partenze = partenzeParataFanta();
     const squadra = f.scelti.map(id => f.pool.voci.find(v => v.id === id)).filter(Boolean).map(v => ({ specie: v.specie, nome: v.specie }));
-    nascondiLobby();
     cpu.avviso = '';
     cpu.ultimoVincitore = null;
     const c = self.FantaPokemon.configDi(f.reg);
@@ -513,8 +516,8 @@ async function iniziaFantaCpu() {
     f.cpuPool = sue.voci;
     f.cpuScelti = self.FantaPokemon.squadraCasuale(sue.voci, c, Math.random().toString(36).slice(2));
     f.giocati = { pool: f.pool.voci, scelti: f.scelti.slice() };
-    avviaParataFanta(squadra, partenze);       // i tuoi Pokémon in primo piano, poi di spalle al loro posto nell'anteprima (lo sfondo c'è subito: copre la partita che parte sotto)
-    avviaFantaCpu();
+    // la lobby resta com'è finché i Pokémon non sono usciti dalle caselle e la pagina non è sfocata: allora sparisce e la partita parte (con la parata ancora in scena)
+    avviaParataFanta(squadra, partenze, () => { f.partendo = false; nascondiLobby(); avviaFantaCpu(); });
 }
 
 // Rivincita con gli stessi fantateam: l'intro (nuova battaglia, nuovo avversario) e si gioca
@@ -1066,7 +1069,7 @@ function aggiornaFase() {
             disegnaLobby();
         }
     } else {
-        if (s !== 'tra_set') nascondiLobby();
+        if (s !== 'tra_set' && !parata) nascondiLobby();      // (con la parata la lobby sparisce da sola, a sfocatura piena)
         nascondiMessaggio();
         // a match finito il conto alla rovescia verso un nuovo set non ha più senso (e non deve coprire l'esito)
         if (s !== 'in_corso') fermaPausaSet();
@@ -1095,7 +1098,7 @@ function aggiornaFase() {
     }
     aggiornaStati();
     ridisegnaComandi();
-    if (parata) avviaParataFanta(parata.squadra, parata.partenze);
+    if (parata) avviaParataFanta(parata.squadra, parata.partenze, () => { nascondiLobby(); ridisegnaComandi(); });
     // la pagina ha il suo stato (la lobby, o la partita com'è): l'intro che copriva il caricamento può aprirsi
     if (!online.paginaPronta) { online.paginaPronta = true; introPronta(); }      // (solo la prima volta: i set dopo li apre nuovoSet / avviaProssimaScena)
 }
@@ -1251,7 +1254,7 @@ function disegnaLobbyFanta() {
         errore: online.erroreLobby,
         nuovaArmata: !!online.fantaNuova,
         timer: timerAttivo ? { restano: restanoFanta() } : null,
-        sprite: specie => sprite(specie),
+        sprite: specie => spriteFanta(specie),
         azioni: {
             scegli: id => { const sel = online.fantaSel || []; modifica(sel.includes(id) ? sel.filter(x => x !== id) : [...sel, id]); },
             indietro: () => modifica((online.fantaSel || []).slice(0, -1)),
@@ -1559,32 +1562,75 @@ function modoLobbyFanta(attivo) {
     window.dispatchEvent(new Event('tavolo-rimisura'));
 }
 
-// La parata: quando la partita comincia, i Pokémon scelti partono dalle caselle della fascia sotto lo schermo, vengono in primo piano, si girano di spalle e vanno al
-// posto che l'anteprima squadre dà loro (fanta-parata.js). Le caselle vanno misurate PRIMA che la lobby sparisca.
-function partenzeParataFanta() {
-    return [...document.querySelectorAll('.fanta-casella.piena')].map(e => {
-        const r = e.getBoundingClientRect();
-        return r.width ? { left: r.left, top: r.top, width: r.width, height: r.height } : null;
-    });
+// Le GIF della lobby e della parata sono quelle che lo schermo di Showdown userà per questa generazione (PS.Dex.getSpriteData: la stessa logica e lo stesso indirizzo
+// del client), non le copie del sito (sprites/), che si scaricano una volta sola e possono essere vecchie. Se non c'è, o se la GIF non arriva, si ripiega sulle copie del sito.
+function urlSpriteScena(specie, dietro) {
+    try {
+        if (PS && PS.Dex && typeof PS.Dex.getSpriteData === 'function') {
+            const d = PS.Dex.getSpriteData(specie, !dietro, { gen: generazioneDelFormato() });
+            if (d && d.url) return d.url;
+        }
+    } catch (e) { /* si ripiega sulle copie del sito */ }
+    return '';
 }
-function spriteParata(specie, dietro) {
+function spriteDelSito(specie, dietro) {
     if (!dietro) return sprite(specie, false);
-    // di spalle: quelle del sito (sprites/ani-back/) se ci sono, altrimenti Showdown
     const id = DexSim.species.get(specie).spriteid || specie.toLowerCase().replace(/[^a-z0-9-]/g, '');
     const locali = self.SpriteLocali && self.SpriteLocali.back;
     return locali && locali.includes(id) ? el('img', { alt: '', src: `sprites/ani-back/${id}.gif` }) : sprite(specie, true);
 }
-function avviaParataFanta(squadra, partenze) {
+function spriteFanta(specie, dietro = false) {
+    const url = urlSpriteScena(specie, dietro);
+    if (!url) return spriteDelSito(specie, dietro);
+    const img = el('img', { alt: '', src: url });
+    img.addEventListener('error', () => { img.src = spriteDelSito(specie, dietro).src; }, { once: true });
+    return img;
+}
+
+// La parata: quando la partita comincia, i Pokémon scelti escono dalle caselle della fascia sotto lo schermo e vengono in primo piano mentre la pagina dietro si sfoca e passa
+// dalla lobby alla partita; poi si girano di spalle e vanno al posto che l'anteprima squadre dà loro (fanta-parata.js). La lobby resta in vista finché i Pokémon non sono usciti:
+// la sparizione della lobby e la partenza della partita sono nella funzione `dopoSfocatura`, che la parata chiama a sfocatura piena (e comunque, anche se non parte o si salta).
+// Le caselle (e la loro GIF) vanno misurate PRIMA.
+function partenzeParataFanta() {
+    return [...document.querySelectorAll('.fanta-casella.piena')].map(e => {
+        const img = e.querySelector('.fanta-sprite img');
+        const r = (img || e).getBoundingClientRect();
+        return r.width ? { left: r.left, top: r.top, width: r.width, height: r.height, img } : null;
+    });
+}
+function avviaParataFanta(squadra, partenze, dopoSfocatura) {
+    let fatto = false;
+    const avvia = () => {
+        if (fatto) return;
+        fatto = true;
+        try { dopoSfocatura(); } catch (errore) { console.error(errore); }
+        // dove la pagina scorre (finestra stretta o in verticale) lo schermo della partita deve essere in vista (la sfocatura lo copre ancora)
+        try { if (document.documentElement.getAttribute('data-modo') !== 'fit') $('palco').scrollIntoView({ block: 'nearest' }); } catch (errore) { /* resta dov'è */ }
+    };
     try {
-        if (!self.FantaParata || !squadra.length) return;
-        const palco = () => { const r = $('palco').getBoundingClientRect(); return { left: r.left, top: r.top, width: r.width, height: r.height }; };
-        if (document.documentElement.getAttribute('data-modo') !== 'fit') $('palco').scrollIntoView({ block: 'nearest' });      // la pagina scorre: lo schermo deve essere in vista
+        if (!self.FantaParata || !squadra.length) return avvia();
+        const rettangolo = e => { const r = e.getBoundingClientRect(); return { left: r.left, top: r.top, width: r.width, height: r.height }; };
+        const palco = () => rettangolo($('palco'));
+        // In primo piano al centro dello schermo della PARTITA, dove sarà quando la lobby sparirà: si misura provando il layout della partita e rimettendo subito quello della lobby
+        // (tutto nello stesso istante, senza che il browser disegni niente in mezzo). Se la pagina è scorsa e lo schermo resterebbe fuori vista, si sposta dentro la finestra.
+        const scena = () => {
+            const inLobby = document.documentElement.hasAttribute('data-lobby-fanta');
+            if (inLobby) modoLobbyFanta(false);
+            const r = palco();
+            if (inLobby) modoLobbyFanta(true);
+            const dentro = (v, dim, finestra) => Math.max(0, Math.min(v, finestra - dim));
+            return { left: dentro(r.left, r.width, window.innerWidth), top: dentro(r.top, r.height, window.innerHeight), width: r.width, height: r.height };
+        };
+        nascondiTooltipSet();
         self.FantaParata.riproduci({
-            doc: document, win: window, squadra, partenze, palco, campo: $('campo'),
-            creaImmagine: spriteParata,
+            doc: document, win: window, squadra, partenze, scena, palco, campo: $('campo'), dopoSfocatura: avvia,
+            creaImmagine: spriteFanta,
             idSprite: specie => DexSim.species.get(specie).spriteid || specie.toLowerCase().replace(/[^a-z0-9-]/g, '')
-        }).catch(errore => console.warn('Fantateam parade skipped', errore));
-    } catch (errore) { console.warn('Fantateam parade not started', errore); }
+        }).then(() => avvia(), errore => { console.warn('Fantateam parade skipped', errore); avvia(); });
+    } catch (errore) {
+        console.warn('Fantateam parade not started', errore);
+        avvia();
+    }
 }
 
 // Il timer della costruzione del fantateam: un countdown negli specchietti .fanta-timer della lobby (si aggiorna da sé, senza ridisegnare la lobby); a zero chiama onScade

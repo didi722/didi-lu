@@ -1,11 +1,12 @@
 // =====================================================
 // FANTAPOKÉMON — la "parata" dei Pokémon scelti, tra la lobby e l'anteprima squadre (battle.html)
 //
-// Quando i fantateam sono pronti e la partita comincia, i Pokémon che hai scelto partono dalle caselle della fascia sotto lo schermo, vengono in primo piano
-// (di faccia, grandi, in due file) mentre lo schermo dietro si sfoca e la pagina passa dalla lobby alla partita, si girano di spalle e vanno a mettersi dove l'anteprima squadre li mette: le posizioni vere le legge dallo
-// schermo di Showdown (le GIF di spalle che disegna per il tuo lato), così quando lo sfondo si dissolve i Pokémon sono già al loro posto. Se lo schermo non li ha
-// disegnati (o non si riconoscono) vanno in una formazione di riserva in basso a sinistra, dove sta il tuo lato.
-// È solo scena: non tocca la partita né l'anteprima (che si può già usare sotto). Un clic sullo sfondo la salta; con "riduci movimento" non parte.
+// Quando i fantateam sono pronti e la partita sta per cominciare, i Pokémon che hai scelto escono (con un saltello) dalle caselle della fascia sotto lo schermo e vengono
+// in primo piano, grandi, al centro dello schermo della lobby, mentre la pagina dietro si sfoca. A sfocatura piena la lobby sparisce e la partita parte (`dopoSfocatura`): scocca
+// del simulatore e log compaiono, sfocati. Lo schermo di Showdown resta invisibile (non si vede già l'anteprima di quegli stessi Pokémon). Poi i Pokémon si girano di spalle e vanno
+// a mettersi dove l'anteprima squadre li mette: le posizioni vere le legge dallo schermo di Showdown (le GIF di spalle che disegna per il tuo lato); la sfocatura si dissolve e lo
+// schermo riappare con i Pokémon già al loro posto. Se lo schermo non li ha disegnati vanno in una formazione di riserva in basso a sinistra, dove sta il tuo lato.
+// È solo scena: non tocca la partita né l'anteprima. Un clic sullo sfondo (dopo il primo istante) o Esc la salta; con "riduci movimento" non parte (e la partita parte lo stesso).
 //
 //   FantaParata.pianoPrimoPiano(palco, misure)   -> [{ x, y, s }] dove stanno in primo piano (x, y: i piedi; s: la scala), in file centrate
 //   FantaParata.bersagliDiRiserva(palco, quanti) -> [{ left, top, width, height }] la formazione di riserva dell'anteprima
@@ -13,8 +14,9 @@
 //   FantaParata.idDaSrc(src)                     -> "arceus-ice" da ".../sprites/ani-back/arceus-ice.gif"
 //   FantaParata.immaginiDiSpalle(doc, campo, palco) -> [{ id, left, top, width, height }] le GIF di spalle visibili nello schermo di Showdown
 //   FantaParata.riproduci(opzioni)               -> Promise<boolean> (false: non è partita)
-//        opzioni: { doc, win, squadra: [{ specie, nome }] (nell'ordine dell'anteprima), partenze: [{left,top,width,height}|null] (le caselle, a vista),
-//                   palco: () => { left, top, width, height } (lo schermo, a vista), campo (l'elemento dello schermo di Showdown),
+//        opzioni: { doc, win, squadra: [{ specie }] (nell'ordine dell'anteprima), partenze: [{left,top,width,height,img}|null] (la GIF di ogni casella, a vista, e l'elemento),
+//                   scena: () => rettangolo dove vengono in primo piano (lo schermo della lobby), palco: () => rettangolo dello schermo della partita (a vista),
+//                   campo (l'elemento dello schermo di Showdown), dopoSfocatura() (la lobby sparisce, la partita parte: una volta sola, anche se si salta o la parata non parte),
 //                   creaImmagine(specie, dietro) -> <img>, idSprite(specie) -> "arceus-ice" }
 //
 // Funziona nel browser (self.FantaParata) e in Node (le parti pure: test/fantapokemon-parata.test.js).
@@ -27,7 +29,7 @@
     'use strict';
 
     // I tempi (ms): ingresso di ognuno e distacco tra uno e l'altro, sosta in primo piano, la girata, il viaggio verso l'anteprima, lo sfondo che si dissolve; attesa degli sprite dell'anteprima e delle GIF
-    const T = { ingresso: 560, scaglione: 150, sosta: 400, giro: 380, scaglioneGiro: 60, pausa: 160, viaggio: 780, scaglioneViaggio: 90, sfumo: 480, sfoca: 350, attesaBersagli: 1000, attesaImmagini: 2200 };
+    const T = { salita: 950, scaglione: 110, inizioSfoca: 260, sfoca: 380, sosta: 380, giro: 380, scaglioneGiro: 60, pausa: 160, viaggio: 800, scaglioneViaggio: 90, sfumo: 520, rivela: 520, attesaBersagli: 1000, attesaImmagini: 1500 };
 
     const num = (x, ripiego) => (Number.isFinite(Number(x)) ? Number(x) : ripiego);
     const limita = (v, min, max) => Math.max(min, Math.min(max, v));
@@ -112,8 +114,9 @@
         const squadra = Array.isArray(o.squadra) ? o.squadra : [];
         if (!doc || !win || !squadra.length || typeof doc.documentElement.animate !== 'function') return false;
         if (win.matchMedia && win.matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
-        const palco = () => o.palco();
         const n = squadra.length;
+        const avvia = () => { if (!avviata) { avviata = true; try { if (o.dopoSfocatura) o.dopoSfocatura(); } catch (e) { if (win.console) win.console.warn('Fantateam parade: the match start failed', e); } } };
+        let avviata = false;
 
         const el = (tag, classe) => { const e = doc.createElement(tag); if (classe) e.className = classe; return e; };
         let saltata = false;
@@ -122,28 +125,38 @@
             const voce = { ok, t: win.setTimeout(() => { attese.delete(voce); ok(); }, ms) };
             attese.add(voce);
         });
+        const dopo = (ms, f) => { const voce = { ok() {}, t: win.setTimeout(() => { attese.delete(voce); f(); }, ms) }; attese.add(voce); };
         const saltare = () => {
             if (saltata) return;
             saltata = true;
             for (const v of attese) { win.clearTimeout(v.t); v.ok(); }
             attese.clear();
         };
+        const inizio = win.Date.now();
 
-        // lo sfondo c'è subito (la lobby è appena sparita: lo schermo sotto non deve farsi vedere), le GIF si scaricano mentre: servono le misure vere
+        // Lo strato: un fondo che sfoca tutta la pagina (all'inizio trasparente: la lobby si vede com'è) e, sopra, i Pokémon. Lo schermo di Showdown si tiene invisibile finché i
+        // Pokémon non atterrano, così dietro non si vede già l'anteprima di quegli stessi Pokémon.
         const strato = el('div', 'fp-strato');
         strato.setAttribute('aria-hidden', 'true');
         const fondo = el('div', 'fp-fondo');
-        fondo.style.opacity = '0';      // lo schermo dietro si sfoca (la pagina intanto passa dalla lobby alla partita: scocca del simulatore e log)
-        fondo.addEventListener('click', saltare);
+        fondo.style.opacity = '0';
+        fondo.addEventListener('click', () => { if (win.Date.now() - inizio > 700) saltare(); });      // (un doppio clic su "Ready" non la salta)
         strato.append(fondo);
-        const posiziona = () => palco();
         doc.body.append(strato);
+        const campo = o.campo;
+        if (campo && campo.style) { campo.style.transition = 'none'; campo.style.opacity = '0'; }
+        const nascoste = [];           // le GIF delle caselle che hanno lasciato (da rimettere in vista)
         const suTasto = e => { if (e.key === 'Escape') saltare(); };
         doc.addEventListener('keydown', suTasto, true);
-        const tutte = [];             // le animazioni create (per finirle di colpo se si salta)
+        const tutte = [];              // le animazioni create (per finirle di colpo se si salta)
         const anima = (e, tasti, opzioni) => { const a = e.animate(tasti, { fill: 'both', ...opzioni }); tutte.push(a); return a; };
-        anima(fondo, { opacity: [0, 1] }, { duration: T.sfoca });
-        const fine = () => { for (const a of tutte) { try { a.cancel(); } catch (e) { /* già finita */ } } strato.remove(); doc.removeEventListener('keydown', suTasto, true); };
+        const fine = () => {
+            for (const a of tutte) { try { a.cancel(); } catch (e) { /* già finita */ } }
+            for (const img of nascoste) img.style.visibility = '';
+            if (campo && campo.style) { campo.style.transition = ''; campo.style.opacity = ''; }
+            strato.remove();
+            doc.removeEventListener('keydown', suTasto, true);
+        };
 
         try {
             const immagini = squadra.map(p => ({ davanti: o.creaImmagine(p.specie, false), dietro: o.creaImmagine(p.specie, true) }));
@@ -173,27 +186,33 @@
             });
             const piedi = (sp, x, y) => `${x - sp.m.w / 2}px ${y - sp.m.h}px`;
 
-            // ---- 1. dalle caselle al primo piano ----
-            await attendi(60);       // il layout (la lobby è sparita, la pagina si è risistemata) ha le sue misure
-            if (saltata) return true;
-            let p = posiziona();
-            const piano = pianoPrimoPiano(p, misure);
+            // ---- 1. i Pokémon escono dalle caselle della lobby e vengono in primo piano, grandi, al centro dello schermo ----
+            const scena = o.scena();
+            const piano = pianoPrimoPiano(scena, misure);
+            const alza = Math.min(130, scena.height * 0.25);
             sprite.forEach((sp, i) => {
                 const via = o.partenze && o.partenze[i];
                 const a = via
-                    ? { x: via.left + via.width / 2, y: via.top + via.height * 0.88, s: limita((via.width * 0.85) / sp.m.w, 0.25, 1.2) }
-                    : { x: p.left + p.width / 2, y: p.top + p.height + 30, s: 0.6 };
+                    ? { x: via.left + via.width / 2, y: via.top + via.height, s: limita(via.width / sp.m.w, 0.2, 1.4) }
+                    : { x: scena.left + scena.width / 2, y: scena.top + scena.height + 30, s: 0.5 };
                 const b = piano[i];
-                const alza = Math.min(110, p.height * 0.3);
-                const mezzo = { x: (a.x + b.x) / 2, y: Math.min(a.y, b.y) - alza, s: (a.s + b.s) / 2 * 1.1 };
+                const ritardo = i * T.scaglione;
                 anima(sp.contenitore, [
-                    { translate: piedi(sp, a.x, a.y), scale: a.s, opacity: 0 },
-                    { translate: piedi(sp, mezzo.x, mezzo.y), scale: mezzo.s, opacity: 1, offset: 0.5 },
-                    { translate: piedi(sp, b.x, b.y), scale: b.s, opacity: 1 }
-                ], { duration: T.ingresso, delay: i * T.scaglione, easing: 'cubic-bezier(.3,.7,.35,1)' });
+                    { translate: piedi(sp, a.x, a.y), scale: a.s, opacity: 1, offset: 0, easing: 'ease-out' },
+                    { translate: piedi(sp, a.x, a.y - 34), scale: a.s * 1.25, opacity: 1, offset: 0.16, easing: 'ease-in-out' },       // un saltello fuori dalla casella
+                    { translate: piedi(sp, (a.x + b.x) / 2, Math.min(a.y, b.y) - alza), scale: (a.s + b.s) / 2 * 1.1, opacity: 1, offset: 0.55, easing: 'ease-out' },
+                    { translate: piedi(sp, b.x, b.y), scale: b.s, opacity: 1, offset: 1 }
+                ], { duration: T.salita, delay: ritardo, easing: 'linear' });
+                // la GIF della casella sparisce quando la sua parte parte: resta il disco vuoto
+                if (via && via.img) dopo(ritardo, () => { via.img.style.visibility = 'hidden'; nascoste.push(via.img); });
                 sp.x = b.x; sp.y = b.y; sp.s = b.s;
             });
-            await attendi((n - 1) * T.scaglione + T.ingresso + T.sosta);
+            // la pagina dietro si sfoca mentre salgono; a sfocatura piena la lobby sparisce e la partita parte (scocca del simulatore e log compaiono, sfocati)
+            dopo(T.inizioSfoca, () => { fondo.style.pointerEvents = 'auto'; anima(fondo, { opacity: [0, 1] }, { duration: T.sfoca }); });
+            await attendi(T.inizioSfoca + T.sfoca + 40);
+            if (saltata) return true;
+            avvia();
+            await attendi(Math.max(0, (n - 1) * T.scaglione + T.salita - (T.inizioSfoca + T.sfoca + 40)) + T.sosta);
             if (saltata) return true;
 
             // ---- 2. si girano di spalle ----
@@ -202,20 +221,21 @@
                 anima(sp.giro, [{ transform: 'scaleX(1)' }, { transform: 'scaleX(0)', offset: 0.45 }, { transform: 'scaleX(1)' }], { duration: T.giro, delay: ritardo, easing: 'ease-in-out' });
                 anima(sp.davanti, [{ opacity: 1 }, { opacity: 1, offset: 0.45 }, { opacity: 0, offset: 0.451 }, { opacity: 0 }], { duration: T.giro, delay: ritardo });
                 anima(sp.dietro, [{ opacity: 0 }, { opacity: 0, offset: 0.45 }, { opacity: 1, offset: 0.451 }, { opacity: 1 }], { duration: T.giro, delay: ritardo });
-                anima(sp.contenitore, [{ translate: piedi(sp, sp.x, sp.y) }, { translate: piedi(sp, sp.x, sp.y - 18), offset: 0.5 }, { translate: piedi(sp, sp.x, sp.y) }], { duration: T.giro, delay: ritardo, easing: 'ease-out' });
+                anima(sp.contenitore, [{ translate: piedi(sp, sp.x, sp.y), scale: sp.s }, { translate: piedi(sp, sp.x, sp.y - 18), scale: sp.s, offset: 0.5 }, { translate: piedi(sp, sp.x, sp.y), scale: sp.s }], { duration: T.giro, delay: ritardo, easing: 'ease-out' });
             });
             await attendi((n - 1) * T.scaglioneGiro + T.giro + T.pausa);
             if (saltata) return true;
 
-            // ---- 3. verso l'anteprima: dove stanno davvero i Pokémon di spalle nello schermo di Showdown ----
+            // ---- 3. verso l'anteprima: dove stanno davvero i Pokémon di spalle nello schermo di Showdown (ora che la partita è partita) ----
             const ids = squadra.map(x => o.idSprite(x.specie));
             let bersagli = null;
-            const inizio = win.Date.now();
+            let p = o.palco();
+            const tentativi = win.Date.now();
             for (;;) {
-                p = posiziona();
-                const trovati = abbinaBersagli(ids, immaginiDiSpalle(doc, o.campo, p));
+                p = o.palco();
+                const trovati = abbinaBersagli(ids, immaginiDiSpalle(doc, campo, p));
                 if (trovati.filter(Boolean).length >= Math.min(n, 3)) { bersagli = trovati; break; }
-                if (saltata || win.Date.now() - inizio > T.attesaBersagli) break;
+                if (saltata || win.Date.now() - tentativi > T.attesaBersagli) break;
                 await attendi(100);
             }
             if (saltata) return true;
@@ -224,17 +244,21 @@
                 const r = (bersagli && bersagli[i]) || riserva[i];
                 const x = r.left + r.width / 2, y = r.top + r.height;
                 const s = limita(r.width / sp.m.bw, 0.2, 3);
-                const alza = Math.min(70, p.height * 0.2);
+                const arco = Math.min(70, p.height * 0.2);
                 anima(sp.contenitore, [
                     { translate: piedi(sp, sp.x, sp.y), scale: sp.s },
-                    { translate: piedi(sp, (sp.x + x) / 2, Math.min(sp.y, y) - alza), scale: (sp.s + s) / 2, offset: 0.5 },
+                    { translate: piedi(sp, (sp.x + x) / 2, Math.min(sp.y, y) - arco), scale: (sp.s + s) / 2, offset: 0.5 },
                     { translate: piedi(sp, x, y), scale: s }
                 ], { duration: T.viaggio, delay: i * T.scaglioneViaggio, easing: 'cubic-bezier(.5,0,.2,1)' });
             });
-            anima(fondo, { opacity: [1, 0] }, { duration: T.sfumo, delay: T.viaggio * 0.35 });
-            await attendi((n - 1) * T.scaglioneViaggio + T.viaggio + 120);
+            // la sfocatura si dissolve e lo schermo di Showdown torna in vista mentre atterrano: sotto ci sono già i loro posti
+            anima(fondo, { opacity: [1, 0] }, { duration: T.sfumo, delay: T.viaggio * 0.3 });
+            const totale = (n - 1) * T.scaglioneViaggio + T.viaggio;
+            dopo(Math.max(0, totale - T.rivela), () => { if (campo && campo.style) { campo.style.transition = `opacity ${T.rivela}ms ease`; campo.style.opacity = '1'; } });
+            await attendi(totale + T.rivela * 0.8);
             return true;
         } finally {
+            avvia();          // qualunque cosa succeda (salto, errore) la partita parte
             fine();
         }
     }
