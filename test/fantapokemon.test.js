@@ -215,7 +215,11 @@ test('creaPool: un Pokémon per specie, il prezzo dice la fascia, ogni voce ha i
     // quello che vede l'allenatore non ha il set completo (EV, IV, natura...) ma sì cosa serve per scegliere
     const vista = f.vista(pool.voci);
     assert.equal(vista.length, pool.voci.length);
-    assert.deepEqual(Object.keys(vista[0]).sort(), ['abilita', 'fascia', 'id', 'livello', 'mosse', 'prezzo', 'specie', 'strumento', 'tera', 'tipi']);
+    // quello che serve a mostrare il Pokémon; in più, per il tooltip delle statistiche, natura, EV e IV del set (se ce li ha): mai il set intero
+    const chiavi = Object.keys(vista[0]).sort();
+    for (const k of ['abilita', 'fascia', 'id', 'livello', 'mosse', 'prezzo', 'specie', 'strumento', 'tera', 'tipi']) assert.ok(chiavi.includes(k), k);
+    assert.deepEqual(chiavi.filter(k => !['abilita', 'fascia', 'id', 'livello', 'mosse', 'prezzo', 'specie', 'strumento', 'tera', 'tipi'].includes(k)).filter(k => !['natura', 'evs', 'ivs'].includes(k)), [], 'nessun altro dato del set');
+    assert.ok(vista.every(v => v.evs && typeof v.evs === 'object'), 'gli EV di ogni Pokémon');
 });
 
 test('creaPool in ogni Random Battle (Gen 1-9, anche in doppio): pool completo e utilizzabile', async () => {

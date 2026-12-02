@@ -160,6 +160,13 @@ function risolviSquadre() {
     }
 }
 
+/** Una battaglia è finita e se ne prepara un'altra (la scelta dei fantateam): le colonne non mostrano più i Pokémon di quella di prima. */
+export function lasciaBattaglia() {
+    S.battle = null;
+    clearInterval(S.timerLati);
+    S.timerLati = null;
+}
+
 /** Da chiamare ogni volta che nasce un nuovo campo (nuovo set). */
 export function seguiBattaglia(battle) {
     S.battle = battle;
@@ -641,7 +648,7 @@ function classeHp(perc) {
     return perc > 50 ? 'hp-g' : perc > 20 ? 'hp-y' : 'hp-r';
 }
 
-function htmlPokemon(tt, clientPokemon, serverPokemon, { attivo, daSheet, lato: latoDato }) {
+function htmlPokemon(tt, clientPokemon, serverPokemon, { attivo, daSheet, lato: latoDato, etichettaStat }) {
     const battle = tt.battle;
     const dex = battle.dex;
     const pk = clientPokemon || serverPokemon;
@@ -726,7 +733,7 @@ function htmlPokemon(tt, clientPokemon, serverPokemon, { attivo, daSheet, lato: 
     html += `<div class="tt-sezione">${righe}</div>`;
 
     // --- Statistiche ---
-    html += sezioneStat(tt, clientPokemon, serverPokemon, daSheet);
+    html += sezioneStat(tt, clientPokemon, serverPokemon, daSheet, etichettaStat);
 
     // --- Mosse ---
     html += sezioneMosse(tt, clientPokemon, serverPokemon, attivo, daSheet);
@@ -736,7 +743,7 @@ function htmlPokemon(tt, clientPokemon, serverPokemon, { attivo, daSheet, lato: 
     return attivo ? `<div class="tt-compatto">${html}</div>` : html;
 }
 
-function sezioneStat(tt, clientPokemon, serverPokemon, daSheet) {
+function sezioneStat(tt, clientPokemon, serverPokemon, daSheet, etichetta) {
     const battle = tt.battle;
     const boosts = clientPokemon?.boosts || {};
     const trasformato = clientPokemon?.volatiles?.transform;
@@ -754,11 +761,15 @@ function sezioneStat(tt, clientPokemon, serverPokemon, daSheet) {
         }).join('');
         const evs = serverPokemon.set?.evs;
         const testoEv = evs ? Object.entries(evs).filter(([, v]) => v).map(([k, v]) => `${v} ${NOME_STAT[k]}`).join(' / ') : '';
-        const etichettaStat = daSheet ? 'Stats · open sheet' : 'Stats';
+        const etichettaStat = etichetta || (daSheet ? 'Stats · open sheet' : 'Stats');
+        // gli IV diversi da 31 (un Pokémon "senza attacco" ha 0 Atk): senza, le stat non tornerebbero a chi le rifà a mano
+        const ivs = serverPokemon.set?.ivs;
+        const testoIv = ivs ? Object.entries(ivs).filter(([k, v]) => NOME_STAT[k] && v !== 31).map(([k, v]) => `${v} ${NOME_STAT[k]}`).join(' / ') : '';
         return `<div class="tt-sezione">
             <div class="tt-titolo">${etichettaStat}</div>
             <div class="tt-griglia-stat">${celle}</div>
             ${testoEv ? `<div class="tt-sub">EVs ${esc(testoEv)}</div>` : ''}
+            ${testoIv ? `<div class="tt-sub">IVs ${esc(testoIv)}</div>` : ''}
             ${clientPokemon ? '<div class="tt-sub tt-nota-lunga">Big numbers already include boosts, items, abilities and field.</div>' : ''}
         </div>`;
     }
@@ -1076,6 +1087,76 @@ function tooltipMembro(e, lato) {
 }
 function nascondiTooltip() {
     tooltipAperto = null;
+    const BT = S.BT || window.BattleTooltips;
+    if (BT && !BT.isLocked) BT.hideTooltip();
+}
+
+
+// -----------------------------------------------------
+// Il tooltip di un set fuori da una battaglia (la lobby del fantapokémon)
+// -----------------------------------------------------
+// Lo stesso tooltip delle colonne dei player (htmlPokemon, il set "aperto"): tipi, abilità, strumento, natura, Teratipo, statistiche con gli EV e le mosse. Quelli dei
+// player stanno dentro una battaglia in corso; qui non ce n'è ancora una, quindi il tooltip si appoggia a un finto contesto con la sola generazione del formato
+// (senza boost, meteo o campo: le statistiche sono quelle del set).
+const tooltipDelleGenerazioni = {};
+function tooltipPerSet(gen) {
+    const BT = S.BT || window.BattleTooltips;
+    const Dex = window.Dex;
+    if (!BT || !Dex) return null;
+    if (tooltipDelleGenerazioni[gen]) return tooltipDelleGenerazioni[gen];
+    let dex = Dex;
+    try { if (typeof Dex.forGen === 'function') dex = Dex.forGen(gen) || Dex; } catch (e) { dex = Dex; }
+    const tt = Object.create(BT.prototype);
+    tt.battle = { dex, gen, weather: '', pseudoWeather: [] };
+    // senza una battaglia niente boost, niente meteo: i tipi sono quelli della specie, l'abilità e le stat quelle del set
+    tt.getPokemonTypes = pokemon => dex.species.get(pokemon.speciesForme).types;
+    tt.getPokemonAbilityData = (cliente, server) => ({ ability: server?.ability || '', baseAbility: server?.baseAbility || '', possibilities: [] });
+    tt.calculateModifiedStats = (cliente, server) => ({ ...server.stats });
+    return (tooltipDelleGenerazioni[gen] = tt);
+}
+
+// Sopra l'elemento, o sotto se sopra non c'è posto, o di lato: mai sull'elemento stesso (il mouse uscirebbe e il tooltip lampeggerebbe)
+function tooltipSopra(elem) {
+    const a = tooltipVisibile();
+    if (!a) return;
+    const { w, tt } = a;
+    w.style.transform = '';
+    const c = elem.getBoundingClientRect();
+    const r = tt.getBoundingClientRect();
+    const L = document.documentElement.clientWidth, A = window.innerHeight, m = MARGINE_TOOLTIP;
+    const clamp = (v, min, max) => Math.max(min, Math.min(v, max));
+    let x = c.left + c.width / 2 - r.width / 2;
+    let y = c.top - 10 - r.height;
+    if (y < m) y = c.bottom + 10;
+    if (y + r.height > A - m) {             // né sopra né sotto: di lato, dalla parte con più spazio
+        x = L - c.right > c.left ? c.right + 10 : c.left - 10 - r.width;
+        y = c.top + c.height / 2 - r.height / 2;
+    }
+    x = clamp(x, m, Math.max(m, L - m - r.width));
+    y = clamp(y, m, Math.max(m, A - m - r.height));
+    portaTooltipIn(w, tt, x, y);
+}
+
+/**
+ * Mostra il tooltip di `set` (alla Showdown: { species, item, ability, nature, evs, ivs, level, moves, teraType }) vicino a `elem`.
+ * `gen` è la generazione del formato, `lato` il colore della testata ('p1' o 'p2'). Ritorna false se non si è potuto.
+ */
+export function mostraTooltipSet(elem, set, { gen = 9, lato = 'p1' } = {}) {
+    const BT = S.BT || window.BattleTooltips;
+    const tt = tooltipPerSet(gen);
+    if (!tt || !BT || BT.isLocked || !elem || !set) return false;
+    try {
+        const html = htmlPokemon(tt, null, serverDaSet(tt.battle, set, null), { attivo: false, daSheet: true, lato, etichettaStat: 'Stats' });
+        BT.prototype.placeTooltip.call(tt, html, elem, true, 'membro');
+        tooltipSopra(elem);
+        return true;
+    } catch (e) {
+        console.warn('battle-extra: tooltip del set non mostrato', e);
+        return false;
+    }
+}
+
+export function nascondiTooltipSet() {
     const BT = S.BT || window.BattleTooltips;
     if (BT && !BT.isLocked) BT.hideTooltip();
 }

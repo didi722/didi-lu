@@ -51,7 +51,53 @@ test('la pagina di battaglia carica il fantapokémon e usa la Function; le amich
     assert.match(src, /senzaAnteprima: !!\(online\.info && online\.info\.random\)/);
     // il fantateam vale per tutto il match: niente "team cambiabili" nella rivincita
     assert.match(src, /f\.serie > 1 && !online\.info\.random && !online\.info\.fanta/);
-    assert.match(leggi('docs/style-battle.css'), /\.fanta-carta \{/);
+    assert.match(leggi('docs/style-battle.css'), /\.fanta-gif \{/);
+});
+
+test('la lobby del fantapokémon: GIF con il tooltip di Showdown, il fantateam nella fascia dei comandi con indietro/Clear/Ready (anche nell\'app)', () => {
+    const ui = leggi('docs/battle-ui.js');
+    const extra = leggi('docs/battle-extra.js');
+    const css = leggi('docs/style-battle.css');
+    // i tooltip sono quelli delle colonne dei player (htmlPokemon), per un set che non è ancora in battaglia
+    assert.match(ui, /import \{[^}]*mostraTooltipSet, nascondiTooltipSet, lasciaBattaglia \} from '\.\/battle-extra\.js'/);
+    assert.match(extra, /export function mostraTooltipSet\(elem, set, \{ gen = 9, lato = 'p1' \} = \{\}\)/);
+    assert.match(extra, /htmlPokemon\(tt, null, serverDaSet\(tt\.battle, set, null\), \{ attivo: false, daSheet: true, lato, etichettaStat: 'Stats' \}\)/);
+    assert.match(ui, /collegaTooltipFanta\(\);/, 'si collega all\'avvio della pagina');
+    assert.match(ui, /'\.fanta-gif, \.fanta-casella\.piena'/, 'sulle GIF del pool e sulle caselle del fantateam');
+    assert.match(ui, /pointerType === 'mouse'/, 'sui telefoni il tooltip viene col tocco lungo');
+    // lo schermo e la fascia sotto: stesse opzioni, rifatte a ogni disegno (la fascia si ridisegna anche da sola)
+    assert.match(ui, /self\.FantaLobby\.pannello\(document, opzioni\(\)\)/);
+    assert.match(ui, /mostraBarraLobby\(mioLato, \(\) => self\.FantaLobby\.barra\(document, opzioni\(\)\)\)/);
+    assert.match(ui, /mostraBarraLobby\('p1', \(\) => self\.FantaLobby\.barra\(document, opzioni\(\)\)\)/);
+    assert.match(ui, /indietro: \(\) => modifica\(\(online\.fantaSel \|\| \[\]\)\.slice\(0, -1\)\),\s*svuota: \(\) => modifica\(\[\]\)/);
+    assert.match(ui, /function disegnaPannello\(lato\) \{\n    if \(barraLobby && lato === barraLobby\.lato\) return disegnaBarraLobby\(\);/);
+    assert.match(ui, /\$\(`corpo-\$\{barraLobby\.lato\}`\)\.replaceChildren\(barraLobby\.disegna\(\)\)/, 'nella fascia bianca sotto lo schermo');
+    assert.match(ui, /if \(inApp\(\)\) \{[^}]*fanta-barra-dentro/, 'nell\'app la lobby copre tutto: la barra sta in fondo alla lobby');
+    assert.match(css, /html\.app body\.lobby-fanta \.cab-insegna \{ display: none; \}/);
+    assert.match(css, /\.fanta-casella \{/);
+    assert.match(css, /\.fanta-azioni \{/);
+});
+
+test('Practice vs CPU: l\'intro e lo sfondo "sfida" vengono prima della scelta dei fantateam, e la battaglia dopo "Ready" parte senza una seconda intro', () => {
+    const ui = leggi('docs/battle-ui.js');
+    const fanta = ui.slice(ui.indexOf('async function preparaCpuFanta'), ui.indexOf('// Colonne dei player: il proprio team si vede'));
+    // l'intro parte subito (anticipaIntroCpu) e si apre sulla lobby (introPronta); l'avversario e lo sfondo "sfida" sono già dietro
+    assert.match(fanta, /anticipaIntroCpu\(profilo\.then\(p => p\.nome\)\)/);
+    assert.match(fanta, /await assegnaPersonaCpu\(\);[\s\S]*disegnaLobbyFantaCpu\(\);\s*introPronta\(\);/);
+    // dalla seconda volta ("New fantateams") l'intro riparte da qui, con un avversario nuovo, prima della lobby
+    assert.match(fanta, /if \(!introSet && !personaAnticipata\) copriSubito\(\);/);
+    assert.match(fanta, /if \(!introSet\) introVersus\(undefined, \{ attendi: true \}\);/);
+    assert.match(fanta, /lasciaBattaglia\(\);/, 'le colonne non mostrano i Pokémon della battaglia di prima');
+    // dopo "Ready": niente intro, la partita parte
+    const inizia = fanta.slice(fanta.indexOf('async function iniziaFantaCpu'), fanta.indexOf('// Rivincita'));
+    assert.doesNotMatch(inizia, /copriSubito|introVersus|assegnaPersonaCpu/);
+    assert.match(ui, /if \(cpu && cpu\.fanta && cpu\.fanta\.introFatta\) \{\n\s*cpu\.fanta\.introFatta = false;/);
+    // la rivincita con gli stessi fantateam ha la sua intro (è una battaglia nuova)
+    const rivincita = fanta.slice(fanta.indexOf('async function rivincitaFantaCpu'), fanta.indexOf('function avviaFantaCpu'));
+    assert.match(rivincita, /copriSubito\(\);\s*await assegnaPersonaCpu\(\);/);
+    assert.match(rivincita, /f\.introFatta = false;/);
+    assert.match(ui, /onclick: rivincitaFantaCpu \}, 'Rematch · same fantateams'/);
+    assert.match(ui, /onclick: nuovoFantateamCpu \}, 'New fantateams'/);
 });
 
 test('team del Box e partite amichevoli: il fantapokémon non ne carica', () => {
@@ -128,6 +174,7 @@ test('Practice vs CPU: ogni formato Random Battle (anche il fantapokémon) ha il
     assert.match(ui, /import '\.\/fanta-server\.js'/);
     assert.match(ui, /FantaPokemon\.squadraCasuale\(sue\.voci, c, /, 'la CPU sceglie a caso dal suo pool');
     assert.match(ui, /if \(cpu\.fanta\) \{[\s\S]*Rematch · same fantateams[\s\S]*New fantateams/);
+    assert.match(ui, /f\.server\.vista\(f\.pool\.voci\)/, 'il pool della prova ha i dati per il tooltip (natura, EV, IV)');
 });
 
 test('fanta-server.js funziona anche nel browser (self.FantaServer): il pool si crea con { Teams, Dex } del sito e la scheda dei Pokémon già letta', async () => {
