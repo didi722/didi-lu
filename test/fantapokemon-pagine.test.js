@@ -250,7 +250,6 @@ test('gli elementi della lobby seguono il tema scelto: angoli (--raggio), bordi 
         /html\[data-lobby-fanta\] \.cab-schermo \{[^}]*border-radius: var\(--raggio\)/, /html\[data-lobby-fanta\] \.comandi \{[^}]*border-radius: var\(--raggio\)/,
         /html\[data-lobby-fanta\] \.fanta-fascia \{[^}]*border: var\(--bordo\)[^}]*border-radius: var\(--raggio\)/]) assert.match(css, sel, String(sel));
     const parata = leggi('docs/fanta-parata.css');
-    assert.match(parata, /\.fp-fondo \{[^}]*var\(--ambra[^}]*border-radius: var\(--raggio/);
-    assert.match(parata, /\.fp-titolo \{[^}]*border-radius: var\(--raggio/);
-    assert.match(parata, /\.fp-nome \{[^}]*border-radius: var\(--raggio/);
+    assert.match(parata, /\.fp-fondo \{[^}]*backdrop-filter: blur/, 'lo schermo dietro si sfoca');
+    assert.doesNotMatch(parata, /fp-nome|fp-titolo|fp-raggi/, 'niente nomi, titolo né raggi: solo i Pokémon');
 });

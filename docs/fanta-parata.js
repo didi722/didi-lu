@@ -2,7 +2,7 @@
 // FANTAPOKÉMON — la "parata" dei Pokémon scelti, tra la lobby e l'anteprima squadre (battle.html)
 //
 // Quando i fantateam sono pronti e la partita comincia, i Pokémon che hai scelto partono dalle caselle della fascia sotto lo schermo, vengono in primo piano
-// (di faccia, grandi, in due file, ognuno col suo nome), si girano di spalle e vanno a mettersi dove l'anteprima squadre li mette: le posizioni vere le legge dallo
+// (di faccia, grandi, in due file) mentre lo schermo dietro si sfoca e la pagina passa dalla lobby alla partita, si girano di spalle e vanno a mettersi dove l'anteprima squadre li mette: le posizioni vere le legge dallo
 // schermo di Showdown (le GIF di spalle che disegna per il tuo lato), così quando lo sfondo si dissolve i Pokémon sono già al loro posto. Se lo schermo non li ha
 // disegnati (o non si riconoscono) vanno in una formazione di riserva in basso a sinistra, dove sta il tuo lato.
 // È solo scena: non tocca la partita né l'anteprima (che si può già usare sotto). Un clic sullo sfondo la salta; con "riduci movimento" non parte.
@@ -15,7 +15,7 @@
 //   FantaParata.riproduci(opzioni)               -> Promise<boolean> (false: non è partita)
 //        opzioni: { doc, win, squadra: [{ specie, nome }] (nell'ordine dell'anteprima), partenze: [{left,top,width,height}|null] (le caselle, a vista),
 //                   palco: () => { left, top, width, height } (lo schermo, a vista), campo (l'elemento dello schermo di Showdown),
-//                   creaImmagine(specie, dietro) -> <img>, idSprite(specie) -> "arceus-ice", titolo? }
+//                   creaImmagine(specie, dietro) -> <img>, idSprite(specie) -> "arceus-ice" }
 //
 // Funziona nel browser (self.FantaParata) e in Node (le parti pure: test/fantapokemon-parata.test.js).
 // =====================================================
@@ -27,7 +27,7 @@
     'use strict';
 
     // I tempi (ms): ingresso di ognuno e distacco tra uno e l'altro, sosta in primo piano, la girata, il viaggio verso l'anteprima, lo sfondo che si dissolve; attesa degli sprite dell'anteprima e delle GIF
-    const T = { ingresso: 560, scaglione: 150, sosta: 400, giro: 380, scaglioneGiro: 60, pausa: 160, viaggio: 780, scaglioneViaggio: 90, sfumo: 480, attesaBersagli: 1000, attesaImmagini: 2200 };
+    const T = { ingresso: 560, scaglione: 150, sosta: 400, giro: 380, scaglioneGiro: 60, pausa: 160, viaggio: 780, scaglioneViaggio: 90, sfumo: 480, sfoca: 350, attesaBersagli: 1000, attesaImmagini: 2200 };
 
     const num = (x, ripiego) => (Number.isFinite(Number(x)) ? Number(x) : ripiego);
     const limita = (v, min, max) => Math.max(min, Math.min(max, v));
@@ -133,23 +133,16 @@
         const strato = el('div', 'fp-strato');
         strato.setAttribute('aria-hidden', 'true');
         const fondo = el('div', 'fp-fondo');
-        fondo.append(el('div', 'fp-raggi'));
-        const titolo = el('div', 'fp-titolo');
-        titolo.textContent = o.titolo || 'Your fantateam';
-        titolo.style.opacity = '0';
-        fondo.append(titolo);
+        fondo.style.opacity = '0';      // lo schermo dietro si sfoca (la pagina intanto passa dalla lobby alla partita: scocca del simulatore e log)
         fondo.addEventListener('click', saltare);
         strato.append(fondo);
-        const posiziona = () => {
-            const p = palco();
-            fondo.style.left = `${p.left}px`; fondo.style.top = `${p.top}px`; fondo.style.width = `${p.width}px`; fondo.style.height = `${p.height}px`;
-            return p;
-        };
+        const posiziona = () => palco();
         doc.body.append(strato);
-        posiziona();
         const suTasto = e => { if (e.key === 'Escape') saltare(); };
         doc.addEventListener('keydown', suTasto, true);
         const tutte = [];             // le animazioni create (per finirle di colpo se si salta)
+        const anima = (e, tasti, opzioni) => { const a = e.animate(tasti, { fill: 'both', ...opzioni }); tutte.push(a); return a; };
+        anima(fondo, { opacity: [0, 1] }, { duration: T.sfoca });
         const fine = () => { for (const a of tutte) { try { a.cancel(); } catch (e) { /* già finita */ } } strato.remove(); doc.removeEventListener('keydown', suTasto, true); };
 
         try {
@@ -175,21 +168,16 @@
                 for (const img of [davanti, dietro]) { img.alt = ''; img.draggable = false; }
                 giro.append(davanti, dietro);
                 contenitore.append(giro);
-                const nome = el('div', 'fp-nome');
-                nome.textContent = p.nome || p.specie;
-                nome.style.opacity = '0';
-                strato.append(contenitore, nome);
-                return { contenitore, giro, davanti, dietro, nome, m, x: 0, y: 0, s: 1 };
+                strato.append(contenitore);
+                return { contenitore, giro, davanti, dietro, m, x: 0, y: 0, s: 1 };
             });
             const piedi = (sp, x, y) => `${x - sp.m.w / 2}px ${y - sp.m.h}px`;
-            const anima = (e, tasti, opzioni) => { const a = e.animate(tasti, { fill: 'both', ...opzioni }); tutte.push(a); return a; };
 
             // ---- 1. dalle caselle al primo piano ----
             await attendi(60);       // il layout (la lobby è sparita, la pagina si è risistemata) ha le sue misure
             if (saltata) return true;
             let p = posiziona();
             const piano = pianoPrimoPiano(p, misure);
-            anima(titolo, { scale: [0.6, 1], opacity: [0, 1] }, { duration: 380, easing: 'cubic-bezier(.3,1.5,.5,1)' });
             sprite.forEach((sp, i) => {
                 const via = o.partenze && o.partenze[i];
                 const a = via
@@ -203,9 +191,7 @@
                     { translate: piedi(sp, mezzo.x, mezzo.y), scale: mezzo.s, opacity: 1, offset: 0.5 },
                     { translate: piedi(sp, b.x, b.y), scale: b.s, opacity: 1 }
                 ], { duration: T.ingresso, delay: i * T.scaglione, easing: 'cubic-bezier(.3,.7,.35,1)' });
-                anima(sp.nome, { opacity: [0, 1], scale: [0.5, 1] }, { duration: 260, delay: i * T.scaglione + T.ingresso * 0.75, easing: 'cubic-bezier(.3,1.6,.5,1)' });
                 sp.x = b.x; sp.y = b.y; sp.s = b.s;
-                sp.nome.style.left = `${b.x}px`; sp.nome.style.top = `${b.y + 6}px`;
             });
             await attendi((n - 1) * T.scaglione + T.ingresso + T.sosta);
             if (saltata) return true;
@@ -217,9 +203,7 @@
                 anima(sp.davanti, [{ opacity: 1 }, { opacity: 1, offset: 0.45 }, { opacity: 0, offset: 0.451 }, { opacity: 0 }], { duration: T.giro, delay: ritardo });
                 anima(sp.dietro, [{ opacity: 0 }, { opacity: 0, offset: 0.45 }, { opacity: 1, offset: 0.451 }, { opacity: 1 }], { duration: T.giro, delay: ritardo });
                 anima(sp.contenitore, [{ translate: piedi(sp, sp.x, sp.y) }, { translate: piedi(sp, sp.x, sp.y - 18), offset: 0.5 }, { translate: piedi(sp, sp.x, sp.y) }], { duration: T.giro, delay: ritardo, easing: 'ease-out' });
-                anima(sp.nome, { opacity: [1, 0] }, { duration: 180, delay: ritardo });
             });
-            anima(titolo, { opacity: [1, 0] }, { duration: 240 });
             await attendi((n - 1) * T.scaglioneGiro + T.giro + T.pausa);
             if (saltata) return true;
 
