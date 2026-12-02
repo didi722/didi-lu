@@ -12,9 +12,12 @@
 //   FantaLobby.acquistabile(dati, selezione, voce) -> si può comprare questo Pokémon (crediti e posti rimasti)?
 //   FantaLobby.fasceDelPool(dati)        -> [{ indice, prezzo, quota, voci: [...] }] il pool diviso in fasce, i più forti prima
 //   FantaLobby.setDaVoce(voce, gen)      -> il set del Pokémon come lo vuole il tooltip di Showdown ({ species, item, ability, nature, evs, ivs, level, moves, teraType })
+//   FantaLobby.formattaTempo(ms)         -> "4:07" (il countdown del timer)
+//   FantaLobby.statoTimer(ms)            -> '' | 'poco' (cifre rosse) | 'ultimi' (rosse e tremano): quanto manca alla scadenza
 //   FantaLobby.pannello(doc, opzioni)    -> l'elemento da mostrare sullo schermo
 //   FantaLobby.barra(doc, opzioni)       -> l'elemento da mostrare nella fascia dei comandi
 //        opzioni: { dati (la risposta di fantaPartita), selezione ([id], nell'ordine in cui si è scelto), pronto, occupato, errore, nuovaArmata,
+//                   timer ({ restano: ms } se il formato ha il timer: lo specchietto col countdown; poi lo aggiorna chi chiama, cercando .fanta-timer-valore),
 //                   sprite(specie) -> nodo (la GIF),
 //                   azioni: { scegli(id), indietro(), svuota(), conferma(), annulla(), tieni(), armaNuova(), disarmaNuova(), nuova() } }
 //
@@ -63,6 +66,14 @@
         };
     }
 
+    // Il timer: ultimi 30 secondi cifre rosse, ultimi 10 anche il tremore
+    const SOGLIA_POCO = 30000, SOGLIA_ULTIMI = 10000;
+    function formattaTempo(ms) {
+        const secondi = Math.max(0, Math.ceil((Number(ms) || 0) / 1000));
+        return `${Math.floor(secondi / 60)}:${String(secondi % 60).padStart(2, '0')}`;
+    }
+    const statoTimer = ms => (ms <= SOGLIA_ULTIMI ? 'ultimi' : ms <= SOGLIA_POCO ? 'poco' : '');
+
     const nomeTema = chiave => ({ type: 'Type', color: 'Color', egg_group: 'Egg group', shape: 'Shape', habitat: 'Habitat' }[chiave]
         || String(chiave || '').replace(/_/g, ' ').replace(/^./, c => c.toUpperCase()));
     const prima = t => String(t || '').replace(/^./, c => c.toUpperCase());
@@ -87,7 +98,7 @@
     const descrizione = v => `${v.specie}, level ${v.livello}, ${crediti(v.prezzo)}`;
 
     function pannello(doc, opzioni) {
-        const { dati, selezione, pronto, occupato, errore, nuovaArmata, sprite, azioni } = opzioni;
+        const { dati, selezione, pronto, occupato, errore, nuovaArmata, sprite, azioni, timer } = opzioni;
         const el = costruttore(doc);
 
         const scelta = dati.fase === 'scelta';              // il fantateam ha già giocato: si tiene o se ne chiede un altro
@@ -110,10 +121,20 @@
 
         // i crediti: quanti restano e quanti Pokémon mancano
         const percento = dati.crediti ? Math.min(100, Math.round(100 * c.spesa / dati.crediti)) : 0;
-        radice.append(el('div', { class: 'fanta-conto', role: 'status' },
+        const contoBox = el('div', { class: 'fanta-conto', role: 'status' },
             el('span', { class: 'fanta-conto-crediti' }, el('b', { testo: String(c.rimasti) }), ' credits left'),
             el('span', { class: 'fanta-conto-squadra' }, el('b', { testo: `${c.scelti}/${dati.squadra}` }), ' Pokémon'),
-            el('span', { class: 'fanta-barra' + (percento >= 90 ? ' quasi' : ''), 'aria-hidden': 'true' }, el('i', { style: `width:${percento}%` }))));
+            el('span', { class: 'fanta-barra' + (percento >= 90 ? ' quasi' : ''), 'aria-hidden': 'true' }, el('i', { style: `width:${percento}%` })));
+        // il timer (se il formato ce l'ha e il fantateam non è ancora confermato): uno specchietto a parte, accanto ai crediti
+        if (timer && !scelta && !pronto) {
+            const stato = statoTimer(timer.restano);
+            radice.append(el('div', { class: 'fanta-sopra' }, contoBox,
+                el('div', { class: 'fanta-timer' + (stato ? ` ${stato}` : ''), role: 'timer', 'aria-label': 'Time left to build your fantateam' },
+                    el('span', { class: 'fanta-timer-etichetta', testo: 'Time' }),
+                    el('b', { class: 'fanta-timer-valore', testo: formattaTempo(timer.restano) }))));
+        } else {
+            radice.append(contoBox);
+        }
 
         // una GIF: il Pokémon e basta. Il prezzo è quello della fascia (sul titolo), il resto sta nel tooltip
         const gif = (v, cliccabile) => {
@@ -162,7 +183,7 @@
     }
 
     /**
-     * La barra sotto lo schermo: le caselle del fantateam (una per posto, le scelte nell'ordine in cui si fanno) e in basso i tasti.
+     * La barra sotto lo schermo: le caselle del fantateam (una per posto, le scelte nell'ordine in cui si fanno; quelle vuote sono un cerchio tratteggiato) e in basso i tasti.
      * Una casella piena si tocca per restituire il Pokémon; il tooltip è quello del pool (stessa voce: data-id).
      */
     function barra(doc, opzioni) {
@@ -176,7 +197,7 @@
         for (let i = 0; i < dati.squadra; i++) {
             const v = dati.voci.find(x => x.id === selezione[i]);
             if (!v) {
-                caselle.push(el('span', { class: 'fanta-casella vuota', 'aria-label': `Empty slot ${i + 1}` }, el('span', { class: 'fanta-casella-numero', testo: String(i + 1) })));
+                caselle.push(el('span', { class: 'fanta-casella vuota', 'aria-label': `Empty slot ${i + 1}` }));
                 continue;
             }
             const sola = scelta || pronto || occupato;      // il fantateam che ha già giocato, o già confermato: non si tocca
@@ -185,7 +206,6 @@
                 'aria-label': sola ? descrizione(v) : `${descrizione(v)}. Tap to give it back`,
                 onclick: () => { if (!sola) azioni.scegli(v.id); }
             },
-            el('span', { class: 'fanta-casella-numero', testo: String(i + 1) }),
             el('span', { class: 'fanta-casella-prezzo', testo: String(v.prezzo), title: crediti(v.prezzo) }),
             sprite ? el('span', { class: 'fanta-sprite' }, sprite(v.specie)) : el('span', { class: 'fanta-nome', testo: v.specie })));
         }
@@ -208,5 +228,5 @@
         return radice;
     }
 
-    return { conto, acquistabile, fasceDelPool, setDaVoce, pannello, barra };
+    return { conto, acquistabile, fasceDelPool, setDaVoce, formattaTempo, statoTimer, pannello, barra };
 });

@@ -34,7 +34,7 @@ test('un regolamento fantapokémon si riconosce dalla struttura (e solo quella)'
 
 test('configDi: il predefinito se manca tutto, valori sempre dentro i limiti, array scritti come oggetti da Firebase', () => {
     const c = F.configDi({ strutturaSito: 'fanta' });
-    assert.deepEqual(c, { formatoRandom: 'gen9randombattle', gen: 9, doppio: false, crediti: 36, squadra: 6, fasce: F.PREDEFINITA.fasce.map(f => ({ ...f })) });
+    assert.deepEqual(c, { formatoRandom: 'gen9randombattle', gen: 9, doppio: false, crediti: 36, squadra: 6, fasce: F.PREDEFINITA.fasce.map(f => ({ ...f })), timer: { attivo: false, minuti: 5 } });
     assert.deepEqual(F.problemiConfig(c), [], 'il predefinito ha senso');
 
     const strano = F.configDi({ fanta: { formatoRandom: 'gen9randomdoublesbattle', crediti: '50', squadra: 99, fasce: { 0: { prezzo: 9, quota: 2 }, 1: { prezzo: 4, quota: 3 }, 3: { prezzo: 1, quota: 200 } } } });
@@ -68,7 +68,7 @@ test('campiRegolamento: la struttura fanta con la generazione e lo stile del Ran
     assert.equal(c.genRuleType, 'within');
     assert.equal(c.genRuleValue, '8');
     assert.equal(c.battleStyle, 'singles');
-    assert.deepEqual(c.fanta, { formatoRandom: 'gen8randombattle', crediti: 30, squadra: 6, fasce: F.PREDEFINITA.fasce.map(f => ({ ...f })) });
+    assert.deepEqual(c.fanta, { formatoRandom: 'gen8randombattle', crediti: 30, squadra: 6, fasce: F.PREDEFINITA.fasce.map(f => ({ ...f })), timer: { attivo: false, minuti: 5 } });
     assert.equal(F.campiRegolamento({ formatoRandom: 'gen9randomdoublesbattle' }).battleStyle, 'doubles');
     assert.equal('formatoSimulatore' in c, false, 'il formato di Showdown che si gioca è un custom game, non il Random');
     assert.match(F.riepilogo({ crediti: 36 }), /^36 credits · 6 Pokémon · 5 bands \(12\/8\/5\/3\/1\)$/);
@@ -485,4 +485,57 @@ test('partita vera con i fantateam: la CPU compone il suo e gioca fino in fondo 
         assert.ok(!e.bloccata && !e.scaduta, `la partita deve finire (turni ${e.turni})`);
         assert.ok(e.turni >= 3);
     }
+});
+
+// ---------- il timer e il completamento a caso ----------
+test('timer: spento di base, 5 minuti se acceso; sempre tra 1 e 60 minuti; scritto nel regolamento e nel riepilogo', () => {
+    assert.deepEqual(F.configDi({}).timer, { attivo: false, minuti: 5 });
+    assert.deepEqual(F.configDi({ fanta: { timer: { attivo: true } } }).timer, { attivo: true, minuti: 5 });
+    assert.deepEqual(F.configDi({ fanta: { timer: { attivo: true, minuti: '12' } } }).timer, { attivo: true, minuti: 12 });
+    assert.equal(F.configDi({ fanta: { timer: { attivo: true, minuti: 500 } } }).timer.minuti, 60);
+    assert.equal(F.configDi({ fanta: { timer: { attivo: 'true', minuti: 0 } } }).timer.minuti, 1);
+    assert.equal(F.configDi({ fanta: { timer: { attivo: 'no' } } }).timer.attivo, false, 'solo un vero sì lo accende');
+    const base = F.configDi({});
+    assert.match(F.problemiConfig({ ...base, timer: { attivo: true, minuti: 99 } }).join(), /timer goes from 1 to 60 minutes/);
+    assert.deepEqual(F.problemiConfig({ ...base, timer: { attivo: false, minuti: 99 } }), [], 'spento: i minuti non contano');
+    const reg = F.campiRegolamento({ ...base, timer: { attivo: true, minuti: 7 } });
+    assert.deepEqual(reg.fanta.timer, { attivo: true, minuti: 7 });
+    assert.match(F.riepilogo({ timer: { attivo: true, minuti: 7 } }), /· 7 min timer$/);
+    assert.doesNotMatch(F.riepilogo({}), /timer/);
+});
+
+test('squadraCasuale con delle scelte di partenza: le tiene se ci stanno, e completa dentro i crediti', () => {
+    const voci = [];
+    F.PREDEFINITA.fasce.forEach((f, i) => { for (let k = 0; k < f.quota; k++) voci.push({ id: `f${i}p${k}`, prezzo: f.prezzo }); });
+    const c = F.configDi({});
+    for (let prova = 0; prova < 20; prova++) {
+        const r = F.squadraCasuale(voci, c, `s${prova}`, ['f0p0', 'f1p0']);
+        assert.equal(F.validaScelta(voci, r, c).ok, true);
+        assert.deepEqual(r.slice(0, 2), ['f0p0', 'f1p0']);
+        assert.ok(F.validaScelta(voci, r, c).rimasti <= 2, 'si cerca di finire il budget');
+    }
+    // senza scelte di partenza è quello di sempre
+    assert.equal(F.validaScelta(voci, F.squadraCasuale(voci, c, 'x'), c).ok, true);
+    // scelte che non sono del pool, doppie o troppe: si ignorano
+    const strane = F.squadraCasuale(voci, c, 'y', ['nonesiste', 'f4p0', 'f4p0', 'f4p1']);
+    assert.equal(F.validaScelta(voci, strane, c).ok, true);
+    assert.deepEqual(strane.slice(0, 2), ['f4p0', 'f4p1']);
+});
+
+test('squadraCasuale: se le scelte fatte non lasciano crediti per i posti che mancano, si tolgono le ultime e si riassegnano a caso', () => {
+    const voci = [];
+    F.PREDEFINITA.fasce.forEach((f, i) => { for (let k = 0; k < f.quota; k++) voci.push({ id: `f${i}p${k}`, prezzo: f.prezzo }); });
+    const c = F.configDi({});
+    // 12 + 12 + 8 + 5 = 37: sopra i crediti → si toglie l'ultimo (5) e anche il penultimo non serve: 12 + 12 + 8 = 32 lascia 4 crediti per 3 posti
+    // da 1 credito (le più economiche costano 1): ci sta
+    const r = F.squadraCasuale(voci, c, 'a', ['f0p0', 'f0p1', 'f1p0', 'f2p0']);
+    assert.equal(F.validaScelta(voci, r, c).ok, true);
+    assert.equal(r.includes('f2p0'), false);
+    assert.deepEqual(r.slice(0, 3), ['f0p0', 'f0p1', 'f1p0']);
+    // 12 + 12 + 8 + 8 + 1 (= 41) manca ancora 1 posto: tolto l'ultimo (1) e il 4° (8): 32 + 3 posti con 4 crediti, ma poi...
+    const r2 = F.squadraCasuale(voci, c, 'b', ['f0p0', 'f0p1', 'f1p0', 'f1p1', 'f4p0']);
+    assert.equal(F.validaScelta(voci, r2, c).ok, true);
+    assert.deepEqual(r2.slice(0, 3), ['f0p0', 'f0p1', 'f1p0']);
+    // un pool che non permette nessun team: niente
+    assert.deepEqual(F.squadraCasuale(voci.slice(0, 3), c, 'c', ['f0p0']), []);
 });

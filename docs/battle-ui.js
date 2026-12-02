@@ -435,6 +435,8 @@ async function nuovoFantateamCpu() {
     }
     f.scelti = [];
     f.cpuScelti = null;
+    f.chiuso = false;
+    f.fine = 0;
     try {
         // la prima volta l'intro è già partita (anticipaIntroCpu) e con lei l'avversario; dopo una battaglia riparte qui, con un avversario nuovo
         if (!introSet && !personaAnticipata) copriSubito();
@@ -447,6 +449,8 @@ async function nuovoFantateamCpu() {
             p1: { id: config.p1.id || '', nome: config.p1.nome, avatar: config.p1.avatar || '', candidati: [{ nome: '', set: [] }] },
             p2: { nome: config.p2.nome || 'CPU', avatar: config.p2.avatar || '', candidati: [{ nome: '', set: [] }] }
         });
+        const timer = self.FantaPokemon.configDi(f.reg).timer;
+        if (timer.attivo) f.fine = Date.now() + timer.minuti * 60000;
         disegnaLobbyFantaCpu();
         introPronta();              // la lobby c'è: l'intro che copriva il caricamento può aprirsi
     } catch (errore) {
@@ -455,15 +459,29 @@ async function nuovoFantateamCpu() {
     }
 }
 
+// Il tempo è finito: il fantateam si completa a caso (partendo dalle scelte fatte, e cercando di finire i crediti), si vede un attimo e si parte
+function scadutoFantaCpu() {
+    const f = cpu.fanta;
+    const completo = self.FantaPokemon.squadraCasuale(f.pool.voci, self.FantaPokemon.configDi(f.reg), Math.random().toString(36).slice(2), f.scelti);
+    if (!completo.length) return;
+    f.scelti = completo;
+    f.chiuso = true;
+    disegnaLobbyFantaCpu();
+    setTimeout(() => { if (cpu && cpu.fanta === f && f.chiuso) iniziaFantaCpu(); }, 1800);
+}
+
 function disegnaLobbyFantaCpu() {
     const f = cpu.fanta;
     nascondiEsito();
     nascondiMessaggio();
+    modoLobbyFanta(true);
+    if (f.fine && !f.chiuso) avviaTimerFanta(f.fine, scadutoFantaCpu);
     const c = self.FantaPokemon.configDi(f.reg);
     f.dati = { ok: true, fase: 'costruzione', crediti: c.crediti, squadra: c.squadra, fasce: c.fasce, tema: f.pool.tema, voci: f.server.vista(f.pool.voci), scelti: f.scelti };
     const modifica = nuova => { f.scelti = nuova; disegnaLobbyFantaCpu(); };
     const opzioni = () => ({
-        dati: f.dati, selezione: f.scelti, pronto: false, occupato: false, errore: '', nuovaArmata: false, sprite: specie => sprite(specie),
+        dati: f.dati, selezione: f.scelti, pronto: false, occupato: !!f.chiuso, errore: '', nuovaArmata: false, sprite: specie => sprite(specie),
+        timer: f.fine && !f.chiuso ? { restano: restanoFanta() } : null,
         azioni: {
             scegli: id => modifica(f.scelti.includes(id) ? f.scelti.filter(x => x !== id) : [...f.scelti, id]),
             indietro: () => modifica(f.scelti.slice(0, -1)),
@@ -1187,6 +1205,7 @@ function disegnaLobby() {
 // Il pool e i controlli sono del server (fantaPartita): da qui si chiede lo stato, si manda la scelta e si dice "pronto".
 function disegnaLobbyFanta() {
     nascondiMessaggio();
+    modoLobbyFanta(true);
     const info = online.info;
     const titolo = el('h2', { class: 'lobby-titolo', testo: online.amichevole ? `${info.categoria}: build your fantateam` : `Match ${info.match}: build your fantateam` });
     if (!mioLato) {
@@ -1210,6 +1229,10 @@ function disegnaLobbyFanta() {
 
     // lo schermo ha il pool, la fascia bianca sotto il fantateam che si compone (e i tasti): stesse opzioni e stesse azioni
     const modifica = nuova => { online.fantaSel = nuova; online.erroreLobby = ''; disegnaLobby(); };
+    // il timer (se il formato ce l'ha): a zero il server completa il fantateam a caso, partendo dalle scelte fatte, e vale come "Ready"
+    const timerAttivo = !!online.fanta.timer && online.fanta.fase === 'costruzione' && !online.pronti[mioLato];
+    if (timerAttivo) avviaTimerFanta(online.fantaFine, () => chiediFanta({ azione: 'scadenza', scelti: online.fantaSel || [] }));
+    else fermaTimerFanta();
     const opzioni = () => ({      // (una funzione: la fascia sotto lo schermo si ridisegna anche da sola e deve vedere lo stato di adesso)
         dati: online.fanta,
         selezione: online.fantaSel || [],
@@ -1217,6 +1240,7 @@ function disegnaLobbyFanta() {
         occupato: !!online.invioLobby,
         errore: online.erroreLobby,
         nuovaArmata: !!online.fantaNuova,
+        timer: timerAttivo ? { restano: restanoFanta() } : null,
         sprite: specie => sprite(specie),
         azioni: {
             scegli: id => { const sel = online.fantaSel || []; modifica(sel.includes(id) ? sel.filter(x => x !== id) : [...sel, id]); },
@@ -1242,6 +1266,7 @@ async function chiediFanta(parametri) {
     try {
         const r = (await online.funzioni.httpsCallable('fantaPartita')({ id: online.id, ...parametri })).data;
         online.fanta = r;
+        online.fantaFine = r.timer ? Date.now() + r.timer.restano : 0;      // il server dice quanto resta; da qui lo conta il browser
         online.fantaSel = (r.scelti || []).slice();
         online.fantaNuova = false;
     } catch (e) {
@@ -1508,6 +1533,51 @@ function mostraLobby(...figli) {
 function nascondiLobby() {
     $('lobby').hidden = true;
     togliBarraLobby();
+    fermaTimerFanta();
+    modoLobbyFanta(false);
+}
+
+// Mentre si compone il fantateam la pagina non è quella di una battaglia: via la scocca del simulatore (insegna, cornice nera, riga dei campi) e via la cronaca, che
+// compaiono a partita iniziata; il rettangolo centrale è più grande e le colonne dei player (con gli avatar dello sfondo) si spostano come quando si nasconde la cronaca.
+// Nell'app la lobby copre già tutto lo schermo. (html[data-lobby-fanta]: style-battle.css)
+function modoLobbyFanta(attivo) {
+    if (inApp()) return;
+    const radice = document.documentElement;
+    if (radice.hasAttribute('data-lobby-fanta') === attivo) return;
+    if (attivo) radice.setAttribute('data-lobby-fanta', '');
+    else radice.removeAttribute('data-lobby-fanta');
+    window.dispatchEvent(new Event('tavolo-rimisura'));
+}
+
+// Il timer della costruzione del fantateam: un countdown negli specchietti .fanta-timer della lobby (si aggiorna da sé, senza ridisegnare la lobby); a zero chiama onScade
+let timerFanta = null;      // { fine (ms, Date.now), onScade, scaduto, intervallo }
+function avviaTimerFanta(fine, onScade) {
+    if (timerFanta && timerFanta.fine === fine) return;         // già in corso (la lobby si ridisegna a ogni scelta)
+    fermaTimerFanta();
+    timerFanta = { fine, onScade, scaduto: false, intervallo: setInterval(tictacTimerFanta, 250) };
+    tictacTimerFanta();
+}
+function fermaTimerFanta() {
+    if (timerFanta) clearInterval(timerFanta.intervallo);
+    timerFanta = null;
+}
+function restanoFanta() { return timerFanta ? Math.max(0, timerFanta.fine - Date.now()) : 0; }
+function tictacTimerFanta() {
+    const t = timerFanta;
+    if (!t) return;
+    const restano = restanoFanta();
+    const stato = self.FantaLobby.statoTimer(restano);
+    for (const valore of document.querySelectorAll('.fanta-timer-valore')) {
+        const testo = self.FantaLobby.formattaTempo(restano);
+        if (valore.textContent !== testo) valore.textContent = testo;
+        const box = valore.closest('.fanta-timer');
+        if (box) box.className = 'fanta-timer' + (stato ? ` ${stato}` : '');
+    }
+    if (restano <= 0 && !t.scaduto) {
+        t.scaduto = true;
+        clearInterval(t.intervallo);
+        setTimeout(t.onScade, 0);
+    }
 }
 
 // La lobby del fantapokémon ha anche una parte nella fascia bianca sotto lo schermo (quella delle mosse): il fantateam che si compone, con i tasti.

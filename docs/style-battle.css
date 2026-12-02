@@ -724,62 +724,87 @@ html:not(.app) #campo { transform: translateX(calc(-100px * var(--scala-campo, 1
 .fanta-fascia-prezzo { padding: 1px 8px; background: var(--inchiostro); color: var(--carta); font-size: .75rem; letter-spacing: .06em; }
 .fanta-fascia-quanti { font-size: .7rem; opacity: .6; }
 .fanta-gifs { display: flex; flex-wrap: wrap; gap: 12px; padding: 4px 8px 8px 4px; }
-/* una GIF del pool: il Pokémon e basta (il prezzo è quello della fascia, il resto sta nel tooltip) */
+/* una GIF del pool: il Pokémon e basta, libero (niente riquadro). Il prezzo è quello della fascia (sul titolo), il resto sta nel tooltip.
+   Passandoci sopra si ingrandisce; scelto ha un cerchio color ambra dietro; se non ci sta più nei crediti è grigio. */
 .fanta-gif {
-    --tilt: calc(-.8 * var(--nb-rot, 1) * 1deg);
     position: relative;
-    box-sizing: border-box; width: 70px; height: 70px; padding: 5px;
+    box-sizing: border-box; width: 78px; height: 78px; padding: 4px;
     display: flex; align-items: center; justify-content: center;
-    background: var(--carta); color: var(--inchiostro);
-    border: var(--bordo); box-shadow: var(--sh-4);
+    background: transparent; color: var(--inchiostro); border: 0; border-radius: 50%;
     font: inherit; cursor: pointer;
-    transform: rotate(var(--tilt));
-    transition: transform var(--tempo), box-shadow var(--tempo), background-color var(--tempo);
+    transition: transform .16s ease, background-color var(--tempo), filter var(--tempo), opacity var(--tempo);
     -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; touch-action: manipulation;
 }
-.fanta-gif:nth-child(even) { --tilt: calc(.8 * var(--nb-rot, 1) * 1deg); }
-.fanta-gif:hover:not([aria-disabled="true"]) { z-index: 2; transform: var(--alza); box-shadow: var(--sh-7); }
-.fanta-gif:active:not([aria-disabled="true"]) { transform: var(--atterra); box-shadow: 0 0 0 var(--inchiostro); }
-.fanta-gif:focus-visible, .fanta-casella:focus-visible { outline: 3px dashed var(--inchiostro); outline-offset: 4px; }
+.fanta-gif:hover:not([aria-disabled="true"]), .fanta-gif:focus-visible, .fanta-casella.piena:hover:not([aria-disabled="true"]), .fanta-casella.piena:focus-visible { z-index: 5; transform: scale(1.35); }
+.fanta-gif[aria-disabled="true"]:hover { z-index: 5; transform: scale(1.2); }
+.fanta-gif:active:not([aria-disabled="true"]) { transform: scale(1.15); }
+.fanta-gif:focus-visible, .fanta-casella:focus-visible { outline: 3px dashed var(--inchiostro); outline-offset: 2px; }
 .fanta-gif[aria-disabled="true"] { cursor: default; }
-.fanta-gif.troppo-caro { opacity: .45; }
-.fanta-gif.scelta { background: var(--ambra); }
+.fanta-gif.troppo-caro { filter: grayscale(1); opacity: .5; }
+.fanta-gif.scelta { background: color-mix(in srgb, var(--ambra) 75%, transparent); }
 .fanta-sprite { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; min-height: 0; pointer-events: none; }
 .fanta-sprite img { max-width: 100%; max-height: 100%; image-rendering: pixelated; -webkit-user-drag: none; }
 .fanta-nome { font: 700 .75rem var(--nb-font-titoli, 'Josefin Sans', sans-serif); text-transform: uppercase; }
 .fanta-squadra .fanta-gif { cursor: default; }
 
-/* La fascia bianca sotto lo schermo: il fantateam che si compone, con i tasti in basso (indietro di una scelta, Clear, Ready) */
-.fanta-barra-team { display: grid; gap: 12px; }
-.fanta-caselle { display: grid; grid-template-columns: repeat(var(--posti, 6), minmax(0, 1fr)); gap: 14px; padding: 8px 6px 2px 10px; }
+/* La fascia bianca sotto lo schermo: il fantateam che si compone (solo GIF, i posti liberi sono un cerchio tratteggiato), con i tasti in basso */
+.fanta-barra-team { display: grid; gap: 10px; }
+.fanta-caselle { display: grid; grid-template-columns: repeat(var(--posti, 6), minmax(0, 1fr)); justify-items: center; gap: 10px; padding: 6px 6px 2px 6px; }
 .fanta-casella {
-    --tilt: calc(-1.5 * var(--nb-rot, 1) * 1deg);
-    position: relative; box-sizing: border-box; height: 84px; padding: 6px 4px; min-width: 0;
+    position: relative; box-sizing: border-box; width: 86px; height: 86px; max-width: 100%; padding: 4px;
     display: flex; align-items: center; justify-content: center;
-    font: inherit; color: var(--inchiostro);
-    transform: rotate(var(--tilt));
-    transition: transform var(--tempo), box-shadow var(--tempo), background-color var(--tempo);
+    font: inherit; color: var(--inchiostro); background: transparent; border: 0; border-radius: 50%;
+    transition: transform .16s ease;
     -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; touch-action: manipulation;
 }
-.fanta-casella:nth-child(even) { --tilt: calc(1.2 * var(--nb-rot, 1) * 1deg); }
-.fanta-casella.vuota { background: transparent; border: 3px dashed var(--inchiostro); opacity: .35; transform: none; }
-.fanta-casella.piena { background: var(--colore-mio, var(--ambra)); border: var(--bordo); box-shadow: var(--sh-5); cursor: pointer; }
-.fanta-casella.piena:hover:not([aria-disabled="true"]) { z-index: 2; transform: var(--alza); box-shadow: var(--sh-8); }
-.fanta-casella.piena:active:not([aria-disabled="true"]) { transform: var(--atterra); box-shadow: 0 0 0 var(--inchiostro); }
+.fanta-casella.vuota { border: 3px dashed color-mix(in srgb, var(--inchiostro) 40%, transparent); }
+.fanta-casella.piena { cursor: pointer; }
 .fanta-casella.piena[aria-disabled="true"] { cursor: default; }
-.fanta-casella-numero {
-    position: absolute; top: -12px; left: -12px; z-index: 1;
-    width: 26px; height: 26px; display: flex; align-items: center; justify-content: center;
-    background: var(--inchiostro); color: var(--carta); border: 2px solid var(--carta);
-    font: 700 .9rem var(--nb-font-titoli, 'Josefin Sans', sans-serif);
-    transform: rotate(calc(-8 * var(--nb-rot, 1) * 1deg));
-}
-.fanta-casella.vuota .fanta-casella-numero { position: static; background: none; color: var(--inchiostro); border: 0; transform: none; opacity: .8; }
 .fanta-casella-prezzo {
-    position: absolute; top: -9px; right: -9px; z-index: 1; min-width: 24px; padding: 1px 5px; box-sizing: border-box;
-    background: var(--inchiostro); color: var(--carta); text-align: center;
+    position: absolute; top: 0; right: 0; z-index: 1; min-width: 24px; padding: 1px 6px; box-sizing: border-box;
+    background: var(--inchiostro); color: var(--carta); text-align: center; border-radius: 10px;
     font: 700 .78rem/1.3 var(--nb-font-titoli, 'Josefin Sans', sans-serif);
 }
+
+/* Il timer: uno specchietto accanto ai crediti. Negli ultimi 30 secondi le cifre sono rosse, negli ultimi 10 il timer trema */
+.fanta-sopra { position: sticky; top: -20px; z-index: 3; display: flex; align-items: stretch; gap: 12px; }
+.fanta-sopra .fanta-conto { position: static; flex: 1 1 auto; min-width: 0; }
+.fanta-timer {
+    flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 78px; padding: 4px 12px;
+    background: var(--carta); color: var(--inchiostro); border: var(--bordo); box-shadow: var(--sh-4);
+}
+.fanta-timer-etichetta { font: 700 .62rem var(--nb-font-titoli, 'Josefin Sans', sans-serif); text-transform: uppercase; letter-spacing: .08em; opacity: .7; }
+.fanta-timer-valore { font: 800 1.45rem/1.1 var(--nb-font-testo, 'Montserrat', sans-serif); font-variant-numeric: tabular-nums; }
+.fanta-timer.poco .fanta-timer-valore, .fanta-timer.ultimi .fanta-timer-valore { color: var(--pericolo); }
+.fanta-timer.poco, .fanta-timer.ultimi { border-color: var(--pericolo); }
+.fanta-timer.ultimi { animation: fanta-tremola .5s linear infinite; }
+@keyframes fanta-tremola {
+    0%, 100% { transform: translate(0, 0) rotate(0); }
+    20% { transform: translate(-2px, 1px) rotate(calc(-2 * var(--nb-rot, 1) * 1deg)); }
+    40% { transform: translate(2px, -1px) rotate(calc(2 * var(--nb-rot, 1) * 1deg)); }
+    60% { transform: translate(-2px, -1px) rotate(calc(-1.5 * var(--nb-rot, 1) * 1deg)); }
+    80% { transform: translate(2px, 1px) rotate(calc(1.5 * var(--nb-rot, 1) * 1deg)); }
+}
+@media (prefers-reduced-motion: reduce) { .fanta-timer.ultimi { animation: none; } }
+
+/* Mentre si compone il fantateam (battle-ui.js, modoLobbyFanta) la pagina non è quella di una battaglia: via la scocca del simulatore (insegna, cornice nera, riga dei campi)
+   e via la cronaca (stesse regole di battle-vista.css, a cronaca nascosta); il rettangolo centrale è più grande. Nell'app non c'è: la lobby copre lo schermo. */
+html[data-lobby-fanta] { --w-console: 880px; }
+html[data-lobby-fanta] .colonna-log { display: none; }
+html[data-lobby-fanta] .tavolo { grid-template-areas: "hub servizi" "cons cons" "p1 p2"; }
+html[data-modo="fit"][data-lobby-fanta] .tavolo {
+    grid-template-columns: var(--w-lato) var(--w-console) var(--w-lato);
+    grid-template-areas: "hub cons servizi" "p1 cons p2";
+}
+@media (max-width: 699px) { html[data-lobby-fanta] .tavolo { grid-template-areas: "hub servizi" "cons cons" "p1 p1" "p2 p2"; } }
+html[data-lobby-fanta] .cab-insegna, html[data-lobby-fanta] .cab-campo { display: none; }
+html[data-lobby-fanta] .cab-schermo { padding: 0; background: transparent; }
+html[data-lobby-fanta] .palco-box { max-width: none; }
+html[data-lobby-fanta] .palco-box::before, html[data-lobby-fanta] .palco-box::after { display: none; }
+html[data-lobby-fanta]:not(.app) .palco { width: 100%; height: 440px; }
+html[data-lobby-fanta] .velo.lobby { padding: 22px 26px; }
+html[data-lobby-fanta] .console { border-radius: var(--raggio); }
+
 .fanta-azioni { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 .fanta-azioni-sx { display: flex; gap: 8px; }
 .fanta-indietro { min-width: 44px; font-size: 1.05rem; line-height: 1; }
@@ -792,19 +817,18 @@ html.app .fanta-barra-dentro .fanta-azioni { display: contents; }
 html.app .fanta-barra-dentro .fanta-azioni-sx { order: 0; }
 html.app .fanta-barra-dentro .fanta-caselle { order: 1; flex: 1 1 auto; min-width: 0; padding: 6px 4px 2px 8px; gap: 10px; }
 html.app .fanta-barra-dentro .fanta-azioni > .btn { order: 2; }
-html.app .fanta-barra-dentro .fanta-casella { height: 50px; padding: 3px 2px; }
-html.app .fanta-barra-dentro .fanta-casella-numero { top: -9px; left: -9px; width: 20px; height: 20px; font-size: .72rem; }
-html.app .fanta-barra-dentro .fanta-casella-prezzo { top: -7px; right: -7px; min-width: 18px; padding: 0 4px; font-size: .62rem; }
+html.app .fanta-barra-dentro .fanta-casella { width: 54px; height: 54px; padding: 3px; }
+html.app .fanta-barra-dentro .fanta-casella-prezzo { top: -4px; right: -4px; min-width: 18px; padding: 0 5px; font-size: .62rem; }
 html.app .fanta-barra-dentro .fanta-azioni-sx { flex-direction: column; gap: 4px; }
 html.app .fanta-barra-dentro .fanta-azioni-sx .btn { padding: 4px 10px 3px; font-size: .68rem; min-width: 0; }
-html.app .fanta-gif { width: 58px; height: 58px; padding: 4px; }
+html.app .fanta-gif { width: 60px; height: 60px; padding: 3px; }
 html.app body.lobby-fanta .cab-insegna { display: none; }
-html.app .fanta-conto { top: 46px; }      /* sotto i tasti Play e audio, che stanno sopra la lobby */
+html.app .fanta-conto, html.app .fanta-sopra { top: 46px; }      /* sotto i tasti Play e audio, che stanno sopra la lobby */
 @media (max-width: 560px) {
-    .fanta-gifs { gap: 10px; }
+    .fanta-gifs { gap: 6px; }
     .fanta-gif { width: 62px; height: 62px; }
-    .fanta-caselle { gap: 11px; padding-left: 8px; }
-    .fanta-casella { height: 72px; padding: 4px 2px; }
+    .fanta-caselle { gap: 6px; }
+    .fanta-casella { width: 62px; height: 62px; }
 }
 
 /* Prova contro la CPU: pulsanti di fine partita nel pannello (solo sui telefoni, vedi sotto) */
