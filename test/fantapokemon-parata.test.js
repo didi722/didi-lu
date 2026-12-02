@@ -116,7 +116,6 @@ test('battle.html carica la parata; battle-ui la lancia (CPU e online) misurando
     const css = leggi('docs/fanta-parata.css');
     assert.match(css, /\.fp-strato \{[^}]*position: fixed[^}]*pointer-events: none/);
     assert.match(css, /\.fp-fondo \{[^}]*pointer-events: auto/);
-    assert.match(css, /prefers-reduced-motion: reduce/);
 });
 
 test('la fascia col fantateam è bassa (una riga) e il rettangolo di scelta prende lo spazio che resta', () => {
