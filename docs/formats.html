@@ -287,6 +287,7 @@
                 <div class="format-optional-box">
                     <div id="dynamic-rules-container">
                     </div>
+                    <p id="avviso-campo" class="format-random-nota fanta-errore" role="status" hidden></p>
                     
                     <button type="button" class="btn-add-rule" onclick="aggiungiRigaRegola()">
                         + ADD SPECIFIC RESTRICTION
@@ -747,6 +748,30 @@ function rimuoviFasciaFanta(i) {
     disegnaFasceFanta(c.fasce);
 }
 // Sotto le fasce: cosa non va, oppure il riepilogo ("36 credits · 6 Pokémon · 5 bands (12/8/5/3/1)")
+// Effetti di campo fissi: la generazione da cui esistono (e l'ultima, per la Grandine). Se il formato è di un'altra generazione l'effetto si gioca lo stesso, con i suoi
+// effetti di sempre (palestra.js: applica con { formato: true }): qui si avvisa soltanto, senza bloccare il salvataggio.
+const GEN_CAMPI = { rain: [2], sun: [2], sand: [2], hail: [2, 8], snow: [9], electric: [6], grassy: [6], psychic: [6], misty: [6], trickroom: [4] };
+const NOME_CAMPI = { rain: 'Rain', sun: 'Harsh sunlight', sand: 'Sandstorm', hail: 'Hail', snow: 'Snow', electric: 'Electric Terrain', grassy: 'Grassy Terrain', psychic: 'Psychic Terrain', misty: 'Misty Terrain', trickroom: 'Trick Room' };
+function aggiornaAvvisoCampo() {
+    const box = document.getElementById('avviso-campo');
+    if (!box) return;
+    let gen = 0;
+    if (tipoEffettivo() === 'fanta') gen = Number(((document.getElementById('random-format') || {}).value || '').replace(/^gen(\d+).*/, '$1')) || 0;
+    else gen = Number((document.getElementById('mandatory-gen-value') || {}).value) || 0;
+    const frasi = [];
+    if (gen) {
+        for (const r of raccogliDatiRegole()) {
+            if (r.category !== 'campo' || !r.value || !GEN_CAMPI[r.value]) continue;
+            const [da, fino = 9] = GEN_CAMPI[r.value];
+            if (gen < da || gen > fino) frasi.push(`${NOME_CAMPI[r.value]} doesn't exist in Gen ${gen}`);
+        }
+    }
+    box.textContent = frasi.length ? `Warning: ${frasi.join(' · ')}. It will be in the battle anyway, with the same effects it has in the generations where it exists.` : '';
+    box.hidden = !frasi.length;
+}
+document.addEventListener('change', () => setTimeout(aggiornaAvvisoCampo, 0));
+document.addEventListener('click', e => { if (e.target.closest && e.target.closest('#dynamic-rules-container, .btn-add-rule')) setTimeout(aggiornaAvvisoCampo, 50); });
+
 function aggiornaProblemiFanta() {
     const box = document.getElementById('fanta-problemi');
     if (!box) return;

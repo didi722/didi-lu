@@ -97,3 +97,14 @@ test('Formats: "Field effect" sta tra le restrizioni specifiche, solo nei format
     assert.match(formats, /\["snow", "Snow"\], \["hail", "Hail"\]/);
     assert.doesNotMatch(formats, /format-meteo-fisso/);
 });
+
+test('Formats: un effetto di campo che non esiste nella generazione del formato (Grandine in Gen 9, Psychic Terrain in Gen 4) dà un avviso, ma non blocca il salvataggio', () => {
+    const formats = leggi('docs', 'formats.html');
+    assert.match(formats, /id="avviso-campo"/);
+    assert.match(formats, /hail: \[2, 8\], snow: \[9\]/);
+    assert.match(formats, /psychic: \[6\]/);
+    assert.match(formats, /doesn't exist in Gen \$\{gen\}/);
+    const salva = formats.slice(formats.indexOf('async function salvaNuovoFormato'), formats.indexOf('async function salvaNuovoFormato') + 12000);
+    assert.doesNotMatch(salva, /avviso-campo|GEN_CAMPI/, 'il salvataggio non guarda l\'avviso');
+    assert.match(formats, /FORMAT RULE|Palestra\.campiDelRegolamento/);
+});
