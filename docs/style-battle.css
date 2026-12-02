@@ -806,12 +806,22 @@ html[data-lobby-fanta] .cab-insegna, html[data-lobby-fanta] .cab-campo { display
 html[data-lobby-fanta] .cab-schermo { padding: 0; background: transparent; }
 html[data-lobby-fanta] .palco-box { max-width: none; }
 html[data-lobby-fanta] .palco-box::before, html[data-lobby-fanta] .palco-box::after { display: none; }
-html[data-lobby-fanta]:not(.app) .palco { width: 100%; height: 440px; }
+html[data-lobby-fanta]:not(.app) .palco { width: 100%; height: 570px; }      /* lo spazio che prima prendeva la fascia in basso va al rettangolo di scelta */
 html[data-lobby-fanta] .velo.lobby { padding: 22px 26px; }
 /* la console si sdoppia in tre pezzi separati: i crediti e il timer (sopra), il rettangolo di scelta, la fascia col fantateam */
 html[data-lobby-fanta] .console { display: flex; flex-direction: column; gap: 16px; background: transparent; border: 0; box-shadow: none; }
 .fanta-cima { display: block; }
 html[data-lobby-fanta] .cab-schermo { background: var(--carta); border: var(--bordo-forte); box-shadow: var(--sh-12); }
+/* la fascia col fantateam è bassa: una riga sola (tasti a sinistra, le caselle, Ready a destra) */
+html[data-lobby-fanta]:not(.app) .comandi, html[data-modo="fit"][data-lobby-fanta]:not(.app) .comandi { height: auto; }
+html[data-lobby-fanta]:not(.app) .comandi .corpo { min-height: 0; padding: 12px 18px 12px 18px; overflow: visible; }
+html[data-lobby-fanta]:not(.app) .fanta-barra-team { display: flex; align-items: center; gap: 16px; }
+html[data-lobby-fanta]:not(.app) .fanta-azioni { display: contents; }
+html[data-lobby-fanta]:not(.app) .fanta-azioni-sx { order: 0; flex: none; }
+html[data-lobby-fanta]:not(.app) .fanta-caselle { order: 1; flex: 1 1 auto; min-width: 0; padding: 8px 6px 4px; gap: 12px; }
+html[data-lobby-fanta]:not(.app) .fanta-azioni > .btn { order: 2; flex: none; }
+html[data-lobby-fanta]:not(.app) .fanta-casella { width: 62px; height: 62px; padding: 4px; }
+html[data-lobby-fanta]:not(.app) .fanta-casella-prezzo { top: -5px; right: -7px; min-width: 20px; padding: 0 5px; font-size: .68rem; }
 html[data-lobby-fanta] .comandi { border: var(--bordo-forte); box-shadow: var(--sh-8);
     background: radial-gradient(color-mix(in srgb, var(--inchiostro) 9%, transparent) 1.2px, transparent 1.6px) 0 0 / 9px 9px, var(--crema); }
 /* il rettangolo di scelta: raggi di sole a due toni (come gli sfondi "sfida") con una mezzatinta sopra; le fasce sono mensole colorate */
