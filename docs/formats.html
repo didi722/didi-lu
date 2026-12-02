@@ -638,16 +638,18 @@ function apriCreazioneFormato() {
 
 // La X e il velo chiudono il modale di creazione/modifica del formato (lo stesso modale: lo collegano sia "aggiungi" sia "modifica")
 function collegaChiusuraModaleFormato(modal) {
+    // chiudere senza salvare perde quello che si è scritto: si chiede conferma (anche per un clic fuori dal modale fatto per sbaglio)
+    const chiudi = () => {
+        if (!confirm('Are you sure you want to close? What you entered will be lost.')) return;
+        modal.style.setProperty('display', 'none', 'important');
+        if (typeof idFormatoInModifica !== 'undefined') idFormatoInModifica = null;      // (finisce la modifica)
+    };
     const closeBtn = document.getElementById('close-format-modal');
-    if (closeBtn) {
-        closeBtn.onclick = () => modal.style.setProperty('display', 'none', 'important');
-    }
-    // Sfondo cliccabile per chiudere (versione robusta)
+    if (closeBtn) closeBtn.onclick = chiudi;
+    // Sfondo cliccabile per chiudere: conta solo il clic sullo sfondo stesso. (Un tasto dentro il modale che sparisce dalla pagina quando lo si preme,
+    // come la X di una riga di regola, non deve chiudere il modale: dopo che è stato tolto, "closest" non lo trova più dentro il modale.)
     modal.onclick = (e) => {
-        // Se il click NON è avvenuto dentro .format-modal-content, chiudi il modale
-        if (!e.target.closest('.format-modal-content')) {
-            modal.style.setProperty('display', 'none', 'important');
-        }
+        if (e.target === modal) chiudi();
     };
 }
 
@@ -2182,19 +2184,7 @@ document.addEventListener('DOMContentLoaded', () => {
 document.addEventListener("DOMContentLoaded", () => {
   caricaEVisualizzaFormati();
 
-  // CHIUSURA MODALE AL CLICK ESTERNO SULLO SFONDO (BACKDROP)
-  const modal = document.getElementById('format-modal');
-  if (modal) {
-    modal.addEventListener('click', (event) => {
-      // Se l'elemento cliccato è esattamente il wrapper di sfondo (e non i suoi figli interni)
-      if (event.target === modal) {
-        modal.style.setProperty('display', 'none', 'important');
-        if (typeof idFormatoInModifica !== 'undefined') {
-          idFormatoInModifica = null; // Resetta lo stato di modifica
-        }
-      }
-    });
-  }
+  // (la chiusura del modale, con la conferma, è in collegaChiusuraModaleFormato)
 });
 
 function apriModaleModificaFormato(id, dataJsonB64) {

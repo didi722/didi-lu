@@ -12,8 +12,14 @@ const corpo = nome => { const i = html.indexOf(`function ${nome}(`); assert.ok(i
 test('la chiusura del modale del formato sta in una funzione sola e collega X e velo', () => {
     const f = corpo('collegaChiusuraModaleFormato');
     assert.match(f, /getElementById\('close-format-modal'\)/);
-    assert.match(f, /closeBtn\.onclick = \(\) => modal\.style\.setProperty\('display', 'none', 'important'\)/);
-    assert.match(f, /modal\.onclick = /);
+    // chiudere chiede conferma (un clic fuori per sbaglio) e dà il via solo se si dice sì
+    assert.match(f, /closeBtn\.onclick = chiudi/);
+    assert.match(f, /if \(!confirm\('Are you sure you want to close\?[^']*'\)\) return;\s*modal\.style\.setProperty\('display', 'none', 'important'\)/);
+    // e non c'è un secondo gestore che chiude senza chiedere
+    assert.ok(!/modal\.addEventListener\('click'/.test(html), 'un solo gestore del clic sul velo');
+    // il velo chiude solo se il clic è sul velo stesso: la X di una riga di regola sparisce dalla pagina e prima chiudeva il modale
+    assert.match(f, /modal\.onclick = \(e\) => \{\s*if \(e\.target === modal\) chiudi\(\);/);
+    assert.doesNotMatch(f, /closest\('\.format-modal-content'\)/);
 });
 
 test('sia "aggiungi formato" sia "modifica formato" collegano la chiusura dopo aver aperto il modale', () => {
