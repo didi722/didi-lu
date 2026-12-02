@@ -45,7 +45,8 @@ function livelloFormato(reg) {
 }
 
 function meccanicheAttive(reg) {
-    return reg.generationalMechanics === true;
+    // un fantapokémon segue le regole del Random Battle: Dynamax e Teracristal ci sono dove Showdown li ammette
+    return reg.generationalMechanics === true || String(reg.strutturaSito || '').toLowerCase().trim() === 'fanta';
 }
 
 function formatoSimulatore(reg) {

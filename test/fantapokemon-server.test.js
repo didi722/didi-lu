@@ -183,7 +183,7 @@ test('apriPartita: un formato fantapokémon nasce con info.fanta, un custom game
     assert.match(aperta.info.formato, /^gen9customgame@@@/);
     assert.match(aperta.info.formato, /Picked Team Size = 4/);
     assert.match(aperta.info.formato, /Sleep Clause Mod,Endless Battle Clause/);
-    assert.match(aperta.info.formato, /Terastal Clause/, 'le meccaniche si accendono come nei custom (qui spente)');
+    assert.doesNotMatch(aperta.info.formato, /Terastal Clause|Dynamax Clause/, 'le meccaniche seguono il Random Battle: Teracristal e Dynamax ammessi');
     assert.equal(casa.db.leggi(`partite/${idPartita}/stato`), 'lobby');
     const doppio = await casa.servizio.apriPartita('u1', { stagione: 's1', showdown: 'sd1', match: 2 });
     assert.equal(doppio.info.fanta, true);
