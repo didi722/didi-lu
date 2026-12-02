@@ -142,10 +142,6 @@
             radice.append(el('p', { class: 'fanta-regole' },
                 'This is the fantateam you played your last match with. ',
                 el('strong', { testo: 'Keep it, or build a new one: the old team is lost.' })));
-        } else {
-            radice.append(el('p', { class: 'fanta-regole' },
-                `You have ${crediti(dati.crediti)} to buy ${dati.squadra} Pokémon from your pool: the stronger the Pokémon, the higher its band and its price. `,
-                'Tap one to buy it, tap it again to give it back. Hover (or hold) a Pokémon to see its set.'));
         }
         if ((dati.tema || []).length) {
             radice.append(el('p', { class: 'fanta-tema' }, el('strong', { testo: 'Team theme: ' }),
@@ -174,8 +170,7 @@
         } else {
             radice.append(el('div', { class: 'fanta-fasce' }, fasceDelPool(dati).map(f => el('section', { class: 'fanta-fascia', style: `--banda:${coloreFascia(f.indice)}` },
                 el('h3', { class: 'fanta-fascia-titolo' },
-                    el('span', { testo: `Band ${f.indice + 1}` }), el('span', { class: 'fanta-fascia-prezzo', testo: `${crediti(f.prezzo)} each` }),
-                    el('span', { class: 'fanta-fascia-quanti', testo: `${f.voci.length} in your pool` })),
+                    el('span', { testo: `Band ${f.indice + 1}` }), el('span', { class: 'fanta-fascia-prezzo', testo: `${crediti(f.prezzo)} each` })),
                 el('div', { class: 'fanta-gifs' }, f.voci.map(v => gif(v, true)))))));
         }
 

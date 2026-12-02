@@ -109,12 +109,13 @@ test('fasceDelPool: dalla fascia più cara alla più economica, i più forti (li
 
 test('il pannello: regole e crediti, una sezione per fascia, di ogni Pokémon solo la GIF (niente prezzo, livello, mosse: sono nel tooltip)', () => {
     const { radice } = disegna(dati());
-    assert.match(radice.textContent, /You have 36 credits to buy 6 Pokémon from your pool/);
+    assert.doesNotMatch(radice.textContent, /You have 36 credits|Tap one to buy it|Hover \(or hold\)/, 'niente frase di istruzioni');
     assert.equal(conClasse(radice, 'fanta-fascia').length, 5);
     assert.equal(conClasse(radice, 'fanta-gif').length, 20);
     const titoli = conClasse(radice, 'fanta-fascia-titolo').map(t => t.textContent);
-    assert.match(titoli[0], /Band 1.*12 credits each.*2 in your pool/);
-    assert.match(titoli[4], /Band 5.*1 credit each.*6 in your pool/);
+    assert.match(titoli[0], /^Band 1\s*12 credits each$/);
+    assert.match(titoli[4], /^Band 5\s*1 credit each$/);
+    assert.doesNotMatch(radice.textContent, /in your pool/, 'niente conteggio dei Pokémon della fascia');
     const gif = conClasse(radice, 'fanta-gif')[0];
     assert.equal(tutti(gif, e => e.tag === 'img').length, 1, 'la GIF del Pokémon');
     assert.equal(gif.textContent, '', 'nessun testo sopra la GIF: né nome, né livello, né mosse');

@@ -669,7 +669,7 @@ html:not(.app) #campo { transform: translateX(calc(-100px * var(--scala-campo, 1
     background: var(--inchiostro); color: var(--carta);
     font: 700 1.05rem var(--nb-font-titoli, 'Josefin Sans', sans-serif); text-transform: uppercase;
     transform: rotate(calc(-2 * var(--nb-rot, 1) * 1deg));
-    box-shadow: var(--shs-4);
+    box-shadow: var(--shs-4); border-radius: var(--raggio);
 }
 .velo .lobby-sotto { margin: 14px 0; max-width: none; font: 600 .85rem var(--nb-font-testo, 'Montserrat', sans-serif); text-transform: none; }
 .lobby-stati { margin: 14px 0 0; padding: 0; list-style: none; font: 700 .95rem var(--nb-font-titoli, 'Josefin Sans', sans-serif); text-transform: uppercase; }
@@ -712,17 +712,16 @@ html:not(.app) #campo { transform: translateX(calc(-100px * var(--scala-campo, 1
     display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px;
     position: sticky; top: -20px; z-index: 3;      /* resta in vista mentre si scorre il pool */
     padding: 8px 12px; background: var(--carta); color: var(--inchiostro);
-    border: var(--bordo); box-shadow: var(--sh-4);
+    border: var(--bordo); box-shadow: var(--sh-4); border-radius: var(--raggio);
     font: 700 .85rem var(--nb-font-titoli, 'Josefin Sans', sans-serif); text-transform: uppercase;
 }
 .fanta-conto b { font-size: 1.2rem; }
-.fanta-barra { flex: 1 1 140px; height: 12px; border: 2px solid var(--inchiostro); background: var(--crema); }
+.fanta-barra { flex: 1 1 140px; height: 12px; border: 2px solid var(--inchiostro); background: var(--crema); border-radius: var(--raggio); overflow: hidden; }
 .fanta-barra i { display: block; height: 100%; background: var(--conferma); transition: width var(--tempo); }
 .fanta-barra.quasi i { background: var(--ambra); }
 .fanta-fasce { display: grid; gap: 16px; }
 .fanta-fascia-titolo { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 0 0 8px; font: 700 .95rem var(--nb-font-titoli, 'Josefin Sans', sans-serif); text-transform: uppercase; }
-.fanta-fascia-prezzo { padding: 1px 8px; background: var(--inchiostro); color: var(--carta); font-size: .75rem; letter-spacing: .06em; }
-.fanta-fascia-quanti { font-size: .7rem; opacity: .6; }
+.fanta-fascia-prezzo { padding: 1px 8px; background: var(--inchiostro); color: var(--carta); font-size: .75rem; letter-spacing: .06em; border-radius: var(--raggio); }
 .fanta-gifs { display: flex; flex-wrap: wrap; gap: 12px; padding: 4px 8px 8px 4px; }
 /* una GIF del pool: il Pokémon su un disco del colore del suo primo tipo, a mezzatinta, come nel Box (--tipo la scrive FantaLobby). Il prezzo è quello della fascia
    (sul titolo), il resto sta nel tooltip. Passandoci sopra si ingrandisce; scelto ha un anello ambra; se non ci sta più nei crediti è grigio. */
@@ -766,7 +765,7 @@ html:not(.app) #campo { transform: translateX(calc(-100px * var(--scala-campo, 1
 .fanta-casella.piena[aria-disabled="true"] { cursor: default; }
 .fanta-casella-prezzo {
     position: absolute; top: -6px; right: -6px; z-index: 1; min-width: 24px; padding: 1px 6px; box-sizing: border-box;
-    background: var(--inchiostro); color: var(--carta); text-align: center; border-radius: 10px;
+    background: var(--inchiostro); color: var(--carta); text-align: center; border-radius: var(--raggio);
     font: 700 .78rem/1.3 var(--nb-font-titoli, 'Josefin Sans', sans-serif);
 }
 
@@ -776,7 +775,7 @@ html:not(.app) #campo { transform: translateX(calc(-100px * var(--scala-campo, 1
 .fanta-sopra .fanta-conto { position: static; flex: 1 1 auto; min-width: 0; }
 .fanta-timer {
     flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 78px; padding: 4px 12px;
-    background: var(--carta); color: var(--inchiostro); border: var(--bordo); box-shadow: var(--sh-4);
+    background: var(--carta); color: var(--inchiostro); border: var(--bordo); box-shadow: var(--sh-4); border-radius: var(--raggio);
 }
 .fanta-timer-etichetta { font: 700 .62rem var(--nb-font-titoli, 'Josefin Sans', sans-serif); text-transform: uppercase; letter-spacing: .08em; opacity: .7; }
 .fanta-timer-valore { font: 800 1.45rem/1.1 var(--nb-font-testo, 'Montserrat', sans-serif); font-variant-numeric: tabular-nums; }
@@ -811,7 +810,7 @@ html[data-lobby-fanta] .velo.lobby { padding: 22px 26px; }
 /* la console si sdoppia in tre pezzi separati: i crediti e il timer (sopra), il rettangolo di scelta, la fascia col fantateam */
 html[data-lobby-fanta] .console { display: flex; flex-direction: column; gap: 16px; background: transparent; border: 0; box-shadow: none; }
 .fanta-cima { display: block; }
-html[data-lobby-fanta] .cab-schermo { background: var(--carta); border: var(--bordo-forte); box-shadow: var(--sh-12); }
+html[data-lobby-fanta] .cab-schermo { background: var(--carta); border: var(--bordo-forte); box-shadow: var(--sh-12); border-radius: var(--raggio); overflow: hidden; }
 /* la fascia col fantateam è bassa: una riga sola (tasti a sinistra, le caselle, Ready a destra) */
 html[data-lobby-fanta]:not(.app) .comandi, html[data-modo="fit"][data-lobby-fanta]:not(.app) .comandi { height: auto; }
 html[data-lobby-fanta]:not(.app) .comandi .corpo { min-height: 0; padding: 12px 18px 12px 18px; overflow: visible; }
@@ -822,7 +821,7 @@ html[data-lobby-fanta]:not(.app) .fanta-caselle { order: 1; flex: 1 1 auto; min-
 html[data-lobby-fanta]:not(.app) .fanta-azioni > .btn { order: 2; flex: none; }
 html[data-lobby-fanta]:not(.app) .fanta-casella { width: 62px; height: 62px; padding: 4px; }
 html[data-lobby-fanta]:not(.app) .fanta-casella-prezzo { top: -5px; right: -7px; min-width: 20px; padding: 0 5px; font-size: .68rem; }
-html[data-lobby-fanta] .comandi { border: var(--bordo-forte); box-shadow: var(--sh-8);
+html[data-lobby-fanta] .comandi { border: var(--bordo-forte); box-shadow: var(--sh-8); border-radius: var(--raggio);
     background: radial-gradient(color-mix(in srgb, var(--inchiostro) 9%, transparent) 1.2px, transparent 1.6px) 0 0 / 9px 9px, var(--crema); }
 /* il rettangolo di scelta: raggi di sole a due toni (come gli sfondi "sfida") con una mezzatinta sopra; le fasce sono mensole colorate */
 html[data-lobby-fanta] .velo.lobby {
@@ -831,8 +830,8 @@ html[data-lobby-fanta] .velo.lobby {
         repeating-conic-gradient(from 0deg at 50% 30%, color-mix(in srgb, var(--ambra) 24%, var(--crema)) 0 6deg, var(--crema) 6deg 12deg);
 }
 html[data-lobby-fanta] .fanta-fascia {
-    padding: 8px 14px 12px; background: color-mix(in srgb, var(--carta) 78%, transparent); border: 3px solid var(--inchiostro); border-left: 10px solid var(--banda, var(--ambra));
-    box-shadow: var(--sh-3);
+    padding: 8px 14px 12px; background: color-mix(in srgb, var(--carta) 78%, transparent); border: var(--bordo); border-left: 10px solid var(--banda, var(--ambra));
+    box-shadow: var(--sh-3); border-radius: var(--raggio);
 }
 html[data-lobby-fanta] .fanta-fascia-prezzo { background: var(--banda, var(--inchiostro)); color: var(--inchiostro); border: 2px solid var(--inchiostro); }
 html[data-lobby-fanta] .fanta-fasce { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 18px 16px; }      /* le mensole una accanto all'altra finché c'è posto */
@@ -865,6 +864,10 @@ html.app .fanta-conto, html.app .fanta-sopra { top: 46px; }      /* sotto i tast
     .fanta-caselle { gap: 6px; }
     .fanta-casella { width: 62px; height: 62px; }
 }
+
+/* Il meteo del palco (meteo-palco.js): la grandine, che lo schermo di Showdown non anima, ha un canvas trasparente davanti al campo e dietro a lobby e cartelli */
+.mp-canvas { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 12; pointer-events: none; opacity: 0; transition: opacity .6s ease; }
+.mp-canvas.acceso { opacity: 1; }
 
 /* Prova contro la CPU: pulsanti di fine partita nel pannello (solo sui telefoni, vedi sotto) */
 .riga-azioni.azioni-cpu { display: none; margin-top: 12px; }

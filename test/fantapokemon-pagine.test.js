@@ -242,3 +242,15 @@ test('i crediti e il timer stanno fuori dal rettangolo di scelta (#fanta-cima so
     assert.match(css, /html\[data-lobby-fanta\] \.velo\.lobby \{[^}]*repeating-conic-gradient/, 'il rettangolo ha uno sfondo');
     assert.match(css, /\.lobby \.fanta-sopra \{ position: sticky/, 'sticky solo quando sta dentro la lobby');
 });
+
+test('gli elementi della lobby seguono il tema scelto: angoli (--raggio), bordi e ombre dalle variabili del tema, anche nella parata', () => {
+    const css = leggi('docs/style-battle.css');
+    for (const sel of [/\.fanta-conto \{[^}]*border-radius: var\(--raggio\)/, /\.fanta-timer \{[^}]*border-radius: var\(--raggio\)/, /\.fanta-barra \{[^}]*border-radius: var\(--raggio\)/,
+        /\.fanta-fascia-prezzo \{[^}]*border-radius: var\(--raggio\)/, /\.fanta-casella-prezzo \{[^}]*border-radius: var\(--raggio\)/,
+        /html\[data-lobby-fanta\] \.cab-schermo \{[^}]*border-radius: var\(--raggio\)/, /html\[data-lobby-fanta\] \.comandi \{[^}]*border-radius: var\(--raggio\)/,
+        /html\[data-lobby-fanta\] \.fanta-fascia \{[^}]*border: var\(--bordo\)[^}]*border-radius: var\(--raggio\)/]) assert.match(css, sel, String(sel));
+    const parata = leggi('docs/fanta-parata.css');
+    assert.match(parata, /\.fp-fondo \{[^}]*var\(--ambra[^}]*border-radius: var\(--raggio/);
+    assert.match(parata, /\.fp-titolo \{[^}]*border-radius: var\(--raggio/);
+    assert.match(parata, /\.fp-nome \{[^}]*border-radius: var\(--raggio/);
+});
