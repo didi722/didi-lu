@@ -452,6 +452,12 @@ if (!firebase.apps.length) {
     firebase.initializeApp(firebaseConfig);
 }
 const db = firebase.database();
+// La struttura di ogni formato (categoria in minuscolo -> strutturaSito): dice "Random teams" o "Fantateams" dove un match non ha team (li dà Showdown, o il fantateam si è fatto subito prima del match)
+const struttureFormati = {};
+const struttureFormatiPronte = db.ref('regolamenti').once('value').then(snap => {
+    snap.forEach(c => { const r = c.val(); if (r && r.categoria) struttureFormati[String(r.categoria).toLowerCase().trim()] = String(r.strutturaSito || '').toLowerCase().trim(); });
+}).catch(() => {});
+const etichettaSenzaTeam = categoria => (struttureFormati[String(categoria || '').toLowerCase().trim()] === 'fanta' ? 'Fantateams' : 'Random teams');
 const auth = firebase.auth(); // Fondamentale!
 
 
@@ -1629,6 +1635,7 @@ async function apriModaleShowdown(sdId, sdData) {
         if (a > b) vittorie.p1++; else if (b > a) vittorie.p2++;
     });
 
+    await struttureFormatiPronte;
     const cartoline = elencoMatch.map((mKey, i) => {
         const m = matches[mKey];
         const team1Escaped = jsq(m.team1);
@@ -1646,7 +1653,7 @@ async function apriModaleShowdown(sdId, sdData) {
                 </button>` : `
                 <div class="sd-team sd-team-${lato} sd-senza-team${vince ? ' sd-vincitore' : ''}${perde ? ' sd-perde' : ''}"${stile ? ` data-stile-card="${stile}"` : ''} style="--c: ${colore};">
                     ${vince ? '<span class="sd-win">WIN</span>' : ''}
-                    <span class="sd-team-nome">Random teams</span>
+                    <span class="sd-team-nome">${etichettaSenzaTeam(info.categoria)}</span>
                 </div>`;
         return `
             <article class="sd-match" style="--i: ${i};">
@@ -2302,13 +2309,13 @@ async function popolaSelectTeamSpecificoPerPlayer(p1, p2, formato) {
         t1Select.innerHTML = generaHtmlOptionsTeams(data, formato, p1);
         t2Select.innerHTML = generaHtmlOptionsTeams(data, formato, p2);
 
-        // Un formato Random non ha team da scegliere (li dà Showdown a ogni set): il match si registra senza
+        // Un formato Random non ha team da scegliere (li dà Showdown a ogni set), e un fantapokémon neppure (il fantateam si compone subito prima del match): il match si registra senza
         const regolamenti = (await db.ref('regolamenti').once('value')).val() || {};
-        const eRandom = Object.values(regolamenti).some(r => r && String(r.categoria || '').toLowerCase().trim() === String(formato || '').toLowerCase().trim()
-            && String(r.strutturaSito || '').toLowerCase().trim() === 'random');
+        const struttura = String((Object.values(regolamenti).find(r => r && String(r.categoria || '').toLowerCase().trim() === String(formato || '').toLowerCase().trim()) || {}).strutturaSito || '').toLowerCase().trim();
+        const eRandom = struttura === 'random', eFanta = struttura === 'fanta';
         [t1Select, t2Select].forEach(sel => {
-            sel.dataset.random = eRandom ? '1' : '';
-            if (eRandom) sel.innerHTML = '<option value="">Random teams</option>';
+            sel.dataset.random = eRandom || eFanta ? '1' : '';
+            if (eRandom || eFanta) sel.innerHTML = `<option value="">${eFanta ? 'Fantateams' : 'Random teams'}</option>`;
         });
 
         console.log("✅ Targeted population completed successfully");
@@ -3267,6 +3274,7 @@ selector.style.height = 'auto';
     document.querySelectorAll('.replay-versus').forEach(e => e.remove());
 
     selector.innerHTML = '<span class="set-messaggio">Caricamento replay...</span>';
+    await struttureFormatiPronte;
     // La finestra si apre subito (lo sfondo e la X), ma il resto resta invisibile finché intestazione, set, badge e scocca non sono pronti: se compaiono uno alla volta
     // ognuno sposta gli altri (la console, centrata, scattava a ogni arrivo). Poi compare tutto insieme (finally, più sotto).
     modal.classList.add('in-preparazione');
@@ -3303,14 +3311,14 @@ selector.style.height = 'auto';
 
         miniHeader.innerHTML = `
             <div class="mini-team-info side-didi">
-                <div class="mini-team-col"><span class="badge-label">${teamDidi || 'Random teams'}</span><span class="mini-badges" data-replay-badge="1"></span></div>
+                <div class="mini-team-col"><span class="badge-label">${teamDidi || etichettaSenzaTeam(sdData.info.categoria)}</span><span class="mini-badges" data-replay-badge="1"></span></div>
                 <div id="header-gifs-didi" class="mini-gifs-row"></div>
             </div>
 
             <div class="mini-score-box">${scoreDidi} - ${scoreLu}</div>
 
             <div class="mini-team-info side-lu">
-                <div class="mini-team-col"><span class="badge-label">${teamLu || 'Random teams'}</span><span class="mini-badges" data-replay-badge="2"></span></div>
+                <div class="mini-team-col"><span class="badge-label">${teamLu || etichettaSenzaTeam(sdData.info.categoria)}</span><span class="mini-badges" data-replay-badge="2"></span></div>
                 <div id="header-gifs-lu" class="mini-gifs-row"></div>
             </div>
         `;

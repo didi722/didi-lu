@@ -499,10 +499,11 @@ function disegnaOpzioniFormati() {
         const nomeCat = reg && reg.categoria;
         if (!nomeCat) return;
         const random = FormatoRandom.eRandom(reg);
+        const fanta = String(reg.strutturaSito || '').toLowerCase().trim() === 'fanta';
         if (regole.formatoRandom === true && !random) return;
         if (regole.formatoRandom === false && random) return;
-        // un formato Random può essere una categoria di stagione: nessun team da iscrivere, Showdown ne dà uno nuovo a ogni set
-        select.innerHTML += `<option value="${nomeCat}">${nomeCat}${random ? ' (Random)' : ''}</option>`;
+        // un formato Random può essere una categoria di stagione: nessun team da iscrivere, Showdown ne dà uno nuovo a ogni set; un fantapokémon neppure (il fantateam si compone prima di ogni match)
+        select.innerHTML += `<option value="${nomeCat}">${nomeCat}${random ? ' (Random)' : (fanta ? ' (Fantapokémon)' : '')}</option>`;
     });
 }
 

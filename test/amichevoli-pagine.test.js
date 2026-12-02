@@ -43,7 +43,7 @@ test('amichevoli.js: serie da 1, 3, 5, 7; team fissi o cambiabili solo in una se
     assert.match(src, /'Change after each battle'/);
     assert.match(src, /opzioniSquadre\.hidden = serie === 1/, 'con una partita sola non c\'è nulla da scegliere');
     assert.match(src, /new random teams in every battle/, 'nei Random lo si dice');
-    assert.match(src, /cambioTeam: serie > 1 && !scelta\.random && cambioTeam/);
+    assert.match(src, /cambioTeam: serie > 1 && !scelta\.random && !scelta\.fanta && cambioTeam/, 'né nei Random né nei fantapokémon');
     assert.match(src, /bestOf: serie/);
     assert.match(src, /chiama\('sfidaAmichevole'/);
 });
@@ -91,7 +91,7 @@ test('battle-ui.js: il Random (anche nelle stagioni) non chiede team: basta "Rea
     assert.match(ufficiale, /if \(online\.info\.random\)/);
     assert.match(ufficiale, /mandaPronto\(\{ pronto: !online\.pronti\[mioLato\] \}\)/);
     // la richiesta del Random vale per ogni partita online, non solo per le amichevoli
-    assert.match(src, /if \(online && online\.info\.random && mioLato && lato === mioLato && richiesta\.side\)/);
+    assert.match(src, /if \(online && \(online\.info\.random \|\| online\.info\.fanta\) && mioLato && lato === mioLato && richiesta\.side\)/);
     assert.ok(!/online && online\.amichevole && online\.info\.random && mioLato/.test(src), 'niente più solo amichevoli');
     // un solo modo di dire "pronto"
     const pronto = corpo(src, 'mandaPronto');
@@ -167,9 +167,10 @@ test('admin.html: un formato Random si può scegliere come categoria di una stag
 
 test('hub.html: nel formato Random non c\'è nessun team da scegliere (bottone "RANDOM" già a posto)', () => {
     const src = leggi('hub.html');
-    assert.match(src, /const eRandom = !!datiFormato && String\(datiFormato\.strutturaSito/);
+    assert.match(src, /const struttura = !!datiFormato \? String\(datiFormato\.strutturaSito/);
+    assert.match(src, /const eRandom = struttura === 'random', eFanta = struttura === 'fanta'/);
     assert.match(src, /counterHTML = eRandom \? 'RANDOM'/);
-    assert.match(src, /if \(eRandom\) \{\s*btn\.title = /);
+    assert.match(src, /if \(senzaTeam\) \{\s*btn\.title = /);
     assert.match(src, /btn\.onclick = \(\) => openTeamPicker\(format, nomeUtenteClean\)/, 'gli altri formati aprono ancora la scelta dei team');
     assert.match(leggi('style-hub.css'), /\.btn-team\.btn-random \{ cursor: help; \}/);
 });
@@ -177,7 +178,7 @@ test('hub.html: nel formato Random non c\'è nessun team da scegliere (bottone "
 test('profile.html: i formati Random non compaiono tra i team ancora da iscrivere', () => {
     const src = leggi('profile.html');
     assert.match(src, /formatiSenzaTeam: stato\.formatiSenzaTeam/);
-    assert.match(src, /strutturaSito \|\| ''\)\.toLowerCase\(\)\.trim\(\) === 'random'/);
+    assert.match(src, /\['random', 'fanta'\]\.includes\(String\(r\.strutturaSito \|\| ''\)\.toLowerCase\(\)\.trim\(\)\)/, 'né i Random né i fantapokémon');
     assert.equal((src.match(/PP\.daFare\(playerID, stato\.stagioni, stato\.sfide, \{ formatiSenzaTeam: stato\.formatiSenzaTeam \}\)/g) || []).length, 2);
 });
 

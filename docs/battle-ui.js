@@ -26,6 +26,8 @@ import { nuovoTeamCpu, nuovoCervello, meccanicheDelFormato, nomeNeutro, caricaSt
 import { BattagliaOnline } from './motore-online.js';
 import { TEAM_PROVA_1, TEAM_PROVA_2 } from './team-prova.js';
 import './formato-random.js';   // self.FormatoRandom: i formati Random Battle di Showdown
+import './fantapokemon.js';       // self.FantaPokemon: i formati fantapokémon (crediti, fasce di prezzo)
+import './fanta-lobby.js';        // self.FantaLobby: il pannello dove si compone il fantateam
 import './nomi-unici.js';       // self.NomiUnici
 import './nomi-log.js';         // self.NomiLog
 import './illusione-client.js'; // self.IllusioneClient: l'Illusione svelata non azzera i potenziamenti
@@ -851,7 +853,7 @@ function avviaReazioni(id, funzioni) {
 // Formato Random: del proprio team non c'è altro che la richiesta del simulatore. Le colonne dei player lo mostrano da lì (specie e
 // nome) a ogni set, perché i team cambiano; quello dell'avversario si scopre man mano che scende in campo.
 let firmaSquadraRandom = '';
-function squadraRandomDaRichiesta(richiesta) {
+function squadraRandomDaRichiesta(richiesta) {      // (anche nei fantapokémon: il team non è del Box)
     const pokemon = (richiesta.side.pokemon || []).map(p => ({
         species: String(p.details || '').split(', ')[0],
         name: String(p.ident || '').replace(/^p\d: /, '')
@@ -860,7 +862,7 @@ function squadraRandomDaRichiesta(richiesta) {
     if (!pokemon.length || firma === firmaSquadraRandom) return;
     firmaSquadraRandom = firma;
     impostaPartita({
-        senzaAnteprima: true,
+        senzaAnteprima: !!online.info.random,       // nel fantapokémon c'è l'anteprima squadre, come nei custom
         latiNoti: [mioLato],
         [mioLato]: { candidati: [{ nome: '', set: pokemon }] },
         [avversarioDi(mioLato)]: { candidati: [{ nome: '', set: [] }] }
@@ -965,6 +967,7 @@ function contoAllaRovescia(link, prossimo) {
 // Lobby: scelta del team per tutto il match
 // -----------------------------------------------------
 function disegnaLobby() {
+    if (online.info.fanta) return disegnaLobbyFanta();
     if (online.amichevole) return disegnaLobbyAmichevole();
     nascondiMessaggio();
     if (!mioLato) {
@@ -1027,6 +1030,72 @@ function disegnaLobby() {
     );
 }
 
+// Lobby di un fantapokémon (stagione o amichevole): il fantateam non si sceglie dal Box, si compone qui con i crediti del formato, dal pool che
+// il server dà a ognuno. Chi ha già giocato un match con un fantateam lo tiene o ne chiede uno nuovo (perdendo il vecchio).
+// Il pool e i controlli sono del server (fantaPartita): da qui si chiede lo stato, si manda la scelta e si dice "pronto".
+function disegnaLobbyFanta() {
+    nascondiMessaggio();
+    const info = online.info;
+    const titolo = el('h2', { class: 'lobby-titolo', testo: online.amichevole ? `${info.categoria}: build your fantateam` : `Match ${info.match}: build your fantateam` });
+    if (!mioLato) {
+        const riga = lato => el('li', { testo: `${nomeDi(lato)}: ${online.pronti[lato] ? 'ready ✓' : 'building a fantateam…'}` });
+        return mostraLobby(titolo, el('ul', { class: 'lobby-stati' }, riga('p1'), riga('p2')));
+    }
+    const avv = avversarioDi(mioLato);
+    const statoAvv = el('strong', { testo: online.pronti[avv] ? `${nomeDi(avv)} is ready.` : `${nomeDi(avv)} is still building.` });
+    const intro = online.amichevole ? el('p', { class: 'lobby-sotto' }, `${info.bestOf > 1 ? `Best of ${info.bestOf}` : 'One battle'} · no points, nothing saved. `, statoAvv)
+        : el('p', { class: 'lobby-sotto' }, statoAvv);
+
+    if (!online.fanta) {
+        // la prima volta si chiede il pool al server (senza ripetere la richiesta se fallisce: c'è il tasto per riprovare)
+        if (!online.invioLobby && !online.erroreLobby) chiediFanta({});
+        return mostraLobby(titolo, intro,
+            online.erroreLobby ? el('p', { class: 'errore', testo: online.erroreLobby }) : el('p', { class: 'lobby-sotto', testo: 'Getting your pool…' }),
+            online.erroreLobby ? el('div', { class: 'riga-azioni' }, el('button', { type: 'button', class: 'btn primario', onclick: () => { online.erroreLobby = ''; disegnaLobby(); } }, 'Try again')) : null);
+    }
+
+    mostraLobby(titolo, intro, self.FantaLobby.pannello(document, {
+        dati: online.fanta,
+        selezione: online.fantaSel || [],
+        pronto: !!online.pronti[mioLato],
+        occupato: !!online.invioLobby,
+        errore: online.erroreLobby,
+        nuovaArmata: !!online.fantaNuova,
+        icona,
+        azioni: {
+            scegli: id => {
+                const sel = online.fantaSel || [];
+                online.fantaSel = sel.includes(id) ? sel.filter(x => x !== id) : [...sel, id];
+                online.erroreLobby = '';
+                disegnaLobby();
+            },
+            conferma: () => chiediFanta({ azione: 'conferma', scelti: online.fantaSel || [] }),
+            tieni: () => chiediFanta({ azione: 'tieni' }),
+            nuova: () => chiediFanta({ azione: 'nuova' }),
+            annulla: () => mandaPronto({ pronto: false }),
+            armaNuova: () => { online.fantaNuova = true; disegnaLobby(); },
+            disarmaNuova: () => { online.fantaNuova = false; disegnaLobby(); }
+        }
+    }));
+}
+
+// Chiede al server il pool e il fantateam (azione: niente | 'conferma' + scelti | 'tieni' | 'nuova'); confermare o tenere vale anche come "pronto"
+async function chiediFanta(parametri) {
+    online.invioLobby = true;
+    online.erroreLobby = '';
+    disegnaLobby();
+    try {
+        const r = (await online.funzioni.httpsCallable('fantaPartita')({ id: online.id, ...parametri })).data;
+        online.fanta = r;
+        online.fantaSel = (r.scelti || []).slice();
+        online.fantaNuova = false;
+    } catch (e) {
+        online.erroreLobby = e.message;
+    }
+    online.invioLobby = false;
+    ridisegnaLobby();
+}
+
 // "Pronto" nella lobby (prima del primo set, o tra un set e l'altro): parametri = { team } oppure { pronto } nei Random
 async function mandaPronto(parametri) {
     online.invioLobby = true;
@@ -1044,6 +1113,7 @@ async function mandaPronto(parametri) {
 // Lobby di una partita amichevole: un team del Box (del formato, o qualunque in modalità libera), oppure solo "Ready" nei Random.
 // Con i team cambiabili si torna qui tra un set e l'altro ("tra_set"): si può tenere il team di prima o sceglierne un altro.
 function disegnaLobbyAmichevole() {
+    if (online.info.fanta) return disegnaLobbyFanta();
     nascondiMessaggio();
     const info = online.info;
     const traSet = online.stato === 'tra_set';
@@ -1119,7 +1189,7 @@ function mostraEsitoAmichevole() {
 const SERIE_RIVINCITA = [1, 3, 5, 7];
 function descrizioneSerie(bestOf, cambioTeam) {
     if (bestOf <= 1) return 'one battle';
-    return `best of ${bestOf}${cambioTeam && !online.info.random ? ', teams can change' : ''}`;
+    return `best of ${bestOf}${cambioTeam && !online.info.random && !online.info.fanta ? ', teams can change' : ''}`;
 }
 
 function rivincitaUi() {
@@ -1166,10 +1236,11 @@ function rivincitaUi() {
     blocco.append(...[
         el('p', { class: 'rivincita-testo' }, el('b', { testo: 'Play again?' }), chiusa ? ` ${chiusa}` : ''),
         gruppo('Length', SERIE_RIVINCITA.map(n => [n, n === 1 ? 'One battle' : `Best of ${n}`]), f.serie, v => { f.serie = v; }),
-        f.serie > 1 && !online.info.random
+        f.serie > 1 && !online.info.random && !online.info.fanta
             ? gruppo('Teams', [[false, 'Fixed'], [true, 'Change after each battle']], f.cambioTeam, v => { f.cambioTeam = v; })
             : null,
         online.info.random && f.serie > 1 ? el('p', { class: 'rivincita-nota', testo: 'New random teams in every battle.' }) : null,
+        online.info.fanta ? el('p', { class: 'rivincita-nota', testo: 'Each of you keeps the fantateam or builds a new one before the match.' }) : null,
         errore,
         el('div', { class: 'rivincita-azioni' },
             el('button', { type: 'button', class: 'btn primario piccolo', disabled: occupato, onclick: offriRivincita }, occupato ? 'Sending…' : 'Play again'))
@@ -1184,7 +1255,7 @@ async function offriRivincita() {
     mostraEsitoAmichevole();
     try {
         const r = (await online.funzioni.httpsCallable('sfidaAmichevole')({
-            rivincita: online.info.sfida, bestOf: f.serie, cambioTeam: f.serie > 1 && !online.info.random && f.cambioTeam
+            rivincita: online.info.sfida, bestOf: f.serie, cambioTeam: f.serie > 1 && !online.info.random && !online.info.fanta && f.cambioTeam
         })).data;
         if (r && r.accettata) return vaiAllaPartita(r.id);        // anche l'altro la voleva: si parte
         return attendiRivincita();
@@ -1397,7 +1468,7 @@ function avviaProssimaScena() {
 // player (battle-extra.js) ricominciano da capo quando entra in scena il set nuovo, non prima (il set di prima è ancora in vista)
 function rinnovaSquadre() {
     if (!online) return;
-    if (online.info.random) {
+    if (online.info.random || online.info.fanta) {
         if (online.richiestaRandom) squadraRandomDaRichiesta(online.richiestaRandom);
         online.richiestaRandom = null;
     } else if (online.info.cambioTeam) {
@@ -2262,7 +2333,7 @@ function collegaEventi(b) {
             squadraTooltip = richiesta.side.pokemon;
             if (scena) scena.battle.myPokemon = squadraPerTooltip(scena.battle, squadraTooltip);
         }
-        if (online && online.info.random && mioLato && lato === mioLato && richiesta.side) {
+        if (online && (online.info.random || online.info.fanta) && mioLato && lato === mioLato && richiesta.side) {
             if (prossimaScena) online.richiestaRandom = richiesta;       // set nuovo: le colonne cambiano quando entra in scena
             else squadraRandomDaRichiesta(richiesta);
         }
@@ -2546,7 +2617,7 @@ function disegnaPannello(lato) {
     const p = pannelli[lato];
     const avv = nomeDi(avversarioDi(lato));
 
-    if (online && online.stato === 'lobby') return corpo.append(messaggio(online.info.random ? 'Press Ready above.' : 'Pick your team above.'));
+    if (online && online.stato === 'lobby') return corpo.append(messaggio(online.info.random ? 'Press Ready above.' : (online.info.fanta ? 'Build your fantateam above.' : 'Pick your team above.')));
     // Finché il campo anima il pannello è sempre lo stesso, col tasto per saltare l'animazione, anche se è
     // l'ultimo turno del set o del match (senza una nuova richiesta, con "Set over" o "The match is over"
     // si capirebbe in anticipo che sta per finire)

@@ -182,7 +182,7 @@ test('un formato Random non si usa dove servono i team (Team Builder del Box), m
     assert.match(admin, /<script src="formato-random\.js"><\/script>/);
     assert.ok(!/nomeCat && !FormatoRandom\.eRandom\(reg\)/.test(admin), 'non è più escluso dalle stagioni');
     assert.match(admin, /FormatoRandom\.eRandom\(reg\);/);
-    assert.match(admin, /\$\{random \? ' \(Random\)' : ''\}/, 'si riconosce nel menu');
+    assert.match(admin, /\$\{random \? ' \(Random\)' : \(fanta \? ' \(Fantapokémon\)' : ''\)\}/, 'si riconosce nel menu');
     // la stagione Randomize usa solo formati Random, la Monoformat nessuno (tipo-stagione.js: formatoRandom)
     assert.match(admin, /regole\.formatoRandom === true && !random\) return;/);
     assert.match(admin, /regole\.formatoRandom === false && random\) return;/);

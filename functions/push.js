@@ -345,12 +345,15 @@ async function notificaMvpScadenza({ db, messaging, stagione, info, ore }) {
     return invia({ db, messaging, uids: uidDeiGiocatori(utenti.val() || {}, ids), n, chiaveUnica: `mvp-scadenza-${stagione}-${ore}` });
 }
 
-/** "Iscrivi i tuoi team": agli iscritti che in qualche formato non hanno ancora registrato nessun team */
+/** "Iscrivi i tuoi team": agli iscritti che in qualche formato non hanno ancora registrato nessun team (non nei Random e nei fantapokémon: lì non c'è nessun team da iscrivere) */
 async function notificaIscriviTeam({ db, messaging, stagione, info }) {
-    const [utenti, iscrittiSnap, teamSnap] = await Promise.all([
-        db.ref('users').once('value'), db.ref(`seasons/${stagione}/iscritti`).once('value'), db.ref(`seasons/${stagione}/teams_iscritti`).once('value')
+    const [utenti, iscrittiSnap, teamSnap, regolamentiSnap] = await Promise.all([
+        db.ref('users').once('value'), db.ref(`seasons/${stagione}/iscritti`).once('value'), db.ref(`seasons/${stagione}/teams_iscritti`).once('value'),
+        db.ref('regolamenti').once('value')
     ]);
-    const formati = Object.values((info && info.selected_formats) || {});
+    const senzaIscrizione = new Set(Object.values(regolamentiSnap.val() || {})
+        .filter(r => r && r.categoria && ['random', 'fanta'].includes(idDi(r.strutturaSito))).map(r => idDi(r.categoria)));
+    const formati = Object.values((info && info.selected_formats) || {}).filter(f => !senzaIscrizione.has(idDi(f)));
     const teams = teamSnap.val() || {};
     const senzaTeam = id => formati.some(f => {
         const voci = teams[f] || {};

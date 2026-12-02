@@ -34,6 +34,8 @@
     const esc = t => String(t ?? '').replace(/[&<>"']/g, c =>
         ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     const eRandom = reg => !!(reg && String(reg.strutturaSito || '').toLowerCase().trim() === 'random');
+    // un fantapokémon non vuole team del Box: il fantateam si compone subito prima del match (docs/fantapokemon.js)
+    const eFanta = reg => !!(reg && String(reg.strutturaSito || '').toLowerCase().trim() === 'fanta');
     // partita sola, o al meglio dei 3, 5, 7 (come il server: functions/partita.js, SERIE_AMMESSE)
     const SERIE = [{ valore: 1, testo: 'One battle' }, { valore: 3, testo: 'Best of 3' }, { valore: 5, testo: 'Best of 5' }, { valore: 7, testo: 'Best of 7' }];
 
@@ -227,12 +229,12 @@
 
         // Le voci: i formati (alfabetici, i Random in fondo) e la modalità libera
         const formati = Object.values(regolamenti).filter(r => r && r.categoria)
-            .map(r => ({ nome: r.categoria, random: eRandom(r), reg: r }))
+            .map(r => ({ nome: r.categoria, random: eRandom(r), fanta: eFanta(r), reg: r }))
             .sort((a, b) => (a.random - b.random) || a.nome.localeCompare(b.nome));
         const voci = formati.map(f => {
             const nostri = miei.perFormato[chiaveFormato(f.nome)] || 0;
             const loro = suoi.perFormato[chiaveFormato(f.nome)] || 0;
-            return { tipo: 'formato', nome: f.nome, random: f.random, nostri, loro, giocabile: f.random || nostri > 0 };
+            return { tipo: 'formato', nome: f.nome, random: f.random, fanta: f.fanta, nostri, loro, giocabile: f.random || f.fanta || nostri > 0 };
         });
         voci.push({ tipo: 'libera', nome: 'Free battle', random: false, nostri: miei.totale, loro: suoi.totale, giocabile: miei.totale > 0 });
 
@@ -247,17 +249,19 @@
         nota.hidden = true;
 
         // I team in una serie: fissi, o cambiabili dopo ogni partita. Con una partita sola non c'è nulla da scegliere; nei Random i team
-        // cambiano comunque a ogni partita, da soli.
+        // cambiano comunque a ogni partita, da soli; nei fantapokémon il fantateam vale per tutto il match.
         const opzioniSquadre = el('div', 'amic-opzioni');
         opzioniSquadre.append(scelte('Teams', [{ valore: false, testo: 'Fixed' }, { valore: true, testo: 'Change after each battle' }], cambioTeam, v => { cambioTeam = v; aggiornaSquadre(); }));
         const notaSquadre = el('p', 'sfida-sotto amic-nota');
         opzioniSquadre.append(notaSquadre);
         function aggiornaSquadre() {
             const random = !!(scelta && scelta.random);
-            const sceglibili = serie > 1 && !random;
+            const fanta = !!(scelta && scelta.fanta);
+            const sceglibili = serie > 1 && !random && !fanta;
             opzioniSquadre.hidden = serie === 1;
             opzioniSquadre.querySelector('.amic-gruppo').hidden = !sceglibili;
             notaSquadre.textContent = random ? 'Showdown gives each of you new random teams in every battle.'
+                : fanta ? 'Each of you builds a fantateam with the format credits just before the match and keeps it for the whole series.'
                 : cambioTeam ? (scelta && scelta.tipo === 'libera' ? 'After every battle each of you can pick another team from your Box: any format goes.'
                     : 'After every battle each of you can pick another team, always in this format.')
                 : 'Each of you picks a team at the start and keeps it for the whole series.';
@@ -271,6 +275,7 @@
             b.disabled = !v.giocabile;
             const etichetta = v.tipo === 'libera' ? 'Any team · level 50'
                 : v.random ? 'Random teams'
+                : v.fanta ? 'Fantateam'
                 : v.giocabile ? `${v.nostri} of your teams` : 'no team of yours';
             b.innerHTML = `<span>${esc(v.nome)}</span><span class="sfida-rimasti">${esc(etichetta)}</span>`;
             b.addEventListener('click', () => {
@@ -279,7 +284,7 @@
                 opzioniLibera.hidden = v.tipo !== 'libera';
                 aggiornaSquadre();
                 // chi sfidi non ha team: può accettare lo stesso dopo averne fatto uno (lo controlla il server), ma meglio saperlo
-                const senzaTeam = !v.random && v.loro === 0;
+                const senzaTeam = !v.random && !v.fanta && v.loro === 0;
                 nota.hidden = !senzaTeam;
                 nota.textContent = senzaTeam ? `${lui.nome} has no team for this yet: they'll have to build one in the Box before accepting.` : '';
                 invia.disabled = false;
@@ -293,7 +298,7 @@
         aggiornaSquadre();
 
         if (!voci.some(v => v.giocabile)) {
-            corpo.replaceChildren(messaggio("You have no team in your Box yet: build one first, or challenge in a Random Battle format if there is one."), elenco);
+            corpo.replaceChildren(messaggio("You have no team in your Box yet: build one first, or challenge in a Random Battle or Fantapokémon format if there is one."), elenco);
         } else {
             corpo.replaceChildren(elenco, opzioniLibera, riga, opzioniSquadre, nota);
         }
@@ -307,7 +312,7 @@
                 await chiama('sfidaAmichevole', {
                     a: lui.nome, tipo: scelta.tipo, categoria: scelta.tipo === 'formato' ? scelta.nome : undefined,
                     stile: scelta.tipo === 'libera' ? stile : undefined, bestOf: serie,
-                    cambioTeam: serie > 1 && !scelta.random && cambioTeam
+                    cambioTeam: serie > 1 && !scelta.random && !scelta.fanta && cambioTeam
                 });
                 chiudiModale();
                 avviso(`Friendly challenge sent to ${lui.nome}`);

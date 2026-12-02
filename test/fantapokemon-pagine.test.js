@@ -1,0 +1,115 @@
+'use strict';
+// Il fantapokémon nelle pagine e nelle Function: che sia collegato dappertutto, e che i punti che trattano a parte i formati senza team
+// da iscrivere (Random) trattino allo stesso modo anche il fantapokémon.
+//
+//   npm test        (dalla cartella principale)
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { caricaTeamSito } = require('./ayuda-sim.js');
+const F = require('../docs/fantapokemon.js');
+const FR = require('../docs/formato-random.js');
+const Palestra = require('../docs/palestra.js');
+
+const leggi = rel => fs.readFileSync(path.join(__dirname, '..', rel), 'utf8');
+
+const REG = { categoria: 'Fanta Gen 9', strutturaSito: 'fanta', genRuleType: 'within', genRuleValue: '9', battleStyle: 'singles', generationalMechanics: false, fanta: F.campiRegolamento({}).fanta };
+
+test('Function fantaPartita: esposta, con la stessa gestione degli errori delle altre della partita', () => {
+    const src = leggi('functions/index.js');
+    assert.match(src, /exports\.fantaPartita = richiamabile\('fantaPartita'\)/);
+    assert.match(leggi('functions/partita.js'), /return \{ apriPartita, pronto, inviaScelta, annullaScelta, salvaPartita, fantaPartita,/);
+    // il server porta con sé i dati che servono a filtrare il pool con le regole del formato
+    assert.ok(fs.existsSync(path.join(__dirname, '..', 'functions', 'pkm-gens', 'pokedex_base.json')));
+    assert.ok(fs.existsSync(path.join(__dirname, '..', 'functions', 'formato-pool.js')));
+});
+
+test('il formato di Showdown di un fantapokémon è lo stesso sul server e nel sito (custom game, 4 su 6, clausole dei custom)', async () => {
+    const server = leggi('functions/partita.js');
+    const fn = new Function('FormatoRandom', server.slice(server.indexOf('function generazioneFormato'), server.indexOf('function trovaRegolamento')) + '\nreturn { formatoSimulatore };')(FR);
+    const sito = await caricaTeamSito();
+    for (const reg of [REG, { ...REG, generationalMechanics: true }, { ...REG, battleStyle: 'doubles', genRuleValue: '9' }, { ...REG, genRuleValue: '4' }, { ...REG, genRuleValue: '2', battleStyle: 'doubles' }]) {
+        assert.equal(fn.formatoSimulatore(reg), sito.formatoSimulatore(reg), JSON.stringify(reg));
+    }
+    assert.equal(fn.formatoSimulatore(REG), 'gen9customgame@@@Picked Team Size = 4,HP Percentage Mod,Sleep Clause Mod,Endless Battle Clause,Terastal Clause');
+    assert.equal(fn.formatoSimulatore({ ...REG, strutturaSito: 'anything_goes' }).includes('Sleep Clause Mod'), false, 'Anything Goose resta senza clausole');
+});
+
+test('la pagina di battaglia carica il fantapokémon e usa la Function; le amichevoli e le stagioni hanno la stessa lobby', () => {
+    const src = leggi('docs/battle-ui.js');
+    assert.match(src, /import '\.\/fantapokemon\.js'/);
+    assert.match(src, /import '\.\/fanta-lobby\.js'/);
+    assert.match(src, /httpsCallable\('fantaPartita'\)/);
+    assert.match(src, /function disegnaLobby\(\) \{\n    if \(online\.info\.fanta\) return disegnaLobbyFanta\(\);/);
+    assert.match(src, /function disegnaLobbyAmichevole\(\) \{\n    if \(online\.info\.fanta\) return disegnaLobbyFanta\(\);/);
+    // come nei Random, il proprio team si legge dalla richiesta del simulatore; ma l'anteprima squadre c'è (non si nasconde l'avversario)
+    assert.match(src, /\(online\.info\.random \|\| online\.info\.fanta\) && mioLato && lato === mioLato/);
+    assert.match(src, /senzaAnteprima: !!online\.info\.random,/);
+    assert.match(src, /senzaAnteprima: !!\(online\.info && online\.info\.random\)/);
+    // il fantateam vale per tutto il match: niente "team cambiabili" nella rivincita
+    assert.match(src, /f\.serie > 1 && !online\.info\.random && !online\.info\.fanta/);
+    assert.match(leggi('docs/style-battle.css'), /\.fanta-carta \{/);
+});
+
+test('team del Box e partite amichevoli: il fantapokémon non ne carica', () => {
+    assert.match(leggi('docs/team-sito.js'), /info\.random \|\| info\.fanta \? \[\] : await caricaTeamAmichevoli/);
+    assert.match(leggi('docs/team-sito.js'), /struttura === 'custom' \|\| struttura === 'fanta'/);
+    const box = leggi('docs/box.html');
+    assert.equal((box.match(/=== 'fanta'/g) || []).length >= 2, true, 'né nell\'elenco dei formati del filtro, né in quello del Team Builder');
+});
+
+test('Formats: il tipo Fantapokémon, i crediti e le fasce, e le regole del custom restano', () => {
+    const html = leggi('docs/formats.html');
+    assert.match(html, /<script src="fantapokemon\.js"><\/script>/);
+    assert.ok(html.indexOf('formato-random.js') < html.indexOf('fantapokemon.js'), 'fantapokemon.js ha bisogno di formato-random.js');
+    assert.match(html, /<option value="fanta">Fantapokémon<\/option>/);
+    for (const id of ['section-fanta', 'fanta-random', 'fanta-crediti', 'fanta-squadra', 'fanta-fasce', 'fanta-aggiungi-fascia', 'fanta-problemi']) assert.match(html, new RegExp(`id="${id}"`), id);
+    // salvare: la configurazione si controlla e finisce nel regolamento, insieme alle regole del custom
+    assert.match(html, /Object\.assign\(payload, FantaPokemon\.campiRegolamento\(configFanta\)\)/);
+    assert.match(html, /FantaPokemon\.problemiConfig\(configFanta\)/);
+    assert.match(html, /if \(tipoFormato === 'custom' \|\| tipoFormato === 'fanta'\) \{\n            const campi/);
+    // modificare: la configurazione torna nell'editor e le restrizioni si ripopolano
+    assert.match(html, /if \(formato\.strutturaSito === 'fanta'\) impostaConfigFanta\(FantaPokemon\.configDi\(formato\)\)/);
+    // lo stile, la generazione e la tier li decide il Random Battle scelto
+    assert.match(html, /scatolaObbligatori\.style\.display = tipo === 'fanta' \? 'none' : ''/);
+    assert.match(leggi('docs/style-formats.css'), /\.fanta-fascia-riga \{/);
+});
+
+test('Hub, Profilo, Match, Admin e amichevoli: nessun team da iscrivere nei fantapokémon, come nei Random', () => {
+    assert.match(leggi('docs/hub.html'), /counterHTML = eRandom \? 'RANDOM' : eFanta \? 'FANTA'/);
+    assert.match(leggi('docs/hub.html'), /const isFull = senzaTeam \|\|/);
+    assert.match(leggi('docs/profile.html'), /\['random', 'fanta'\]\.includes\(String\(r\.strutturaSito/);
+    const matches = leggi('docs/matches.html');
+    assert.match(matches, /eFanta \? 'Fantateams' : 'Random teams'/);
+    assert.match(matches, /etichettaSenzaTeam\(info\.categoria\)/);
+    assert.match(leggi('docs/admin.html'), /\(Fantapokémon\)/);
+    const amichevoli = leggi('docs/amichevoli.js');
+    assert.match(amichevoli, /const eFanta = reg =>/);
+    assert.match(amichevoli, /giocabile: f\.random \|\| f\.fanta \|\| nostri > 0/);
+    assert.match(amichevoli, /cambioTeam: serie > 1 && !scelta\.random && !scelta\.fanta && cambioTeam/);
+});
+
+test('la palestra non ammette un fantapokémon (i suoi team sono quelli del Box)', () => {
+    assert.equal(Palestra.eDoppio({ ...REG, battleStyle: 'doubles' }), false);
+    assert.equal(Palestra.eDoppio({ categoria: 'Custom doppio', strutturaSito: 'custom', battleStyle: 'doubles', genRuleValue: '9' }), true);
+});
+
+test('il riepilogo del formato (tooltip) dice pool, crediti e fasce; il campo fisso resta come nei custom', () => {
+    const T = require('../docs/formato-tooltip.js');
+    const html = T.generaRiepilogoFormatoHtml('Fanta Gen 9', { ...REG, descrizioneBreve: 'Fantacalcio con i Pokémon', campoFisso: ['rain'] });
+    assert.match(html, /Fantapok.mon/);
+    assert.match(html, /gen9randombattle/);
+    assert.match(html, /36 for 6 Pok.mon/);
+    assert.match(html, /12 ×2 · 8 ×3 · 5 ×4 · 3 ×5 · 1 ×6/);
+    assert.match(html, /Built before each match/);
+    assert.match(html, /Pokémon Origin/);
+});
+
+test('REGOLE-DATABASE.md spiega il formato e il nodo chiuso fantaSquadre', () => {
+    const doc = leggi('REGOLE-DATABASE.md');
+    assert.match(doc, /Formato \*\*Fantapokémon\*\*/);
+    assert.match(doc, /`fantaSquadre\/<uid>\/<formato>` e `fantaSquadre\/<uid>\/<formato>__amichevole` \(\*\*chiusi al sito\*\*/);
+    assert.match(doc, /\(`partiteServer`, `fantaSquadre`,/);
+    assert.equal(/"fantaSquadre"\s*:\s*\{[^}]*"\.read"\s*:\s*true/.test(doc), false, 'il nodo non si apre mai al sito');
+});

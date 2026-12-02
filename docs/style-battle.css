@@ -704,6 +704,58 @@ html:not(.app) #campo { transform: translateX(calc(-100px * var(--scala-campo, 1
 .scheda-team-icone { display: flex; flex-wrap: wrap; }
 .picon { display: inline-block; flex-shrink: 0; width: 40px; height: 30px; }
 
+/* Fantapokémon: i crediti, il pool diviso in fasce di prezzo e il fantateam che si compone subito prima del match */
+.fanta { display: grid; gap: 12px; }
+.velo .fanta-regole, .velo .fanta-tema, .velo .fanta-nota { margin: 0; max-width: none; font: 600 .85rem var(--nb-font-testo, 'Montserrat', sans-serif); text-transform: none; }
+.velo .fanta-nota { font-weight: 700; color: var(--pericolo); }
+.fanta-conto {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px;
+    position: sticky; top: -20px; z-index: 3;      /* resta in vista mentre si scorre il pool */
+    padding: 8px 12px; background: var(--carta); color: var(--inchiostro);
+    border: var(--bordo); box-shadow: var(--sh-4);
+    font: 700 .85rem var(--nb-font-titoli, 'Josefin Sans', sans-serif); text-transform: uppercase;
+}
+.fanta-conto b { font-size: 1.2rem; }
+.fanta-barra { flex: 1 1 140px; height: 12px; border: 2px solid var(--inchiostro); background: var(--crema); }
+.fanta-barra i { display: block; height: 100%; background: var(--conferma); transition: width var(--tempo); }
+.fanta-barra.quasi i { background: var(--ambra); }
+.fanta-fasce { display: grid; gap: 16px; }
+.fanta-fascia-titolo { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 0 0 8px; font: 700 .95rem var(--nb-font-titoli, 'Josefin Sans', sans-serif); text-transform: uppercase; }
+.fanta-fascia-prezzo { padding: 1px 8px; background: var(--inchiostro); color: var(--carta); font-size: .75rem; letter-spacing: .06em; }
+.fanta-fascia-quanti { font-size: .7rem; opacity: .6; }
+.fanta-carte { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px; padding: 2px 8px 8px 2px; }
+.fanta-carta {
+    --tilt: calc(-.6 * var(--nb-rot, 1) * 1deg);
+    position: relative;
+    display: flex; flex-direction: column; align-items: flex-start; gap: 2px;
+    padding: 8px 10px 8px 10px;
+    background: var(--carta); color: var(--inchiostro);
+    border: var(--bordo); box-shadow: var(--sh-4);
+    font: inherit; text-align: left; cursor: pointer;
+    transform: rotate(var(--tilt));
+    transition: transform var(--tempo), box-shadow var(--tempo), background-color var(--tempo);
+}
+.fanta-carta:nth-child(even) { --tilt: calc(.6 * var(--nb-rot, 1) * 1deg); }
+.fanta-carta:hover:not(:disabled) { z-index: 2; transform: var(--alza); box-shadow: var(--sh-7); }
+.fanta-carta:active:not(:disabled) { transform: var(--atterra); box-shadow: 0 0 0 var(--inchiostro); }
+.fanta-carta:focus-visible { outline: 3px dashed var(--inchiostro); outline-offset: 4px; }
+.fanta-carta:disabled { cursor: default; }
+.fanta-carta:disabled:not(.scelta) { opacity: .5; transform: none; box-shadow: none; }
+.fanta-carta.troppo-caro { opacity: .45; }
+.fanta-carta.scelta { background: var(--ambra); }
+.fanta-prezzo {
+    position: absolute; top: -8px; right: -8px; min-width: 26px; padding: 2px 6px; box-sizing: border-box;
+    background: var(--inchiostro); color: var(--carta); text-align: center;
+    font: 700 .85rem/1.2 var(--nb-font-titoli, 'Josefin Sans', sans-serif);
+}
+.fanta-icona { display: flex; }
+.fanta-nome { font: 700 .9rem var(--nb-font-titoli, 'Josefin Sans', sans-serif); text-transform: uppercase; }
+.fanta-livello { font: 700 .7rem var(--nb-font-testo, 'Montserrat', sans-serif); opacity: .65; }
+.fanta-tipi { font: 700 .7rem var(--nb-font-testo, 'Montserrat', sans-serif); text-transform: uppercase; letter-spacing: .04em; }
+.fanta-set, .fanta-mosse { font: 600 .7rem/1.35 var(--nb-font-testo, 'Montserrat', sans-serif); opacity: .8; }
+.fanta-squadra .fanta-carta { cursor: default; }
+@media (max-width: 560px) { .fanta-carte { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; } }
+
 /* Prova contro la CPU: pulsanti di fine partita nel pannello (solo sui telefoni, vedi sotto) */
 .riga-azioni.azioni-cpu { display: none; margin-top: 12px; }
 
@@ -896,6 +948,7 @@ html[data-modo="fit"] .corpo { min-height: 0; overflow-x: hidden; overflow-y: au
 .btn.primario { background: var(--conferma); }
 .btn.primario:hover:not(:disabled) { background: var(--conferma-scuro); color: var(--carta); }
 .btn.scelto { background: var(--colore-mio, var(--ambra)); }
+.btn.pericolo { background: var(--pericolo); color: var(--carta); }
 .btn.nascosto { visibility: hidden; }
 .btn.piccolo { padding: 6px 10px 4px; font-size: .72rem; border-width: 2px; box-shadow: var(--sh-3); }
 .btn.piccolo:hover:not(:disabled) { box-shadow: var(--sh-5); }

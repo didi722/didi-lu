@@ -88,11 +88,11 @@ test('il server e il browser usano gli stessi campi fissi: lo stato del set li p
     assert.match(motore, /campoFisso/);
 });
 
-test('Formats: "Field effect" sta tra le restrizioni specifiche, solo nei formati custom, e al salvataggio diventa campoFisso (non una restrizione sui team)', () => {
+test('Formats: "Field effect" sta tra le restrizioni specifiche, solo nei formati custom (e fantapokémon), e al salvataggio diventa campoFisso (non una restrizione sui team)', () => {
     const formats = leggi('docs', 'formats.html');
     assert.match(formats, /campo: \{\s*label: "Field effect",\s*soloCustom: true/);
     assert.match(formats, /MAPPA_DEFINIZIONE_REGOLE\[cat\]\.soloCustom && !eCustom/);
-    assert.match(formats, /if \(tipoFormato === 'custom'\) \{[\s\S]*payload\.campoFisso = campi/);
+    assert.match(formats, /if \(tipoFormato === 'custom' \|\| tipoFormato === 'fanta'\) \{[\s\S]*payload\.campoFisso = campi/);
     assert.match(formats, /tutteLeRegole\.filter\(r => r\.category !== 'campo'\)/);
     assert.match(formats, /\["snow", "Snow"\], \["hail", "Hail"\]/);
     assert.doesNotMatch(formats, /format-meteo-fisso/);

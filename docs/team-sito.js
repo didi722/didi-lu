@@ -31,7 +31,7 @@ export function livelloFormato(regolamento) {
 // (formats.html), sempre a partire dalla "custom game" della generazione:
 //   - tutte le partite: anteprima squadre, bring 6 pick 4
 //   - Official VGC: singolo o doppio secondo vgcFormat, nessuna clausola in battaglia
-//   - Custom Format: clausole standard di Showdown attive in battaglia
+//   - Custom Format (e fantapokémon, che ne ha tutte le regole): clausole standard di Showdown attive in battaglia
 //     (Sleep Clause Mod, Endless Battle Clause). Le altre clausole standard
 //     (Species, Item, Uber, leggendari) riguardano il team e le controlla box.html
 //   - Anything Goose: nessuna clausola
@@ -61,7 +61,7 @@ export function formatoSimulatore(regolamento) {
     if (gen < 5) regole.push('Team Preview');
     regole.push('Picked Team Size = 4');
     if (gen >= 4) regole.push('HP Percentage Mod');
-    if (struttura === 'custom') regole.push('Sleep Clause Mod', 'Endless Battle Clause');
+    if (struttura === 'custom' || struttura === 'fanta') regole.push('Sleep Clause Mod', 'Endless Battle Clause');
     if (!meccanicheAttive(regolamento)) {
         if (gen === 8) regole.push('Dynamax Clause');
         if (gen === 9) regole.push('Terastal Clause');
@@ -291,7 +291,7 @@ export async function caricaAmichevole(db, info, mioLato) {
             db.ref(`players/${g.id}/info/color`).once('value'),
             db.ref(`players/${g.id}/info/avatar`).once('value')
         ]);
-        const teams = info.random ? [] : await caricaTeamAmichevoli(db, g.id, info, { controlla: lato === mioLato }).catch(() => []);
+        const teams = info.random || info.fanta ? [] : await caricaTeamAmichevoli(db, g.id, info, { controlla: lato === mioLato }).catch(() => []);
         giocatori[lato] = { nome: g.nome, id: g.id, colore: coloreSnap.val(), avatar: avatarSnap.val() || '', teams };
     }
     return { openSheet: false, giocatori };
