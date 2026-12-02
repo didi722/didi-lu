@@ -115,6 +115,28 @@ const megaAmmesse = reg => {
     return !!r && [true, 'true', 'yes', 'allowed'].includes(typeof r.value === 'string' ? r.value.toLowerCase().trim() : r.value);
 };
 
+// ---------- la forza di un Pokémon: livello e tier insieme ----------
+// Il prezzo dipende da due cose: il livello che il Random Battle dà al Pokémon (59-100, più basso = più forte) e la sua tier nella generazione
+// del formato (Uber, OU, UU... nel doppio DUber, DOU...). Pesano uguale; a parità si guardano le statistiche.
+const PUNTI_TIER = {
+    AG: 9, UBER: 8, DUBER: 8, OU: 7, DOU: 7, UUBL: 6, DBL: 6, UU: 5, DUU: 5, RUBL: 4, RU: 4, DRU: 4, NUBL: 3, NU: 3, DNU: 3,
+    PUBL: 2, PU: 2, ZUBL: 1, ZU: 1, NFE: 0, LC: 0
+};
+// Punti di tier da 0 (la più debole) a 9; "(OU)" è sotto l'OU (mezzo punto in meno). null se la tier non si sa (Illegal, CAP, vuota).
+function puntiTier(tier) {
+    const t = String(tier || '').trim().toUpperCase();
+    const sotto = /^\(.*\)$/.test(t);
+    const punti = PUNTI_TIER[t.replace(/[()]/g, '')];
+    return punti === undefined ? null : Math.max(0, punti - (sotto ? 0.5 : 0));
+}
+// Un numero che sale quando il Pokémon è più debole (come il livello): metà livello, metà tier, e le statistiche solo a parità
+function forzaDi(livello, tier, bst) {
+    const delLivello = Math.min(1, Math.max(0, (livello - 55) / 45));
+    const punti = puntiTier(tier);
+    const dellaTier = punti === null ? delLivello : (9 - punti) / 9;      // senza tier si sa solo il livello
+    return Math.round((delLivello + dellaTier) / 2 * 100000) - (bst || 0) / 1000;
+}
+
 // =====================================================
 function creaFanta(PS, { pokedexBase } = {}) {
     const cache = new Map();
@@ -136,6 +158,7 @@ function creaFanta(PS, { pokedexBase } = {}) {
         pokedex();
         const gen = PS.Teams.getGenerator(config.formatoRandom, [1, 2, 3, 4]);
         const dati = config.formatoRandom === 'gen1randombattle' ? gen.randomData : (config.doppio ? gen.randomDoublesSets : gen.randomSets);
+        const dexGen = PS.Dex.forGen ? PS.Dex.forGen(config.gen) : PS.Dex;      // le tier di quella generazione
         const elenco = [];
         for (const chiave of Object.keys(dati || {})) {
             if (/gmax$/.test(chiave)) continue;             // le forme Gigamax sono Pokémon normali con una mossa in più: ci sono già
@@ -144,11 +167,14 @@ function creaFanta(PS, { pokedexBase } = {}) {
             let set;
             try { set = gen.randomSet(specie, {}, false, config.doppio); } catch (e) { continue; }
             if (!set || typeof set.level !== 'number') continue;
+            const specieGen = dexGen.species.get(specie.id);
+            const tier = (config.doppio ? specieGen.doublesTier : specieGen.tier) || '';
             elenco.push({
                 id: specie.id, nome: specie.name, base: id(specie.baseSpecies || specie.name), livello: set.level,
-                // la forza: il livello (più basso = più forte) e, a parità di livello, le statistiche (nelle generazioni vecchie molti Pokémon
-                // hanno lo stesso livello: senza questo le fasce sarebbero molto sbilanciate)
-                forza: set.level * 10000 - (specie.bst || 0),
+                // la forza: livello e tier insieme e, a parità, le statistiche (nelle generazioni vecchie molti Pokémon hanno lo stesso
+                // livello: senza questo le fasce sarebbero molto sbilanciate)
+                tier,
+                forza: forzaDi(set.level, tier, specie.bst),
                 mega: !!specie.isMega,
                 // la riga di pokedex_base.json con le caratteristiche del Pokémon (le forme che non hanno la loro usano quella della specie base)
                 chiaveBase: indiceBase.get(specie.id) || indiceBase.get(id(specie.baseSpecies)) || null
@@ -261,4 +287,4 @@ function creaFanta(PS, { pokedexBase } = {}) {
     return { candidatiDi, creaPool, vista, impacchetta, setAmmesso, pokedex };
 }
 
-module.exports = { creaFanta, voceBannata, mossaAmmessa, strumentoAmmesso, datiStrumento, naturaImposta, confronta };
+module.exports = { creaFanta, puntiTier, forzaDi, voceBannata, mossaAmmessa, strumentoAmmesso, datiStrumento, naturaImposta, confronta };

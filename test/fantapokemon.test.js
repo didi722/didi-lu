@@ -198,7 +198,8 @@ test('creaPool: un Pokémon per specie, il prezzo dice la fascia, ogni voce ha i
     }
     assert.equal(new Set(pool.voci.map(v => v.base)).size, pool.voci.length, 'mai due forme dello stesso Pokémon');
     const livelli = fascia => pool.voci.filter(v => v.fascia === fascia).map(v => v.livello);
-    assert.ok(Math.max(...livelli(0)) <= Math.min(...livelli(4)), 'la fascia più cara ha Pokémon più forti (livelli più bassi) della più economica');
+    const media = a => a.reduce((x, y) => x + y, 0) / a.length;
+    assert.ok(media(livelli(0)) < media(livelli(4)), 'la fascia più cara ha Pokémon più forti (livelli più bassi) della più economica');
     for (const v of pool.voci) {
         const set = JSON.parse(v.json);
         assert.equal(set.level, v.livello);
@@ -234,7 +235,8 @@ test('il team scelto si impacchetta per il simulatore, nell\'ordine scelto, e si
     const scelti = pool.voci.slice(0, 6).map(v => v.id).reverse();
     const packed = f.impacchetta(pool.voci, scelti);
     const sets = sim.Teams.unpack(packed);
-    assert.deepEqual(sets.map(s => s.species), scelti.map(id => pool.voci.find(v => v.id === id).specie));
+    const idSpecie = x => sim.Dex.species.get(x).id;      // il simulatore scrive le forme con trattino o con spazio
+    assert.deepEqual(sets.map(s => idSpecie(s.species)), scelti.map(id => idSpecie(pool.voci.find(v => v.id === id).specie)));
     assert.throws(() => f.impacchetta(pool.voci, ['nonc\'e']), /not in the pool/);
 });
 
@@ -257,7 +259,7 @@ test('regole del custom: i leggendari e i mitici non ci sono se il formato non l
     const solo = f.creaPool({ reg: REG({ restrizioni: { pokemon: { is_legendary: { mode: 'SPECIFIC', value: 'Only Legendary' } } } }), nome: 'Didi', seme: 'solo' });
     assert.ok(solo.voci.length >= 6 && solo.voci.every(speciale));
     // le Mega (Gen 7) ci sono solo se ammesse
-    const mega = reg => Array.from({ length: 10 }, (_, i) => f.creaPool({ reg, nome: 'Didi', seme: `m${i}` }).voci.filter(v => /mega/.test(v.id)).length).reduce((a, b) => a + b, 0);
+    const mega = reg => Array.from({ length: 10 }, (_, i) => f.creaPool({ reg, nome: 'Didi', seme: `m${i}` }).voci.filter(v => sim.Dex.species.get(v.id).isMega).length).reduce((a, b) => a + b, 0);
     const gen7 = extra => REG({ fanta: { formatoRandom: 'gen7randombattle', crediti: 36, squadra: 6, fasce: F.PREDEFINITA.fasce.map(x => ({ ...x })) }, genRuleValue: '7', ...extra });
     assert.equal(mega(gen7()), 0);
     assert.ok(mega(gen7({ restrizioni: { pokemon: { is_mega: { mode: 'SPECIFIC', value: 'true' } } } })) > 0);
@@ -380,4 +382,33 @@ test('restrizioni sulle mosse e sugli strumenti: i campi che il simulatore conos
     assert.equal(strumentoAmmesso(sim.Dex.items.get('Leftovers'), undefined), true);
     assert.equal(confronta(5, { operator: 'between', min: 1, max: 6 }), true);
     assert.equal(confronta('Fire', { operator: 'neq', value: 'fire' }), false);
+});
+
+test('la forza di un Pokémon combina livello e tier: a pari livello conta la tier, a pari tier conta il livello, senza tier solo il livello', async () => {
+    const { puntiTier, forzaDi } = require('../functions/fanta-server.js');
+    assert.equal(puntiTier('Uber'), 8);
+    assert.equal(puntiTier('DUber'), 8);
+    assert.equal(puntiTier('OU'), 7);
+    assert.equal(puntiTier('(DUU)'), 4.5, 'sotto la DUU');
+    assert.equal(puntiTier('ZU'), 1);
+    assert.equal(puntiTier('LC'), 0);
+    for (const x of ['Illegal', 'CAP', '', undefined]) assert.equal(puntiTier(x), null, String(x));
+    assert.ok(forzaDi(80, 'Uber', 600) < forzaDi(80, 'OU', 600), 'stesso livello: la tier più alta è più forte');
+    assert.ok(forzaDi(80, 'OU', 600) < forzaDi(80, 'ZU', 600));
+    assert.ok(forzaDi(70, 'OU', 500) < forzaDi(90, 'OU', 500), 'stessa tier: il livello più basso è più forte');
+    assert.ok(forzaDi(70, 'OU', 500) < forzaDi(70, 'UU', 500));
+    assert.ok(forzaDi(80, 'OU', 600) < forzaDi(80, 'OU', 400), 'a parità di tutto, più statistiche = più forte');
+    assert.ok(forzaDi(70, 'ZU', 400) > forzaDi(70, 'OU', 400), 'livello basso ma tier bassa: non è tra i più forti');
+    assert.equal(forzaDi(80, 'Illegal', 500), forzaDi(80, '', 500), 'senza tier vale il livello');
+    // nel pool: i Pokémon della fascia più cara hanno tier alta e livello basso, quelli della più economica il contrario
+    const f = await fanta();
+    const candidati = f.candidatiDi('gen9randombattle');
+    assert.ok(candidati.every(c => typeof c.tier === 'string'));
+    const per = id => candidati.find(c => c.id === id);
+    assert.equal(per('garchomp').tier, 'UUBL');
+    assert.ok(per('koraidon').forza < per('garchomp').forza && per('garchomp').forza < per('pikachu').forza);
+    const doppio = f.candidatiDi('gen9randomdoublesbattle');
+    assert.equal(doppio.find(c => c.id === 'garchomp').tier, 'DUU', 'nel doppio la tier è quella del doppio');
+    const vecchio = f.candidatiDi('gen4randombattle');
+    assert.equal(vecchio.find(c => c.id === 'garchomp').tier, 'Uber', 'la tier è quella della generazione del formato');
 });
