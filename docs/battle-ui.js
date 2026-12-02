@@ -501,6 +501,8 @@ function disegnaLobbyFantaCpu() {
 // "Ready": i due fantateam (il tuo, e uno nuovo per la CPU) e si parte, senza un'altra intro: c'è già stata prima della lobby
 async function iniziaFantaCpu() {
     const f = cpu.fanta;
+    const partenze = partenzeParataFanta();
+    const squadra = f.scelti.map(id => f.pool.voci.find(v => v.id === id)).filter(Boolean).map(v => ({ specie: v.specie, nome: v.specie }));
     nascondiLobby();
     cpu.avviso = '';
     cpu.ultimoVincitore = null;
@@ -509,6 +511,7 @@ async function iniziaFantaCpu() {
     f.cpuPool = sue.voci;
     f.cpuScelti = self.FantaPokemon.squadraCasuale(sue.voci, c, Math.random().toString(36).slice(2));
     f.giocati = { pool: f.pool.voci, scelti: f.scelti.slice() };
+    avviaParataFanta(squadra, partenze);       // i tuoi Pokémon in primo piano, poi di spalle al loro posto nell'anteprima (lo sfondo c'è subito: copre la partita che parte sotto)
     avviaFantaCpu();
 }
 
@@ -1046,6 +1049,10 @@ const nomeDi = lato => (config && config[lato] ? config[lato].nome : lato.toUppe
 function aggiornaFase() {
     const s = online.stato;
     const eraInGioco = ['in_corso', 'da_salvare', 'salvataggio'].includes(online.statoPrima);
+    // fantapokémon: il match comincia (i due hanno completato il fantateam): i Pokémon scelti fanno la parata prima dell'anteprima. Le caselle si misurano ora, prima che la lobby sparisca
+    const parata = s === 'in_corso' && online.statoPrima === 'lobby' && online.info.fanta && mioLato && online.fanta
+        ? { squadra: (online.fanta.scelti || []).map(id => online.fanta.voci.find(v => v.id === id)).filter(Boolean).map(v => ({ specie: v.specie, nome: v.specie })), partenze: partenzeParataFanta() }
+        : null;
     online.statoPrima = s;
     disegnaInfo();
 
@@ -1086,6 +1093,7 @@ function aggiornaFase() {
     }
     aggiornaStati();
     ridisegnaComandi();
+    if (parata) avviaParataFanta(parata.squadra, parata.partenze);
     // la pagina ha il suo stato (la lobby, o la partita com'è): l'intro che copriva il caricamento può aprirsi
     if (!online.paginaPronta) { online.paginaPronta = true; introPronta(); }      // (solo la prima volta: i set dopo li apre nuovoSet / avviaProssimaScena)
 }
@@ -1547,6 +1555,34 @@ function modoLobbyFanta(attivo) {
     if (attivo) radice.setAttribute('data-lobby-fanta', '');
     else radice.removeAttribute('data-lobby-fanta');
     window.dispatchEvent(new Event('tavolo-rimisura'));
+}
+
+// La parata: quando la partita comincia, i Pokémon scelti partono dalle caselle della fascia sotto lo schermo, vengono in primo piano, si girano di spalle e vanno al
+// posto che l'anteprima squadre dà loro (fanta-parata.js). Le caselle vanno misurate PRIMA che la lobby sparisca.
+function partenzeParataFanta() {
+    return [...document.querySelectorAll('.fanta-casella.piena')].map(e => {
+        const r = e.getBoundingClientRect();
+        return r.width ? { left: r.left, top: r.top, width: r.width, height: r.height } : null;
+    });
+}
+function spriteParata(specie, dietro) {
+    if (!dietro) return sprite(specie, false);
+    // di spalle: quelle del sito (sprites/ani-back/) se ci sono, altrimenti Showdown
+    const id = DexSim.species.get(specie).spriteid || specie.toLowerCase().replace(/[^a-z0-9-]/g, '');
+    const locali = self.SpriteLocali && self.SpriteLocali.back;
+    return locali && locali.includes(id) ? el('img', { alt: '', src: `sprites/ani-back/${id}.gif` }) : sprite(specie, true);
+}
+function avviaParataFanta(squadra, partenze) {
+    try {
+        if (!self.FantaParata || !squadra.length) return;
+        const palco = () => { const r = $('palco').getBoundingClientRect(); return { left: r.left, top: r.top, width: r.width, height: r.height }; };
+        if (document.documentElement.getAttribute('data-modo') !== 'fit') $('palco').scrollIntoView({ block: 'nearest' });      // la pagina scorre: lo schermo deve essere in vista
+        self.FantaParata.riproduci({
+            doc: document, win: window, squadra, partenze, palco, campo: $('campo'),
+            creaImmagine: spriteParata,
+            idSprite: specie => DexSim.species.get(specie).spriteid || specie.toLowerCase().replace(/[^a-z0-9-]/g, '')
+        }).catch(errore => console.warn('Fantateam parade skipped', errore));
+    } catch (errore) { console.warn('Fantateam parade not started', errore); }
 }
 
 // Il timer della costruzione del fantateam: un countdown negli specchietti .fanta-timer della lobby (si aggiorna da sé, senza ridisegnare la lobby); a zero chiama onScade
