@@ -289,7 +289,7 @@ test('battle.html: carica lo stile e lo script dell\'intro, prima di quelli che 
 
 test('battle-ui.js: l\'intro parte con ogni battaglia contro la CPU (anche in palestra), con ogni set nuovo e, online, appena si apre la pagina', () => {
     const avvia = funzione(battleUi, 'avviaBattaglia');
-    assert.match(avvia, /nuovoSet\(\);\s*disegnaInfo\(\);\s*if \(cpu\) \{[^}]*introVersus\(undefined, \{ attendi: true \}\);/, 'anche in palestra');
+    assert.match(avvia, /nuovoSet\(\);\s*disegnaInfo\(\);\s*if \(cpu && cpu\.fanta && cpu\.fanta\.introFatta\) \{[^}]*\} else if \(cpu\) \{[^}]*introVersus\(undefined, \{ attendi: true \}\);/, 'anche in palestra (solo il fantapokémon, che l\'ha già fatta prima della lobby, parte senza)');
     // i set dal secondo in poi: quando il set nuovo entra in scena, con il suo numero
     assert.match(funzione(battleUi, 'avviaProssimaScena'), /^function avviaProssimaScena\(\) \{\s*const conIntro = !!prossimaScena;\s*if \(conIntro && !introSet\) introVersus\(prossimoSet\);/);
     // il primo set di un match online: appena si sa chi gioca, prima della lobby (anticipaIntroOnline); non per chi arriva a partita già iniziata

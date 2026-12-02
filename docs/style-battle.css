@@ -723,38 +723,89 @@ html:not(.app) #campo { transform: translateX(calc(-100px * var(--scala-campo, 1
 .fanta-fascia-titolo { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 0 0 8px; font: 700 .95rem var(--nb-font-titoli, 'Josefin Sans', sans-serif); text-transform: uppercase; }
 .fanta-fascia-prezzo { padding: 1px 8px; background: var(--inchiostro); color: var(--carta); font-size: .75rem; letter-spacing: .06em; }
 .fanta-fascia-quanti { font-size: .7rem; opacity: .6; }
-.fanta-carte { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px; padding: 2px 8px 8px 2px; }
-.fanta-carta {
-    --tilt: calc(-.6 * var(--nb-rot, 1) * 1deg);
+.fanta-gifs { display: flex; flex-wrap: wrap; gap: 12px; padding: 4px 8px 8px 4px; }
+/* una GIF del pool: il Pokémon e basta (il prezzo è quello della fascia, il resto sta nel tooltip) */
+.fanta-gif {
+    --tilt: calc(-.8 * var(--nb-rot, 1) * 1deg);
     position: relative;
-    display: flex; flex-direction: column; align-items: flex-start; gap: 2px;
-    padding: 8px 10px 8px 10px;
+    box-sizing: border-box; width: 70px; height: 70px; padding: 5px;
+    display: flex; align-items: center; justify-content: center;
     background: var(--carta); color: var(--inchiostro);
     border: var(--bordo); box-shadow: var(--sh-4);
-    font: inherit; text-align: left; cursor: pointer;
+    font: inherit; cursor: pointer;
     transform: rotate(var(--tilt));
     transition: transform var(--tempo), box-shadow var(--tempo), background-color var(--tempo);
+    -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; touch-action: manipulation;
 }
-.fanta-carta:nth-child(even) { --tilt: calc(.6 * var(--nb-rot, 1) * 1deg); }
-.fanta-carta:hover:not(:disabled) { z-index: 2; transform: var(--alza); box-shadow: var(--sh-7); }
-.fanta-carta:active:not(:disabled) { transform: var(--atterra); box-shadow: 0 0 0 var(--inchiostro); }
-.fanta-carta:focus-visible { outline: 3px dashed var(--inchiostro); outline-offset: 4px; }
-.fanta-carta:disabled { cursor: default; }
-.fanta-carta:disabled:not(.scelta) { opacity: .5; transform: none; box-shadow: none; }
-.fanta-carta.troppo-caro { opacity: .45; }
-.fanta-carta.scelta { background: var(--ambra); }
-.fanta-prezzo {
-    position: absolute; top: -8px; right: -8px; min-width: 26px; padding: 2px 6px; box-sizing: border-box;
+.fanta-gif:nth-child(even) { --tilt: calc(.8 * var(--nb-rot, 1) * 1deg); }
+.fanta-gif:hover:not([aria-disabled="true"]) { z-index: 2; transform: var(--alza); box-shadow: var(--sh-7); }
+.fanta-gif:active:not([aria-disabled="true"]) { transform: var(--atterra); box-shadow: 0 0 0 var(--inchiostro); }
+.fanta-gif:focus-visible, .fanta-casella:focus-visible { outline: 3px dashed var(--inchiostro); outline-offset: 4px; }
+.fanta-gif[aria-disabled="true"] { cursor: default; }
+.fanta-gif.troppo-caro { opacity: .45; }
+.fanta-gif.scelta { background: var(--ambra); }
+.fanta-sprite { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; min-height: 0; pointer-events: none; }
+.fanta-sprite img { max-width: 100%; max-height: 100%; image-rendering: pixelated; -webkit-user-drag: none; }
+.fanta-nome { font: 700 .75rem var(--nb-font-titoli, 'Josefin Sans', sans-serif); text-transform: uppercase; }
+.fanta-squadra .fanta-gif { cursor: default; }
+
+/* La fascia bianca sotto lo schermo: il fantateam che si compone, con i tasti in basso (indietro di una scelta, Clear, Ready) */
+.fanta-barra-team { display: grid; gap: 12px; }
+.fanta-caselle { display: grid; grid-template-columns: repeat(var(--posti, 6), minmax(0, 1fr)); gap: 14px; padding: 8px 6px 2px 10px; }
+.fanta-casella {
+    --tilt: calc(-1.5 * var(--nb-rot, 1) * 1deg);
+    position: relative; box-sizing: border-box; height: 84px; padding: 6px 4px; min-width: 0;
+    display: flex; align-items: center; justify-content: center;
+    font: inherit; color: var(--inchiostro);
+    transform: rotate(var(--tilt));
+    transition: transform var(--tempo), box-shadow var(--tempo), background-color var(--tempo);
+    -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; touch-action: manipulation;
+}
+.fanta-casella:nth-child(even) { --tilt: calc(1.2 * var(--nb-rot, 1) * 1deg); }
+.fanta-casella.vuota { background: transparent; border: 3px dashed var(--inchiostro); opacity: .35; transform: none; }
+.fanta-casella.piena { background: var(--colore-mio, var(--ambra)); border: var(--bordo); box-shadow: var(--sh-5); cursor: pointer; }
+.fanta-casella.piena:hover:not([aria-disabled="true"]) { z-index: 2; transform: var(--alza); box-shadow: var(--sh-8); }
+.fanta-casella.piena:active:not([aria-disabled="true"]) { transform: var(--atterra); box-shadow: 0 0 0 var(--inchiostro); }
+.fanta-casella.piena[aria-disabled="true"] { cursor: default; }
+.fanta-casella-numero {
+    position: absolute; top: -12px; left: -12px; z-index: 1;
+    width: 26px; height: 26px; display: flex; align-items: center; justify-content: center;
+    background: var(--inchiostro); color: var(--carta); border: 2px solid var(--carta);
+    font: 700 .9rem var(--nb-font-titoli, 'Josefin Sans', sans-serif);
+    transform: rotate(calc(-8 * var(--nb-rot, 1) * 1deg));
+}
+.fanta-casella.vuota .fanta-casella-numero { position: static; background: none; color: var(--inchiostro); border: 0; transform: none; opacity: .8; }
+.fanta-casella-prezzo {
+    position: absolute; top: -9px; right: -9px; z-index: 1; min-width: 24px; padding: 1px 5px; box-sizing: border-box;
     background: var(--inchiostro); color: var(--carta); text-align: center;
-    font: 700 .85rem/1.2 var(--nb-font-titoli, 'Josefin Sans', sans-serif);
+    font: 700 .78rem/1.3 var(--nb-font-titoli, 'Josefin Sans', sans-serif);
 }
-.fanta-icona { display: flex; }
-.fanta-nome { font: 700 .9rem var(--nb-font-titoli, 'Josefin Sans', sans-serif); text-transform: uppercase; }
-.fanta-livello { font: 700 .7rem var(--nb-font-testo, 'Montserrat', sans-serif); opacity: .65; }
-.fanta-tipi { font: 700 .7rem var(--nb-font-testo, 'Montserrat', sans-serif); text-transform: uppercase; letter-spacing: .04em; }
-.fanta-set, .fanta-mosse { font: 600 .7rem/1.35 var(--nb-font-testo, 'Montserrat', sans-serif); opacity: .8; }
-.fanta-squadra .fanta-carta { cursor: default; }
-@media (max-width: 560px) { .fanta-carte { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; } }
+.fanta-azioni { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.fanta-azioni-sx { display: flex; gap: 8px; }
+.fanta-indietro { min-width: 44px; font-size: 1.05rem; line-height: 1; }
+/* nell'app la lobby copre tutto lo schermo (anche la fascia dei comandi): lì la barra sta in fondo alla lobby, sempre in vista */
+.fanta-barra-dentro { position: sticky; bottom: -14px; z-index: 4; margin: 14px -22px -14px; padding: 12px 22px 14px; background: var(--carta); color: var(--inchiostro); border-top: var(--bordo-forte); }
+/* (un telefono di traverso è basso: una riga sola, i tasti ai lati delle caselle) */
+html.app .fanta-barra-dentro { margin: 10px -12px -14px; padding: 8px 12px 8px; }
+html.app .fanta-barra-dentro .fanta-barra-team { display: flex; align-items: center; gap: 10px; }
+html.app .fanta-barra-dentro .fanta-azioni { display: contents; }
+html.app .fanta-barra-dentro .fanta-azioni-sx { order: 0; }
+html.app .fanta-barra-dentro .fanta-caselle { order: 1; flex: 1 1 auto; min-width: 0; padding: 6px 4px 2px 8px; gap: 10px; }
+html.app .fanta-barra-dentro .fanta-azioni > .btn { order: 2; }
+html.app .fanta-barra-dentro .fanta-casella { height: 50px; padding: 3px 2px; }
+html.app .fanta-barra-dentro .fanta-casella-numero { top: -9px; left: -9px; width: 20px; height: 20px; font-size: .72rem; }
+html.app .fanta-barra-dentro .fanta-casella-prezzo { top: -7px; right: -7px; min-width: 18px; padding: 0 4px; font-size: .62rem; }
+html.app .fanta-barra-dentro .fanta-azioni-sx { flex-direction: column; gap: 4px; }
+html.app .fanta-barra-dentro .fanta-azioni-sx .btn { padding: 4px 10px 3px; font-size: .68rem; min-width: 0; }
+html.app .fanta-gif { width: 58px; height: 58px; padding: 4px; }
+html.app body.lobby-fanta .cab-insegna { display: none; }
+html.app .fanta-conto { top: 46px; }      /* sotto i tasti Play e audio, che stanno sopra la lobby */
+@media (max-width: 560px) {
+    .fanta-gifs { gap: 10px; }
+    .fanta-gif { width: 62px; height: 62px; }
+    .fanta-caselle { gap: 11px; padding-left: 8px; }
+    .fanta-casella { height: 72px; padding: 4px 2px; }
+}
 
 /* Prova contro la CPU: pulsanti di fine partita nel pannello (solo sui telefoni, vedi sotto) */
 .riga-azioni.azioni-cpu { display: none; margin-top: 12px; }

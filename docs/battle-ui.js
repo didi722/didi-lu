@@ -37,7 +37,7 @@ import './team-bloccati.js';
 import './db-leggero.js';    // self.TeamBloccati: quali team non si modificano più
 import './editor-team.js';      // self.EditorTeam: il Box aperto in una finestra per modificare il team
 import './note-team.js';        // self.NoteTeam: il bloc notes del team che si sta provando
-   import { installa as installaSchede, impostaPartita, seguiBattaglia, efficaciaBersaglio } from './battle-extra.js';
+   import { installa as installaSchede, impostaPartita, seguiBattaglia, efficaciaBersaglio, mostraTooltipSet, nascondiTooltipSet, lasciaBattaglia } from './battle-extra.js';
 const CONFIG_PROVA = {
     formato: 'gen8vgc2022',
     etichetta: 'Test · VGC Gen 8',
@@ -108,12 +108,14 @@ let titoloFineSet = '';     // "Didi wins set 1": il titolo del cartello a fine 
 let prossimoSet = 0;        // numero del set che aspetta in prossimaScena
 let pausaSet = null;        // { secondi, timer } mentre il cartello conta alla rovescia verso il set successivo
 let squadraTooltip = null;  // ultima squadra (dalla richiesta) del lato che i tooltip conoscono
+let barraLobby = null;      // { lato, disegna }: la parte della lobby del fantapokémon che sta nella fascia dei comandi (mostraBarraLobby)
 
 
 // -----------------------------------------------------
 // Avvio della pagina
 // -----------------------------------------------------
 preparaAudio();
+collegaTooltipFanta();
 $('bot-p2').addEventListener('change', cambioBot);
    if (PS) installaSchede({ BattleTooltips: PS.BattleTooltips, ritardoMosse: 350 });
 if (!PS || !PS.Battle || !jq) {
@@ -377,8 +379,10 @@ async function iniziaRandom() {
 // Fantapokémon contro la CPU: ognuno compone il suo fantateam dal suo pool
 // -----------------------------------------------------
 // Il formato lo decide l'indirizzo (?cpu=1&fanta=nome del formato). Il pool è lo stesso che dà il server (fanta-server.js, con le regole del formato): tu lo
-// vedi e scegli nel pannello della lobby (come in una partita vera), la CPU ha il suo e ne sceglie a caso un team che riempie il budget (al massimo 2 crediti
-// avanzati). Con l'anteprima squadre, come un custom. A fine partita: stesso fantateam, o fantateam nuovi.
+// vedi e scegli nella lobby (come in una partita vera), la CPU ha il suo e ne sceglie a caso un team che riempie il budget (al massimo 2 crediti avanzati).
+// Con l'anteprima squadre, come un custom. Ogni battaglia comincia con l'intro e lo sfondo "sfida" dei due allenatori, PRIMA della scelta dei fantateam: la lobby
+// si apre sotto l'intro e la battaglia parte subito dopo "Ready" (senza una seconda intro). A fine partita: stessi fantateam (intro e si gioca), o fantateam nuovi
+// (intro e lobby).
 async function preparaCpuFanta(nomeFormato) {
     $('opzione-bot').hidden = true;
     const ritorno = $('link-hub');
@@ -388,12 +392,14 @@ async function preparaCpuFanta(nomeFormato) {
     let io, reg, pokedexBase;
     const generatori = caricaGeneratoriRandom();
     generatori.catch(() => { /* l'errore lo gestisce l'await qui sotto */ });
+    const profilo = profiloDiChiGioca();        // (non lancia mai)
+    anticipaIntroCpu(profilo.then(p => p.nome));      // l'intro parte subito, copre il caricamento e si apre sulla lobby (nuovoFantateamCpu)
     try {
         const snap = await firebase.database().ref('regolamenti').once('value');
         reg = Object.values(snap.val() || {}).find(r => r && String(r.categoria || '').toLowerCase().trim() === String(nomeFormato).toLowerCase().trim());
         if (!reg || !self.FantaPokemon.eFanta(reg)) return mostraMessaggioCampo(`"${nomeFormato}" isn't a fantapokémon format.`);
         reg = self.FormatoPool.aggiornaRegolamento(reg);
-        io = await profiloDiChiGioca();
+        io = await profilo;
         await generatori;
         pokedexBase = await (await fetch('pkm-gens/pokedex_base.json')).json();
     } catch (errore) {
@@ -406,7 +412,7 @@ async function preparaCpuFanta(nomeFormato) {
     cpu = {
         cerebro: null, team: { piano: null }, giocatore: { regolamento, iniziali: [] },
         errori: 0, rqid: null, chiaveTeam: null, modificabile: false, avviso: '', problemi: [], ultimoVincitore: null, generando: false,
-        fanta: { reg, server: self.FantaServer.creaFanta({ Teams, Dex: DexSim }, { pokedexBase }), pool: null, scelti: [], nuova: false }
+        fanta: { reg, server: self.FantaServer.creaFanta({ Teams, Dex: DexSim }, { pokedexBase }), pool: null, dati: null, scelti: [], nuova: false }
     };
     config = {
         formato: formatoSimulatore(regolamento),
@@ -419,8 +425,8 @@ async function preparaCpuFanta(nomeFormato) {
     nuovoFantateamCpu();
 }
 
-// Il tuo pool nuovo e la lobby dove scegliere
-function nuovoFantateamCpu() {
+// Il tuo pool nuovo e la lobby dove scegliere, sotto l'intro (con lo sfondo "sfida" del nuovo avversario)
+async function nuovoFantateamCpu() {
     const f = cpu.fanta;
     try {
         f.pool = f.server.creaPool({ reg: f.reg, nome: config.p1.nome, seme: Math.random().toString(36).slice(2) });
@@ -428,7 +434,25 @@ function nuovoFantateamCpu() {
         return mostraMessaggioCampo(`This format can't build a pool right now: ${errore.message}`);
     }
     f.scelti = [];
-    disegnaLobbyFantaCpu();
+    f.cpuScelti = null;
+    try {
+        // la prima volta l'intro è già partita (anticipaIntroCpu) e con lei l'avversario; dopo una battaglia riparte qui, con un avversario nuovo
+        if (!introSet && !personaAnticipata) copriSubito();
+        await assegnaPersonaCpu();
+        if (!introSet) introVersus(undefined, { attendi: true });
+        lasciaBattaglia();          // le colonne non mostrano più i Pokémon della battaglia di prima
+        f.introFatta = true;        // la battaglia che segue la lobby non ripete l'intro (avviaBattaglia)
+        impostaPartita({
+            openSheet: false, senzaAnteprima: true, latiNoti: ['p1'],
+            p1: { id: config.p1.id || '', nome: config.p1.nome, avatar: config.p1.avatar || '', candidati: [{ nome: '', set: [] }] },
+            p2: { nome: config.p2.nome || 'CPU', avatar: config.p2.avatar || '', candidati: [{ nome: '', set: [] }] }
+        });
+        disegnaLobbyFantaCpu();
+        introPronta();              // la lobby c'è: l'intro che copriva il caricamento può aprirsi
+    } catch (errore) {
+        console.error(errore);
+        mostraMessaggioCampo(`Couldn't open the lobby: ${errore.message}`);
+    }
 }
 
 function disegnaLobbyFantaCpu() {
@@ -436,37 +460,55 @@ function disegnaLobbyFantaCpu() {
     nascondiEsito();
     nascondiMessaggio();
     const c = self.FantaPokemon.configDi(f.reg);
-    const dati = { ok: true, fase: 'costruzione', crediti: c.crediti, squadra: c.squadra, fasce: c.fasce, tema: f.pool.tema, voci: f.server.vista(f.pool.voci), scelti: f.scelti };
+    f.dati = { ok: true, fase: 'costruzione', crediti: c.crediti, squadra: c.squadra, fasce: c.fasce, tema: f.pool.tema, voci: f.server.vista(f.pool.voci), scelti: f.scelti };
+    const modifica = nuova => { f.scelti = nuova; disegnaLobbyFantaCpu(); };
+    const opzioni = () => ({
+        dati: f.dati, selezione: f.scelti, pronto: false, occupato: false, errore: '', nuovaArmata: false, sprite: specie => sprite(specie),
+        azioni: {
+            scegli: id => modifica(f.scelti.includes(id) ? f.scelti.filter(x => x !== id) : [...f.scelti, id]),
+            indietro: () => modifica(f.scelti.slice(0, -1)),
+            svuota: () => modifica([]),
+            conferma: iniziaFantaCpu,
+            annulla() {}, tieni() {}, nuova() {}, armaNuova() {}, disarmaNuova() {}
+        }
+    });
     mostraLobby(
         el('h2', { class: 'lobby-titolo', testo: `${f.reg.categoria}: build your fantateam` }),
         el('p', { class: 'lobby-sotto', testo: 'Practice vs CPU: the CPU builds its own from its pool.' }),
-        self.FantaLobby.pannello(document, {
-            dati, selezione: f.scelti, pronto: false, occupato: false, errore: '', nuovaArmata: false, icona,
-            azioni: {
-                scegli: id => { f.scelti = f.scelti.includes(id) ? f.scelti.filter(x => x !== id) : [...f.scelti, id]; disegnaLobbyFantaCpu(); },
-                conferma: () => iniziaFantaCpu(true),
-                annulla() {}, tieni() {}, nuova() {}, armaNuova() {}, disarmaNuova() {}
-            }
-        })
+        self.FantaLobby.pannello(document, opzioni())
     );
+    mostraBarraLobby('p1', () => self.FantaLobby.barra(document, opzioni()));
 }
 
-// I due fantateam (nuovi, o quelli di prima per la rivincita) e si parte
-async function iniziaFantaCpu(nuovi) {
+// "Ready": i due fantateam (il tuo, e uno nuovo per la CPU) e si parte, senza un'altra intro: c'è già stata prima della lobby
+async function iniziaFantaCpu() {
     const f = cpu.fanta;
     nascondiLobby();
+    cpu.avviso = '';
+    cpu.ultimoVincitore = null;
+    const c = self.FantaPokemon.configDi(f.reg);
+    const sue = f.server.creaPool({ reg: f.reg, nome: 'CPU', seme: Math.random().toString(36).slice(2) });
+    f.cpuPool = sue.voci;
+    f.cpuScelti = self.FantaPokemon.squadraCasuale(sue.voci, c, Math.random().toString(36).slice(2));
+    f.giocati = { pool: f.pool.voci, scelti: f.scelti.slice() };
+    avviaFantaCpu();
+}
+
+// Rivincita con gli stessi fantateam: l'intro (nuova battaglia, nuovo avversario) e si gioca
+async function rivincitaFantaCpu() {
+    const f = cpu.fanta;
     copriSubito();
     await assegnaPersonaCpu();
     cpu.avviso = '';
     cpu.ultimoVincitore = null;
-    const c = self.FantaPokemon.configDi(f.reg);
-    if (nuovi || !f.cpuScelti) {
-        const sue = f.server.creaPool({ reg: f.reg, nome: 'CPU', seme: Math.random().toString(36).slice(2) });
-        f.cpuPool = sue.voci;
-        f.cpuScelti = self.FantaPokemon.squadraCasuale(sue.voci, c, Math.random().toString(36).slice(2));
-    }
+    f.introFatta = false;
+    avviaFantaCpu();
+}
+
+function avviaFantaCpu() {
+    const f = cpu.fanta;
     const sets = (voci, ids) => ids.map(id => JSON.parse(voci.find(v => v.id === id).json));
-    config.p1.team = sets(f.pool.voci, f.scelti);
+    config.p1.team = sets(f.giocati.pool, f.giocati.scelti);
     config.p2.team = sets(f.cpuPool, f.cpuScelti);
     schedeCpu();
     avviaBattaglia();
@@ -654,8 +696,8 @@ function azioniCpu() {
     const azioni = [];
     if (cpu.fanta) {        // fantapokémon: stessi fantateam, oppure si ricomincia dalla scelta (anche la CPU ne compone uno nuovo)
         return [
-            el('button', { type: 'button', class: 'btn primario', onclick: () => iniziaFantaCpu(false) }, 'Rematch · same fantateams'),
-            el('button', { type: 'button', class: 'btn secondario', onclick: () => { cpu.fanta.cpuScelti = null; nuovoFantateamCpu(); } }, 'New fantateams'),
+            el('button', { type: 'button', class: 'btn primario', onclick: rivincitaFantaCpu }, 'Rematch · same fantateams'),
+            el('button', { type: 'button', class: 'btn secondario', onclick: nuovoFantateamCpu }, 'New fantateams'),
             el('a', { class: 'btn secondario', href: inApp() ? 'practice.html' : 'formats.html' }, inApp() ? 'Back to Play' : 'Back to Formats')
         ];
     }
@@ -1149,6 +1191,7 @@ function disegnaLobbyFanta() {
     const titolo = el('h2', { class: 'lobby-titolo', testo: online.amichevole ? `${info.categoria}: build your fantateam` : `Match ${info.match}: build your fantateam` });
     if (!mioLato) {
         const riga = lato => el('li', { testo: `${nomeDi(lato)}: ${online.pronti[lato] ? 'ready ✓' : 'building a fantateam…'}` });
+        togliBarraLobby();
         return mostraLobby(titolo, el('ul', { class: 'lobby-stati' }, riga('p1'), riga('p2')));
     }
     const avv = avversarioDi(mioLato);
@@ -1159,26 +1202,26 @@ function disegnaLobbyFanta() {
     if (!online.fanta) {
         // la prima volta si chiede il pool al server (senza ripetere la richiesta se fallisce: c'è il tasto per riprovare)
         if (!online.invioLobby && !online.erroreLobby) chiediFanta({});
+        togliBarraLobby();
         return mostraLobby(titolo, intro,
             online.erroreLobby ? el('p', { class: 'errore', testo: online.erroreLobby }) : el('p', { class: 'lobby-sotto', testo: 'Getting your pool…' }),
             online.erroreLobby ? el('div', { class: 'riga-azioni' }, el('button', { type: 'button', class: 'btn primario', onclick: () => { online.erroreLobby = ''; disegnaLobby(); } }, 'Try again')) : null);
     }
 
-    mostraLobby(titolo, intro, self.FantaLobby.pannello(document, {
+    // lo schermo ha il pool, la fascia bianca sotto il fantateam che si compone (e i tasti): stesse opzioni e stesse azioni
+    const modifica = nuova => { online.fantaSel = nuova; online.erroreLobby = ''; disegnaLobby(); };
+    const opzioni = () => ({      // (una funzione: la fascia sotto lo schermo si ridisegna anche da sola e deve vedere lo stato di adesso)
         dati: online.fanta,
         selezione: online.fantaSel || [],
         pronto: !!online.pronti[mioLato],
         occupato: !!online.invioLobby,
         errore: online.erroreLobby,
         nuovaArmata: !!online.fantaNuova,
-        icona,
+        sprite: specie => sprite(specie),
         azioni: {
-            scegli: id => {
-                const sel = online.fantaSel || [];
-                online.fantaSel = sel.includes(id) ? sel.filter(x => x !== id) : [...sel, id];
-                online.erroreLobby = '';
-                disegnaLobby();
-            },
+            scegli: id => { const sel = online.fantaSel || []; modifica(sel.includes(id) ? sel.filter(x => x !== id) : [...sel, id]); },
+            indietro: () => modifica((online.fantaSel || []).slice(0, -1)),
+            svuota: () => modifica([]),
             conferma: () => chiediFanta({ azione: 'conferma', scelti: online.fantaSel || [] }),
             tieni: () => chiediFanta({ azione: 'tieni' }),
             nuova: () => chiediFanta({ azione: 'nuova' }),
@@ -1186,7 +1229,9 @@ function disegnaLobbyFanta() {
             armaNuova: () => { online.fantaNuova = true; disegnaLobby(); },
             disarmaNuova: () => { online.fantaNuova = false; disegnaLobby(); }
         }
-    }));
+    });
+    mostraLobby(titolo, intro, self.FantaLobby.pannello(document, opzioni()));
+    mostraBarraLobby(mioLato, () => self.FantaLobby.barra(document, opzioni()));
 }
 
 // Chiede al server il pool e il fantateam (azione: niente | 'conferma' + scelti | 'tieni' | 'nuova'); confermare o tenere vale anche come "pronto"
@@ -1456,11 +1501,88 @@ function sceltaTeam({ titolo, teams, scelto, bloccato, pronto, occupato, errore,
 
 function mostraLobby(...figli) {
     const box = $('lobby');
+    nascondiTooltipSet();           // la lobby si ridisegna a ogni scelta: il tooltip della GIF toccata non ha più il suo elemento
     box.replaceChildren(el('div', { class: 'lobby-interno' }, figli));
     box.hidden = false;
 }
 function nascondiLobby() {
     $('lobby').hidden = true;
+    togliBarraLobby();
+}
+
+// La lobby del fantapokémon ha anche una parte nella fascia bianca sotto lo schermo (quella delle mosse): il fantateam che si compone, con i tasti.
+// `disegna` ritorna l'elemento; si ridisegna insieme alla lobby e ogni volta che la fascia dei comandi si ridisegna (disegnaPannello).
+function mostraBarraLobby(lato, disegna) {
+    barraLobby = { lato, disegna };
+    document.body.classList.add('lobby-fanta');         // (nell'app la lobby copre lo schermo e l'insegna del formato non deve stare sopra la barra: style-battle.css)
+    disegnaBarraLobby();
+}
+function disegnaBarraLobby() {
+    if (!barraLobby) return;
+    nascondiTooltipSet();
+    if (inApp()) {
+        // nell'app la lobby copre tutto lo schermo, la fascia dei comandi compresa: la barra sta in fondo alla lobby
+        const dentro = $('lobby').querySelector('.lobby-interno');
+        $('lobby').querySelector('.fanta-barra-dentro')?.remove();
+        if (dentro) dentro.append(el('div', { class: 'fanta-barra-dentro' }, barraLobby.disegna()));
+        return;
+    }
+    $(`corpo-${barraLobby.lato}`).replaceChildren(barraLobby.disegna());
+}
+function togliBarraLobby() {
+    if (!barraLobby) return;
+    const lato = barraLobby.lato;
+    barraLobby = null;
+    document.body.classList.remove('lobby-fanta');
+    nascondiTooltipSet();
+    $(`corpo-${lato}`).replaceChildren();      // la fascia riprende i suoi contenuti alla prossima richiesta del simulatore
+}
+
+// I Pokémon del pool (e del fantateam) hanno il tooltip di Showdown: mosse, statistiche, EV... Con il mouse passandoci sopra, sui telefoni tenendo premuto.
+// I dati sono quelli della lobby aperta (online: la risposta del server; contro la CPU: il pool che la pagina ha creato).
+function datiFantaAperti() {
+    if (online && online.info && online.info.fanta) return online.fanta || null;
+    return cpu && cpu.fanta ? cpu.fanta.dati || null : null;
+}
+function generazioneDelFormato() {
+    const m = /^gen(\d+)/.exec(String((config && config.formato) || ''));
+    return m ? Number(m[1]) : 9;
+}
+function collegaTooltipFanta() {
+    const dellaGif = e => {
+        const t = e.target && e.target.closest ? e.target.closest('.fanta-gif, .fanta-casella.piena') : null;
+        return t && t.dataset.id ? t : null;
+    };
+    const mostra = t => {
+        const dati = datiFantaAperti();
+        const voce = dati && dati.voci.find(v => v.id === t.dataset.id);
+        if (voce) mostraTooltipSet(t, self.FantaLobby.setDaVoce(voce, generazioneDelFormato()), { gen: generazioneDelFormato(), lato: mioLato || 'p1' });
+    };
+    const fuori = (e, t) => !(e.relatedTarget && t.contains(e.relatedTarget));      // da una parte all'altra della stessa GIF non è uscire
+    let pressione = null;
+    for (const radice of [$('lobby'), $('comandi')]) {
+        radice.addEventListener('mouseover', e => { const t = dellaGif(e); if (t && fuori(e, t)) mostra(t); });
+        radice.addEventListener('mouseout', e => { const t = dellaGif(e); if (t && fuori(e, t)) nascondiTooltipSet(); });
+        radice.addEventListener('focusin', e => { const t = dellaGif(e); if (t) mostra(t); });
+        radice.addEventListener('focusout', e => { if (dellaGif(e)) nascondiTooltipSet(); });
+        // sui telefoni non c'è il passaggio del mouse: il tocco lungo mostra il tooltip (e non compra il Pokémon)
+        radice.addEventListener('pointerdown', e => {
+            if (e.pointerType === 'mouse') return;
+            const t = dellaGif(e);
+            if (!t) return;
+            clearTimeout(pressione && pressione.timer);
+            pressione = { t, lungo: false, timer: setTimeout(() => { pressione.lungo = true; mostra(t); }, 420) };
+        });
+        for (const fine of ['pointerup', 'pointercancel']) radice.addEventListener(fine, () => { if (pressione) clearTimeout(pressione.timer); });
+        radice.addEventListener('click', e => {
+            if (!pressione || !pressione.lungo || !dellaGif(e)) return;
+            e.stopPropagation();
+            e.preventDefault();
+            pressione = null;
+        }, true);
+        radice.addEventListener('contextmenu', e => { if (dellaGif(e)) e.preventDefault(); });
+    }
+    document.addEventListener('pointerdown', e => { if (!dellaGif(e)) nascondiTooltipSet(); }, true);
 }
 
 
@@ -2352,7 +2474,9 @@ function avviaBattaglia() {
     nascondiMessaggio();
     nuovoSet();
     disegnaInfo();
-    if (cpu) {
+    if (cpu && cpu.fanta && cpu.fanta.introFatta) {
+        cpu.fanta.introFatta = false;       // fantapokémon: l'intro c'è stata prima della lobby, la battaglia parte subito dopo "Ready"
+    } else if (cpu) {
         // ogni battaglia contro la CPU (e ogni tappa di una palestra) comincia con l'intro: numero della battaglia e serie. La prima di una pagina è già partita (anticipaIntroCpu).
         // Si apre alla prima richiesta del simulatore (collegaEventi) o, se tarda, dopo 5 s.
         if (!introSet) introVersus(undefined, { attendi: true });
@@ -2720,6 +2844,7 @@ function aggiornaStati() {
 }
 
 function disegnaPannello(lato) {
+    if (barraLobby && lato === barraLobby.lato) return disegnaBarraLobby();      // lobby del fantapokémon: la fascia è il fantateam (anche prima del primo set)
     if (!latiConComandi().includes(lato) || !pannelli) return;
     if (PS) PS.BattleTooltips.hideTooltip();
     const corpo = $(`corpo-${lato}`);

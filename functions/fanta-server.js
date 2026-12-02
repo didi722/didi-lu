@@ -268,11 +268,19 @@ function creaFanta(PS, { pokedexBase } = {}) {
         return true;
     }
 
-    // Come la vede l'allenatore: tutto tranne il set completo (che resta sul server)
-    const vista = voci => (voci || []).map(v => ({
-        id: v.id, specie: v.specie, tipi: v.tipi || [], livello: v.livello, fascia: v.fascia, prezzo: v.prezzo,
-        abilita: v.abilita || '', strumento: v.strumento || '', tera: v.tera || '', mosse: v.mosse || []
-    }));
+    // Come la vede l'allenatore: quello che serve a mostrare il Pokémon (anche il tooltip con le statistiche: natura, EV e IV); il set completo resta sul server
+    const vista = voci => (voci || []).map(v => {
+        let set = {};
+        try { set = JSON.parse(v.json) || {}; } catch (e) { /* una voce senza set leggibile: si vede lo stesso, senza natura né EV */ }
+        const voce = {
+            id: v.id, specie: v.specie, tipi: v.tipi || [], livello: v.livello, fascia: v.fascia, prezzo: v.prezzo,
+            abilita: v.abilita || '', strumento: v.strumento || '', tera: v.tera || '', mosse: v.mosse || []
+        };
+        if (set.nature) voce.natura = set.nature;
+        if (set.evs && typeof set.evs === 'object') voce.evs = { ...set.evs };
+        if (set.ivs && typeof set.ivs === 'object') voce.ivs = { ...set.ivs };
+        return voce;
+    });
 
     // Il team scelto, nell'ordine in cui è stato scelto, come lo vuole il simulatore
     function impacchetta(voci, idScelti) {

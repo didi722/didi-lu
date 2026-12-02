@@ -1,7 +1,8 @@
 'use strict';
 // La lobby del fantapokémon (docs/fanta-lobby.js): il pannello dove si compone il fantateam subito prima del match.
 //   - i crediti e i posti che restano, e cosa si può ancora comprare;
-//   - il pool diviso in fasce, i più forti prima;
+//   - il pool diviso in fasce, i più forti prima, di ogni Pokémon solo la GIF (le informazioni stanno nel tooltip);
+//   - la fascia sotto lo schermo: le caselle del fantateam e, in basso, indietro di una scelta, Clear e Ready;
 //   - "Ready" solo con una squadra completa e dentro i crediti; chi è pronto non cambia più nulla (ma può ritirare il "pronto");
 //   - chi ha già giocato con il suo fantateam lo tiene o ne chiede uno nuovo (con una conferma, perché il vecchio si perde).
 //
@@ -54,12 +55,20 @@ function dati(extra = {}) {
 const AZIONI = () => {
     const chiamate = [];
     const a = {};
-    for (const n of ['scegli', 'conferma', 'annulla', 'tieni', 'armaNuova', 'disarmaNuova', 'nuova']) a[n] = (...x) => chiamate.push([n, ...x]);
+    for (const n of ['scegli', 'indietro', 'svuota', 'conferma', 'annulla', 'tieni', 'armaNuova', 'disarmaNuova', 'nuova']) a[n] = (...x) => chiamate.push([n, ...x]);
     return { azioni: a, chiamate };
 };
+const sprite = specie => ({ tag: 'img', figli: [], className: 'gif', specie, textContent: '' });
+const OPZIONI = (d, extra) => ({ dati: d, selezione: d.scelti || [], pronto: false, occupato: false, errore: '', nuovaArmata: false, sprite, ...extra });
+// lo schermo (pannello) e la fascia sotto lo schermo (barra), con le stesse opzioni
 const disegna = (d, extra = {}) => {
     const { azioni, chiamate } = AZIONI();
-    const radice = L.pannello(creaDoc(), { dati: d, selezione: d.scelti || [], pronto: false, occupato: false, errore: '', nuovaArmata: false, icona: specie => ({ tag: 'span', figli: [], className: 'icona', specie }), azioni, ...extra });
+    const radice = L.pannello(creaDoc(), { ...OPZIONI(d, extra), azioni });
+    return { radice, chiamate };
+};
+const disegnaBarra = (d, extra = {}) => {
+    const { azioni, chiamate } = AZIONI();
+    const radice = L.barra(creaDoc(), { ...OPZIONI(d, extra), azioni });
     return { radice, chiamate };
 };
 
@@ -98,69 +107,134 @@ test('fasceDelPool: dalla fascia più cara alla più economica, i più forti (li
     for (const f of L.fasceDelPool(d)) assert.deepEqual(f.voci.map(v => v.livello), f.voci.map(v => v.livello).slice().sort((a, b) => a - b));
 });
 
-test('il pannello: regole e crediti, una sezione per fascia, una carta per Pokémon con prezzo, livello, tipi e set', () => {
+test('il pannello: regole e crediti, una sezione per fascia, di ogni Pokémon solo la GIF (niente prezzo, livello, mosse: sono nel tooltip)', () => {
     const { radice } = disegna(dati());
     assert.match(radice.textContent, /You have 36 credits to buy 6 Pokémon from your pool/);
     assert.equal(conClasse(radice, 'fanta-fascia').length, 5);
-    assert.equal(conClasse(radice, 'fanta-carta').length, 20);
+    assert.equal(conClasse(radice, 'fanta-gif').length, 20);
     const titoli = conClasse(radice, 'fanta-fascia-titolo').map(t => t.textContent);
     assert.match(titoli[0], /Band 1.*12 credits each.*2 in your pool/);
     assert.match(titoli[4], /Band 5.*1 credit each.*6 in your pool/);
-    const carta = conClasse(radice, 'fanta-carta')[0];
-    assert.match(carta.textContent, /12.*Specie00.*Lv 70.*Fire \/ Flying.*Blaze · Leftovers · Tera Fire.*Flamethrower · Roost · U-turn · Protect/);
-    assert.equal(carta.getAttribute('data-id'), 'f0p0');
-    assert.equal(carta.getAttribute('aria-pressed'), 'false');
+    const gif = conClasse(radice, 'fanta-gif')[0];
+    assert.equal(tutti(gif, e => e.tag === 'img').length, 1, 'la GIF del Pokémon');
+    assert.equal(gif.textContent, '', 'nessun testo sopra la GIF: né nome, né livello, né mosse');
+    assert.match(gif.getAttribute('aria-label'), /Specie00, level 70, 12 credits/, 'ai lettori di schermo si dice chi è');
+    assert.equal(gif.getAttribute('data-id'), 'f0p0', 'da qui il tooltip ritrova il Pokémon');
+    assert.equal(gif.getAttribute('aria-pressed'), 'false');
     assert.match(conClasse(radice, 'fanta-conto')[0].textContent, /36 credits left.*0\/6 Pokémon/);
-    assert.equal(conClasse(radice, 'fanta-icona').length, 20, 'l\'icona di ogni Pokémon');
+    assert.equal(bottone(radice, 'Ready'), undefined, 'i tasti non sono più sullo schermo: stanno nella fascia sotto (barra)');
+    assert.equal(tutti(radice, e => e.tag === 'button' && !(e.className || '').includes('fanta-gif')).length, 0);
 });
 
-test('"Ready" c\'è solo con una squadra completa dentro i crediti; chi sceglie vede cosa manca', () => {
-    let { radice } = disegna(dati());
-    assert.equal(bottone(radice, 'Ready').hasAttribute('disabled'), true);
-    ({ radice } = disegna(dati({ scelti: ['f0p0', 'f1p0'] })));
-    assert.equal(bottone(radice, 'Ready').hasAttribute('disabled'), true);
-    assert.match(conClasse(radice, 'fanta-nota')[0].textContent, /Pick exactly 6 Pokémon \(you have 2\)/);
-    assert.match(conClasse(radice, 'fanta-conto')[0].textContent, /16 credits left.*2\/6 Pokémon/);
-
-    const completa = ['f0p0', 'f1p0', 'f2p0', 'f3p0', 'f4p0', 'f4p1'];
-    let chiamate;
-    ({ radice, chiamate } = disegna(dati({ scelti: completa })));
-    assert.equal(bottone(radice, 'Ready').hasAttribute('disabled'), false);
-    assert.equal(conClasse(radice, 'fanta-nota').length, 0);
-    bottone(radice, 'Ready').click();
-    assert.deepEqual(chiamate, [['conferma']]);
-});
-
-test('una carta si compra e si restituisce con un tocco; quelle che non ci stanno più nei crediti sono spente', () => {
+test('una GIF si compra e si restituisce con un tocco; quelle che non ci stanno più nei crediti sono spente (ma il tooltip resta: non "disabled")', () => {
     let { radice, chiamate } = disegna(dati());
-    conClasse(radice, 'fanta-carta')[0].click();
+    conClasse(radice, 'fanta-gif')[0].click();
     assert.deepEqual(chiamate, [['scegli', 'f0p0']]);
 
     // due della fascia alta (24) + una da 8: le altre da 8 e da 12 non ci stanno
-    ({ radice } = disegna(dati({ scelti: ['f0p0', 'f0p1', 'f1p0'] })));
-    const per = id => conClasse(radice, 'fanta-carta').find(c => c.getAttribute('data-id') === id);
+    ({ radice, chiamate } = disegna(dati({ scelti: ['f0p0', 'f0p1', 'f1p0'] })));
+    const per = id => conClasse(radice, 'fanta-gif').find(c => c.getAttribute('data-id') === id);
     assert.equal(per('f0p0').getAttribute('aria-pressed'), 'true');
     assert.ok(per('f0p0').className.includes('scelta'));
-    assert.equal(per('f0p0').hasAttribute('disabled'), false, 'quelli scelti si restituiscono');
-    assert.equal(per('f1p1').hasAttribute('disabled'), true, '32 + 8 = 40');
+    assert.equal(per('f0p0').getAttribute('aria-disabled'), null, 'quelli scelti si restituiscono');
+    assert.equal(per('f1p1').getAttribute('aria-disabled'), 'true', '32 + 8 = 40');
+    assert.equal(per('f1p1').hasAttribute('disabled'), false, 'un pulsante disabilitato non riceve il mouse: il tooltip del Pokémon non uscirebbe');
     assert.ok(per('f1p1').className.includes('troppo-caro'));
-    assert.equal(per('f4p0').hasAttribute('disabled'), false, 'ma uno da 1 credito sì');
+    per('f1p1').click();
+    assert.deepEqual(chiamate, [], 'ma non si compra');
+    assert.equal(per('f4p0').getAttribute('aria-disabled'), null, 'uno da 1 credito sì');
+    per('f4p0').click();
+    assert.deepEqual(chiamate, [['scegli', 'f4p0']]);
     assert.match(conClasse(radice, 'fanta-conto')[0].textContent, /4 credits left.*3\/6 Pokémon/);
 });
 
 test('con la squadra piena si può solo restituire: nessun altro Pokémon si compra', () => {
     const { radice } = disegna(dati({ scelti: ['f4p0', 'f4p1', 'f4p2', 'f4p3', 'f4p4', 'f4p5'] }));
-    const per = id => conClasse(radice, 'fanta-carta').find(c => c.getAttribute('data-id') === id);
-    assert.equal(per('f3p0').hasAttribute('disabled'), true);
-    assert.equal(per('f4p0').hasAttribute('disabled'), false);
+    const per = id => conClasse(radice, 'fanta-gif').find(c => c.getAttribute('data-id') === id);
+    assert.equal(per('f3p0').getAttribute('aria-disabled'), 'true');
+    assert.equal(per('f4p0').getAttribute('aria-disabled'), null);
+});
+
+test('chi sceglie vede cosa manca; un errore del server si legge sotto il pool; il tema si dice', () => {
+    let { radice } = disegna(dati({ scelti: ['f0p0', 'f1p0'] }));
+    assert.match(conClasse(radice, 'fanta-nota')[0].textContent, /Pick exactly 6 Pokémon \(you have 2\)/);
+    assert.match(conClasse(radice, 'fanta-conto')[0].textContent, /16 credits left.*2\/6 Pokémon/);
+    ({ radice } = disegna(dati({ scelti: ['f0p0', 'f1p0', 'f2p0', 'f3p0', 'f4p0', 'f4p1'] })));
+    assert.equal(conClasse(radice, 'fanta-nota').length, 0);
+
+    ({ radice } = disegna(dati({ tema: [{ chiave: 'type', valore: 'water' }, { chiave: 'color', valore: 'blue' }] }), { errore: 'You are 2 credits over budget' }));
+    assert.match(conClasse(radice, 'errore')[0].textContent, /2 credits over budget/);
+    assert.match(conClasse(radice, 'fanta-tema')[0].textContent, /Team theme: Type: Water · Color: Blue/);
+});
+
+test('la barra sotto lo schermo: una casella per posto, i Pokémon nell\'ordine in cui si sono scelti, con la loro GIF e il prezzo', () => {
+    let { radice } = disegnaBarra(dati());
+    assert.equal(conClasse(radice, 'fanta-casella').length, 6);
+    assert.equal(conClasse(radice, 'vuota').length, 6, 'all\'inizio sono tutte vuote');
+    assert.equal(conClasse(radice, 'piena').length, 0);
+
+    ({ radice } = disegnaBarra(dati({ scelti: ['f2p0', 'f0p1', 'f4p3'] })));
+    const piene = conClasse(radice, 'piena');
+    assert.deepEqual(piene.map(c => c.getAttribute('data-id')), ['f2p0', 'f0p1', 'f4p3'], 'nell\'ordine di scelta, non in quello del pool');
+    assert.deepEqual(piene.map(c => conClasse(c, 'fanta-casella-prezzo')[0].textContent), ['5', '12', '1']);
+    assert.deepEqual(piene.map(c => conClasse(c, 'fanta-casella-numero')[0].textContent), ['1', '2', '3']);
+    assert.ok(piene.every(c => tutti(c, e => e.tag === 'img').length === 1 && !/Specie/.test(c.textContent)), 'la GIF e basta');
+    assert.equal(conClasse(radice, 'vuota').length, 3);
+
+    const quattro = dati({ squadra: 4, scelti: ['f4p0'] });
+    ({ radice } = disegnaBarra(quattro));
+    assert.equal(conClasse(radice, 'fanta-casella').length, 4, 'tante caselle quanti sono i posti del formato');
+    assert.match(conClasse(radice, 'fanta-caselle')[0].getAttribute('style'), /--posti:4/);
+});
+
+test('i tasti stanno in basso nella barra: indietro di una scelta, Clear e Ready', () => {
+    // niente scelto: indietro e Clear spenti, Ready spento
+    let { radice, chiamate } = disegnaBarra(dati());
+    const indietro = tutti(radice, e => e.tag === 'button' && (e.className || '').includes('fanta-indietro'))[0];
+    const svuota = bottone(radice, 'Clear');
+    assert.ok(indietro && svuota);
+    assert.equal(indietro.hasAttribute('disabled'), true);
+    assert.equal(svuota.hasAttribute('disabled'), true);
+    assert.equal(bottone(radice, 'Ready').hasAttribute('disabled'), true);
+
+    // con delle scelte: indietro toglie l'ultima, Clear ricomincia, Ready solo a squadra completa
+    ({ radice, chiamate } = disegnaBarra(dati({ scelti: ['f0p0', 'f1p0'] })));
+    assert.equal(bottone(radice, 'Ready').hasAttribute('disabled'), true, '2 su 6');
+    tutti(radice, e => e.tag === 'button' && (e.className || '').includes('fanta-indietro'))[0].click();
+    bottone(radice, 'Clear').click();
+    assert.deepEqual(chiamate, [['indietro'], ['svuota']]);
+    assert.equal(tutti(radice, e => e.tag === 'button' && (e.className || '').includes('fanta-indietro'))[0].getAttribute('aria-label'), 'Undo the last pick');
+
+    const completa = ['f0p0', 'f1p0', 'f2p0', 'f3p0', 'f4p0', 'f4p1'];
+    ({ radice, chiamate } = disegnaBarra(dati({ scelti: completa })));
+    assert.equal(bottone(radice, 'Ready').hasAttribute('disabled'), false);
+    bottone(radice, 'Ready').click();
+    assert.deepEqual(chiamate, [['conferma']]);
+
+    // sono in fondo: dopo le caselle
+    const figli = radice.figli.map(f => f.className);
+    assert.ok(figli.indexOf('fanta-caselle') < figli.indexOf('riga-azioni fanta-azioni'), 'prima le caselle, poi la riga dei tasti');
+});
+
+test('una casella piena si tocca per restituire il Pokémon', () => {
+    const { radice, chiamate } = disegnaBarra(dati({ scelti: ['f0p0', 'f1p0'] }));
+    conClasse(radice, 'piena')[1].click();
+    assert.deepEqual(chiamate, [['scegli', 'f1p0']]);
 });
 
 test('chi è pronto non cambia più la squadra, ma può ritirare il "pronto"', () => {
     const d = dati({ scelti: ['f0p0', 'f1p0', 'f2p0', 'f3p0', 'f4p0', 'f4p1'] });
-    const { radice, chiamate } = disegna(d, { pronto: true });
-    assert.ok(conClasse(radice, 'fanta-carta').every(c => c.hasAttribute('disabled')));
+    let { radice, chiamate } = disegna(d, { pronto: true });
+    assert.ok(conClasse(radice, 'fanta-gif').every(c => c.getAttribute('aria-disabled') === 'true'));
+
+    ({ radice, chiamate } = disegnaBarra(d, { pronto: true }));
+    assert.ok(conClasse(radice, 'piena').every(c => c.getAttribute('aria-disabled') === 'true'), 'le caselle non si toccano');
+    conClasse(radice, 'piena')[0].click();
+    assert.deepEqual(chiamate, [], 'e non restituiscono nulla');
     assert.equal(bottone(radice, 'Ready ✓ (undo)').hasAttribute('disabled'), false);
     assert.equal(bottone(radice, 'Ready ✓ (undo)').className.includes('scelto'), true);
+    assert.equal(bottone(radice, 'Clear').hasAttribute('disabled'), true);
+    assert.equal(tutti(radice, e => e.tag === 'button' && (e.className || '').includes('fanta-indietro'))[0].hasAttribute('disabled'), true);
     bottone(radice, 'Ready ✓ (undo)').click();
     assert.deepEqual(chiamate, [['annulla']]);
     assert.equal(tutti(radice, e => e.tag === 'button' && e.textContent === 'Ready').length, 0);
@@ -169,14 +243,10 @@ test('chi è pronto non cambia più la squadra, ma può ritirare il "pronto"', (
 test('mentre il server lavora (occupato) niente si può toccare', () => {
     const d = dati({ scelti: ['f0p0', 'f1p0', 'f2p0', 'f3p0', 'f4p0', 'f4p1'] });
     const { radice } = disegna(d, { occupato: true });
-    assert.ok(conClasse(radice, 'fanta-carta').every(c => c.hasAttribute('disabled')));
-    assert.equal(bottone(radice, 'Ready').hasAttribute('disabled'), true);
-});
-
-test('un errore del server si legge sotto il pool; il tema (stesso tipo per tutto il team) si dice', () => {
-    const { radice } = disegna(dati({ tema: [{ chiave: 'type', valore: 'water' }, { chiave: 'color', valore: 'blue' }] }), { errore: 'You are 2 credits over budget' });
-    assert.match(conClasse(radice, 'errore')[0].textContent, /2 credits over budget/);
-    assert.match(conClasse(radice, 'fanta-tema')[0].textContent, /Team theme: Type: Water · Color: Blue/);
+    assert.ok(conClasse(radice, 'fanta-gif').every(c => c.getAttribute('aria-disabled') === 'true'));
+    const barra = disegnaBarra(d, { occupato: true }).radice;
+    assert.equal(bottone(barra, 'Ready').hasAttribute('disabled'), true);
+    assert.equal(bottone(barra, 'Clear').hasAttribute('disabled'), true);
 });
 
 test('chi ha già giocato: il fantateam si tiene o si chiede uno nuovo, e il nuovo vuole una conferma (il vecchio si perde)', () => {
@@ -184,9 +254,9 @@ test('chi ha già giocato: il fantateam si tiene o si chiede uno nuovo, e il nuo
     let { radice, chiamate } = disegna(dati({ fase: 'scelta', scelti: squadra }));
     assert.match(radice.textContent, /the fantateam you played your last match with/);
     assert.match(radice.textContent, /Keep it, or build a new one: the old team is lost/);
-    assert.equal(conClasse(radice, 'fanta-carta').length, 6, 'si vede il team, non tutto il pool');
+    assert.equal(conClasse(radice, 'fanta-gif').length, 6, 'si vede il team, non tutto il pool');
     assert.equal(conClasse(radice, 'fanta-fascia').length, 0);
-    assert.ok(conClasse(radice, 'fanta-carta').every(c => c.hasAttribute('disabled')), 'il team non si ritocca');
+    assert.ok(conClasse(radice, 'fanta-gif').every(c => c.getAttribute('aria-disabled') === 'true'), 'il team non si ritocca');
     bottone(radice, 'Keep this team').click();
     bottone(radice, 'Build a new team').click();
     assert.deepEqual(chiamate, [['tieni'], ['armaNuova']], 'il primo tocco su "nuovo team" non butta niente');
@@ -201,14 +271,37 @@ test('chi ha già giocato: il fantateam si tiene o si chiede uno nuovo, e il nuo
     ({ radice } = disegna(dati({ fase: 'scelta', scelti: squadra }), { pronto: true }));
     assert.ok(bottone(radice, 'Ready ✓ (undo)'));
     assert.equal(tutti(radice, e => e.tag === 'button' && /Keep this team|new/.test(e.textContent)).length, 0);
+
+    // la barra mostra lo stesso fantateam, senza tasti di scelta (i tasti per tenerlo o cambiarlo sono sullo schermo)
+    const barra = disegnaBarra(dati({ fase: 'scelta', scelti: squadra })).radice;
+    assert.equal(conClasse(barra, 'piena').length, 6);
+    assert.equal(bottone(barra, 'Clear'), undefined);
+    assert.equal(bottone(barra, 'Ready'), undefined);
+});
+
+test('setDaVoce: il set per il tooltip di Showdown (specie, strumento, abilità, natura, EV, IV, livello, mosse, Teratipo)', () => {
+    const voce = { id: 'x', specie: 'Arceus-Fire', livello: 72, abilita: 'Multitype', strumento: 'Flame Plate', tera: 'Ground', mosse: ['Calm Mind', 'Judgment'], natura: 'Serious', evs: { hp: 81, atk: 0, def: 85, spa: 85, spd: 85, spe: 85 }, ivs: { atk: 0 } };
+    assert.deepEqual(L.setDaVoce(voce, 9), {
+        name: 'Arceus-Fire', species: 'Arceus-Fire', item: 'Flame Plate', ability: 'Multitype', nature: 'Serious', level: 72,
+        evs: voce.evs, ivs: { atk: 0 }, moves: ['Calm Mind', 'Judgment'], teraType: 'Ground'
+    });
+    assert.notEqual(L.setDaVoce(voce, 9).moves, voce.mosse, 'una copia: il tooltip non tocca la lobby');
+    // un server non ancora aggiornato non manda gli EV: quelli dei set Random sono 85 per stat (dalla terza generazione)
+    const senza = { id: 'y', specie: 'Pikachu', livello: 88, abilita: 'Static', strumento: 'Light Ball', tera: '', mosse: ['Surf'] };
+    assert.deepEqual(L.setDaVoce(senza, 9).evs, { hp: 85, atk: 85, def: 85, spa: 85, spd: 85, spe: 85 });
+    assert.equal(L.setDaVoce(senza, 2).evs, null, 'nelle prime due generazioni le statistiche usano già 252');
+    assert.equal(L.setDaVoce({ ...senza, abilita: 'No Ability' }, 9).ability, '');
 });
 
 test('il testo non passa mai da innerHTML: un nome o una mossa con simboli resta testo', () => {
     const d = dati();
     d.voci[0].specie = '<img src=x onerror=alert(1)>';
     d.voci[0].mosse = ['<b>Boom</b>'];
+    d.scelti = [d.voci[0].id];
     const { radice } = disegna(d);
-    assert.match(radice.textContent, /<img src=x onerror=alert\(1\)>/);
-    assert.equal(tutti(radice, e => e.tag === 'img').length, 0);
+    assert.match(conClasse(radice, 'fanta-gif')[0].getAttribute('aria-label'), /<img src=x onerror=alert\(1\)>/);
+    assert.equal(tutti(radice, e => e.tag === 'img' && e.className !== 'gif').length, 0);
+    const barra = disegnaBarra(d).radice;
+    assert.equal(tutti(barra, e => e.tag === 'img' && e.className !== 'gif').length, 0);
     assert.equal(/innerHTML/.test(fs.readFileSync(path.join(__dirname, '..', 'docs', 'fanta-lobby.js'), 'utf8').replace(/\/\/.*$/gm, '')), false);
 });

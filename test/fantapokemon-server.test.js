@@ -224,6 +224,11 @@ test('fantaPartita: ognuno riceve il suo pool (stessi crediti, fasce e quote), l
     for (let i = 0; i < 5; i++) assert.equal(a.voci.filter(v => v.fascia === i).length, F.PREDEFINITA.fasce[i].quota);
     assert.equal(JSON.stringify(a).includes('"json"'), false, 'il set completo resta sul server');
     assert.ok(a.voci.every(v => v.specie && v.mosse.length && typeof v.livello === 'number'));
+    // quello che serve al tooltip delle statistiche (natura, EV e IV del set): le stat si ricalcolano come le farà il simulatore
+    assert.ok(a.voci.every(v => v.evs && typeof v.evs === 'object' && Object.values(v.evs).every(n => Number.isInteger(n) && n >= 0 && n <= 255)), 'gli EV di ogni Pokémon');
+    assert.ok(a.voci.every(v => v.natura === undefined || typeof v.natura === 'string'));
+    assert.ok(a.voci.every(v => v.ivs === undefined || Object.values(v.ivs).every(n => Number.isInteger(n) && n >= 0 && n <= 31)));
+    assert.equal(JSON.stringify(a).includes('"movepool"'), false);
 
     const ancora = await casa.servizio.fantaPartita('u1', { id: idPartita, azione: 'stato' });
     assert.deepEqual(ancora.voci, a.voci, 'stesso pool a ogni richiesta (finché non si gioca)');
