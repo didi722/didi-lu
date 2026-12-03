@@ -89,7 +89,6 @@
                 const f = dati.fanta || {};
                 const fasce = (Array.isArray(f.fasce) ? f.fasce : Object.values(f.fasce || {})).filter(x => x && typeof x === 'object');
                 if (f.formatoRandom) celle += cella('Pool of', f.formatoRandom, 'frt-lower');
-                celle += cella('Teams', 'Built before each match');
             }
             if (dati.battleStyle) celle += cella('Battle Style', umanizzaTermineFormato(dati.battleStyle));
             if (dati.genRuleValue) {
