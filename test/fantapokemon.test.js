@@ -262,6 +262,11 @@ test('regole del custom: i leggendari e i mitici non ci sono se il formato non l
     // "solo leggendari": il pool è tutto di leggendari
     const solo = f.creaPool({ reg: REG({ restrizioni: { pokemon: { is_legendary: { mode: 'SPECIFIC', value: 'Only Legendary' } } } }), nome: 'Didi', seme: 'solo' });
     assert.ok(solo.voci.length >= 6 && solo.voci.every(speciale));
+    assert.deepEqual(F.poolUtilizzabile(solo.voci, REG().fanta), [], 'e si può comporre un team entro i crediti (i leggendari sono tutti forti: le fasce si calcolano su di loro)');
+    assert.ok(new Set(solo.voci.map(v => v.prezzo)).size >= 3, 'con più prezzi');
+    // il caso normale non cambia: le fasce sono quelle di tutto il Random Battle
+    const normale = f.creaPool({ reg: REG(), nome: 'Didi', seme: 'normale' });
+    assert.deepEqual(normale.soglie, F.soglieFasce(candidati.map(c => c.forza), 5));
     // le Mega (Gen 7) ci sono solo se ammesse
     const mega = reg => Array.from({ length: 10 }, (_, i) => f.creaPool({ reg, nome: 'Didi', seme: `m${i}` }).voci.filter(v => sim.Dex.species.get(v.id).isMega).length).reduce((a, b) => a + b, 0);
     const gen7 = extra => REG({ fanta: { formatoRandom: 'gen7randombattle', crediti: 36, squadra: 6, fasce: F.PREDEFINITA.fasce.map(x => ({ ...x })) }, genRuleValue: '7', ...extra });
@@ -415,6 +420,42 @@ test('la forza di un Pokémon combina livello e tier: a pari livello conta la ti
     assert.equal(doppio.find(c => c.id === 'garchomp').tier, 'DUU', 'nel doppio la tier è quella del doppio');
     const vecchio = f.candidatiDi('gen4randombattle');
     assert.equal(vecchio.find(c => c.id === 'garchomp').tier, 'Uber', 'la tier è quella della generazione del formato');
+});
+
+test('la forza pesa anche il BST e le statistiche vere al livello del set (somma di HP, Atk, Def, SpA, SpD, Spe con EV, IV e natura)', async () => {
+    const { forzaDi, sommaStatistiche, limitiDelPool, PESI_FORZA } = require('../functions/fanta-server.js');
+    assert.deepEqual(PESI_FORZA, { livello: 1, tier: 1, bst: 1, statistiche: 1 }, 'quattro pesi uguali');
+    // la somma delle statistiche vere: Venusaur L84 con 85 EV e 31 IV (Atk 0), natura neutra
+    const base = { hp: 80, atk: 82, def: 83, spa: 100, spd: 100, spe: 80 };
+    const set = { level: 84, evs: { hp: 85, atk: 0, def: 85, spa: 85, spd: 85, spe: 85 }, ivs: { hp: 31, atk: 0, def: 31, spa: 31, spd: 31, spe: 31 } };
+    const calcolo = (b, iv, ev, lv) => Math.trunc(Math.trunc(2 * b + iv + Math.trunc(ev / 4)) * lv / 100);
+    const atteso = (calcolo(80, 31, 85, 84) + 84 + 10) + [[82, 0, 0], [83, 31, 85], [100, 31, 85], [100, 31, 85], [80, 31, 85]].reduce((t, [b, iv, ev]) => t + calcolo(b, iv, ev, 84) + 5, 0);
+    assert.equal(sommaStatistiche(base, set, 9, null), atteso);
+    assert.ok(sommaStatistiche(base, set, 9, { plus: 'spa', minus: 'atk' }) > atteso - 5, 'la natura sposta le statistiche');
+    assert.ok(sommaStatistiche(base, { ...set, level: 100 }, 9, null) > sommaStatistiche(base, set, 9, null), 'a livello più alto statistiche più alte');
+    assert.equal(sommaStatistiche({ ...base, hp: 1 }, set, 9, null), atteso - (calcolo(80, 31, 85, 84) + 94) + 1, 'Shedinja: 1 HP');
+    // con tutto il resto uguale, BST e statistiche vere più alti rendono più forte
+    const limiti = { bst: [400, 700], statistiche: [1100, 1350] };
+    assert.ok(forzaDi(80, 'OU', 650, 1300, limiti) < forzaDi(80, 'OU', 450, 1300, limiti), 'più BST = più forte');
+    assert.ok(forzaDi(80, 'OU', 550, 1320, limiti) < forzaDi(80, 'OU', 550, 1150, limiti), 'più statistiche vere = più forte');
+    // pesano davvero: a livello e tier uguali, 300 punti di BST spostano la forza di un quarto della scala (peso 1 su 4)
+    const peso = forzaDi(80, 'OU', 400, 1225, limiti) - forzaDi(80, 'OU', 700, 1225, limiti);
+    assert.ok(peso > 20000 && peso < 30000, `un quarto della scala (${peso})`);
+    // le statistiche vere si confrontano con il pool; fuori dai limiti si ferma agli estremi
+    assert.equal(forzaDi(80, 'OU', 550, 9999, limiti), forzaDi(80, 'OU', 550, 1350, limiti));
+    assert.deepEqual(limitiDelPool([5, 1, 3, 2, 4, NaN]), [1, 5].map((x, i) => (i ? 5 : 1)));
+    assert.equal(limitiDelPool([]), null);
+    assert.equal(limitiDelPool([7, 7, 7]), null, 'tutti uguali: non si confronta');
+    // nel pool vero: a parità di livello e tier gli estremi si ordinano come BST e statistiche
+    const f = await fanta();
+    const candidati = f.candidatiDi('gen9randombattle');
+    assert.ok(candidati.every(c => Number.isFinite(c.bst) && Number.isFinite(c.statistiche) && Number.isFinite(c.forza)));
+    const per = id => candidati.find(c => c.id === id);
+    assert.ok(per('garchomp').statistiche > 1000 && per('garchomp').statistiche < 1600);
+    const ordine = [...candidati].sort((a, b) => a.forza - b.forza);
+    const prima = ordine.slice(0, 40), ultima = ordine.slice(-40);
+    const media = (l, k) => l.reduce((t, c) => t + c[k], 0) / l.length;
+    assert.ok(media(prima, 'statistiche') > media(ultima, 'statistiche') + 100 && media(prima, 'bst') > media(ultima, 'bst') + 100, 'i più forti hanno BST e statistiche più alti dei più deboli');
 });
 
 test('leggendari, mitici e Mega ci sono di base anche nei fantapokémon (si vietano con "Not allowed"); quelli salvati prima restano come erano', async () => {
