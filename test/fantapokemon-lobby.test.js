@@ -156,9 +156,9 @@ test('con la squadra piena si può solo restituire: nessun altro Pokémon si com
     assert.equal(per('f4p0').getAttribute('aria-disabled'), null);
 });
 
-test('chi sceglie vede cosa manca; un errore del server si legge sotto il pool; il tema si dice', () => {
+test('chi sceglie non vede frasi su cosa manca (basta il conto); un errore del server si legge sotto il pool; il tema si dice', () => {
     let { radice } = disegna(dati({ scelti: ['f0p0', 'f1p0'] }));
-    assert.match(conClasse(radice, 'fanta-nota')[0].textContent, /Pick exactly 6 Pokémon \(you have 2\)/);
+    assert.equal(conClasse(radice, 'fanta-nota').length, 0, 'niente "Pick exactly 6 Pokémon"');
     assert.match(conClasse(radice, 'fanta-conto')[0].textContent, /16 credits left.*2\/6 Pokémon/);
     ({ radice } = disegna(dati({ scelti: ['f0p0', 'f1p0', 'f2p0', 'f3p0', 'f4p0', 'f4p1'] })));
     assert.equal(conClasse(radice, 'fanta-nota').length, 0);
