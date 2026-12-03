@@ -174,10 +174,6 @@
                 el('div', { class: 'fanta-gifs' }, f.voci.map(v => gif(v, true)))))));
         }
 
-        if (!scelta && c.scelti && !c.completa && !pronto && c.errori.length) {
-            // dice cosa manca ("Pick exactly 6 Pokémon (you have 4)"), senza spaventare chi sta ancora scegliendo
-            radice.append(el('p', { class: 'fanta-nota', testo: c.errori[0] }));
-        }
         if (errore) radice.append(el('p', { class: 'errore', testo: errore }));
 
         if (scelta) {
