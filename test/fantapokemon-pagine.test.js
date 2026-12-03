@@ -282,3 +282,14 @@ test('musicaLobby è dichiarata prima che la pagina parta (preparaAudio la legge
     assert.ok(dichiarata > 0 && ui.split('let musicaLobby').length === 2, 'una sola dichiarazione');
     assert.ok(dichiarata < ui.indexOf('\npreparaAudio();'), 'prima della chiamata a preparaAudio()');
 });
+
+test('la campanella: le amichevoli in corso hanno il tasto Close (con conferma); annullare il Ready del fantateam rilegge lo stato e il timer non riparte durante', () => {
+    const sfide = leggi('docs/sfide.js');
+    assert.match(sfide, /azioni: \[collegamento\('Play', 'si', linkAmichevole\(id\)\), chiudiAmichevole\(id\)\]/);
+    assert.match(sfide, /await rispondiAmichevole\(id, 'chiudi'\);/);
+    assert.match(sfide, /'Sure\? Tap again'/, 'secondo tocco per confermare');
+    const ui = leggi('docs/battle-ui.js');
+    assert.match(ui, /annulla: annullaProntoFanta,/);
+    assert.match(ui, /async function annullaProntoFanta\(\) \{[\s\S]*?prontoPartita'\)\(\{ id: online\.id, pronto: false \}\)[\s\S]*?httpsCallable\('fantaPartita'\)\(\{ id: online\.id \}\)[\s\S]*?online\.fantaFine = /);
+    assert.match(ui, /const timerAttivo = !!online\.fanta\.timer && !online\.pronti\[mioLato\] && !online\.invioLobby;/);
+});

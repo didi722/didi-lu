@@ -592,3 +592,68 @@ test('timer: se le scelte fatte non lasciano crediti per i posti che mancano, si
     assert.deepEqual(fine.scelti.slice(0, 3), impossibili.slice(0, 3), 'finché ci stanno, le prime scelte si tengono');
     assert.equal(fine.scelti.includes(impossibili[3]), false, 'l\'ultima, che sfondava i crediti, è stata tolta');
 });
+
+test('amichevole successiva: si tiene il fantateam, si annulla il Ready e si può chiederne uno nuovo', async () => {
+    const casa = await creaCasa();
+    const { servizio, db } = casa;
+    const sfida = await servizio.sfidaAmichevole('u1', { a: 'Lu', tipo: 'formato', categoria: 'Fanta Gen 9', bestOf: 1 });
+    const { partita } = await servizio.rispondiAmichevole('u2', { id: sfida.id, risposta: 'accetta' });
+    const v1 = await servizio.fantaPartita('u1', { id: partita });
+    const v2 = await servizio.fantaPartita('u2', { id: partita });
+    await servizio.fantaPartita('u1', { id: partita, azione: 'conferma', scelti: squadraEconomica(v1) });
+    await servizio.fantaPartita('u2', { id: partita, azione: 'conferma', scelti: squadraEconomica(v2) });
+    await giocaFinoInFondo(servizio, db, partita);
+
+    const sfida2 = await servizio.sfidaAmichevole('u1', { a: 'Lu', tipo: 'formato', categoria: 'Fanta Gen 9', bestOf: 1 });
+    const { partita: p2 } = await servizio.rispondiAmichevole('u2', { id: sfida2.id, risposta: 'accetta' });
+    const scelta = await servizio.fantaPartita('u1', { id: p2 });
+    assert.equal(scelta.fase, 'scelta');
+    await servizio.fantaPartita('u1', { id: p2, azione: 'tieni' });
+    assert.equal(db.leggi(`partite/${p2}/pronti/p1`), true);
+    // annulla il Ready
+    await servizio.pronto('u1', { id: p2, pronto: false });
+    assert.equal(db.leggi(`partite/${p2}/pronti/p1`), false, 'il Ready si annulla');
+    const dopo = await servizio.fantaPartita('u1', { id: p2 });
+    assert.equal(dopo.fase, 'scelta');
+    const nuova = await servizio.fantaPartita('u1', { id: p2, azione: 'nuova' });
+    assert.equal(nuova.fase, 'costruzione');
+});
+
+test('timer: chi annulla il Ready riprende da dove si era fermato (l\'attesa dell\'avversario non lo fa scadere), con almeno 15 secondi', async () => {
+    const dati = mondo();
+    dati.seasons.s1.showdowns.sd1.info.categoria = 'Fanta Timer';
+    const orologio = { ms: 1_700_000_000_000 };
+    const casa = await creaCasa(dati, orologio);
+    const { servizio } = casa;
+    await apriStagione(casa);
+    const v1 = await servizio.fantaPartita('u1', { id: idPartita });
+    orologio.ms += 60000;                                     // 1 minuto per scegliere
+    await servizio.fantaPartita('u1', { id: idPartita, azione: 'conferma', scelti: squadraEconomica(v1) });
+    orologio.ms += 20 * 60000;                                // 20 minuti ad aspettare l'altro
+    await servizio.pronto('u1', { id: idPartita, pronto: false });
+    const dopo = await servizio.fantaPartita('u1', { id: idPartita });
+    assert.equal(dopo.timer.restano, 240000, 'restano i 4 minuti di quando ha detto Ready');
+    // se aveva detto Ready con meno di 15 secondi, ne ha comunque 15
+    orologio.ms += 280000;
+    await servizio.fantaPartita('u1', { id: idPartita, azione: 'conferma', scelti: squadraEconomica(v1) });
+    orologio.ms += 600000;
+    await servizio.pronto('u1', { id: idPartita, pronto: false });
+    assert.equal((await servizio.fantaPartita('u1', { id: idPartita })).timer.restano, 15000, 'minimo 15 secondi');
+});
+
+test('amichevole in corso: una delle due persone la chiude e per tutte e due è finita; non si chiude quella degli altri né una non accettata', async () => {
+    const casa = await creaCasa();
+    const { servizio, db } = casa;
+    const sfida = await servizio.sfidaAmichevole('u1', { a: 'Lu', tipo: 'formato', categoria: 'Fanta Gen 9', bestOf: 1 });
+    await rifiutata(servizio.rispondiAmichevole('u1', { id: sfida.id, risposta: 'chiudi' }), /in progress can be closed/);
+    const { partita } = await servizio.rispondiAmichevole('u2', { id: sfida.id, risposta: 'accetta' });
+    await rifiutata(servizio.rispondiAmichevole('u3', { id: sfida.id, risposta: 'chiudi' }), /not yours/);
+    await servizio.fantaPartita('u1', { id: partita });
+    await servizio.rispondiAmichevole('u2', { id: sfida.id, risposta: 'chiudi' });      // la chiude chi ha accettato
+    assert.equal(db.leggi(`sfide/amichevoli/${sfida.id}/stato`), 'annullata');
+    assert.equal(db.leggi(`partite/${partita}/stato`), 'conclusa');
+    assert.equal(db.leggi(`partite/${partita}/annullata`), true);
+    assert.equal(db.leggi(`partiteServer/${partita}`), null);
+    await rifiutata(servizio.rispondiAmichevole('u1', { id: sfida.id, risposta: 'chiudi' }), /in progress can be closed/, 'due volte no');
+    await rifiutata(servizio.fantaPartita('u1', { id: partita }), /già iniziato/);
+});

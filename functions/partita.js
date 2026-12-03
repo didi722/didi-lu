@@ -827,6 +827,21 @@ function creaServizio({ db, salvaReplay, registraRisultato, segreto, sito = '', 
             if (sf.daUid !== uid) throw new ErroreUtente('Only who sent the challenge can withdraw it');
             return cambiaStatoSfida(id, 'annullata');
         }
+        if (risposta === 'chiudi') {
+            // un'amichevole accettata e non finita (per sbaglio, o abbandonata): una delle due persone la chiude, e per tutte e due è finita
+            if (sf.daUid !== uid && sf.aUid !== uid) throw new ErroreUtente('This challenge is not yours');
+            const idP = sf.partita || idPartitaAmichevole(id);
+            const esito = await db.ref(`${PERCORSO_SFIDE}/${id}`).transaction(cur => {
+                if (cur === null) return null;
+                if (cur.stato !== 'accettata') return;
+                return { ...cur, stato: 'annullata', risposta: ora() };
+            });
+            if (!esito.committed) throw new ErroreUtente('Only a friendly match in progress can be closed');
+            await db.ref(`partite/${idP}/stato`).set('conclusa');
+            await db.ref(`partite/${idP}/annullata`).set(true);
+            await db.ref(`partiteServer/${idP}`).remove();
+            return { ok: true };
+        }
         if (sf.aUid !== uid) throw new ErroreUtente('This challenge is not for you');
         if (risposta === 'rifiuta') return cambiaStatoSfida(id, 'rifiutata');
         if (risposta !== 'accetta') throw new ErroreUtente('Unknown answer');
@@ -903,6 +918,7 @@ function creaServizio({ db, salvaReplay, registraRisultato, segreto, sito = '', 
         const vuolePartire = (info.random || info.fanta) ? parametri.pronto !== false : !!team;
         if (!vuolePartire) {
             await db.ref(`partite/${id}/pronti/${lato}`).set(false);
+            if (info.fanta) await riprendiTimerFanta(info, lato);
             return { ok: true };
         }
 
@@ -999,6 +1015,23 @@ function creaServizio({ db, salvaReplay, registraRisultato, segreto, sito = '', 
         };
     }
 
+    // Chi annulla il "Ready" riprende il timer da dove si era fermato (quando ha detto Ready), con almeno 15 secondi: senza, il tempo passato ad aspettare l'avversario
+    // lo farebbe scadere subito e il fantateam si confermerebbe da solo di nuovo
+    async function riprendiTimerFanta(info, lato) {
+        const uid = info[lato] && info[lato].uid;
+        if (!uid) return;
+        const reg = trovaRegolamento(await leggi('regolamenti'), info.categoria);
+        const timer = reg && FantaPokemon.eFanta(reg) ? FantaPokemon.configDi(reg).timer : null;
+        if (!timer || !timer.attivo) return;
+        const percorso = percorsoFanta(uid, info);
+        const stato = await leggi(percorso);
+        if (!stato || !stato.inizio || !stato.prontoDa) return;
+        const durata = timer.minuti * 60000;
+        const passato = Math.min(Math.max(0, stato.prontoDa - stato.inizio), durata - 15000);
+        await db.ref(`${percorso}/inizio`).set(ora() - passato);
+        await db.ref(`${percorso}/prontoDa`).remove();
+    }
+
     // Il match inizia: i due fantateam hanno "giocato" (al prossimo match si tengono o si cambiano)
     async function segnaFantaGiocata(info) {
         for (const lato of ['p1', 'p2']) {
@@ -1069,6 +1102,7 @@ function creaServizio({ db, salvaReplay, registraRisultato, segreto, sito = '', 
         }
 
         if (azione === 'conferma' || azione === 'tieni' || azione === 'scadenza') {
+            if (timer.attivo && stato.inizio) await db.ref(`${percorso}/prontoDa`).set(ora());       // il timer si ferma finché è pronto
             const haTeam = Array.isArray(stato.scelti) && stato.scelti.length > 0;
             if (azione === 'tieni' && !haTeam) throw new ErroreUtente('You have no fantateam to keep: build one');
             if (azione !== 'tieni' && stato.giocata && haTeam) throw new ErroreUtente('You already have a fantateam: keep it or ask for a new one');
