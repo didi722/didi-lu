@@ -294,6 +294,14 @@ test('permanente: meteo, terreno, Trick Room e Tailwind non si tolgono né si so
         // Pelipper (Drizzle) e Sunny Day non tolgono il sole
         let r = await gioca('sun', sfid, ['move 3, move 2', 'move 3, move 2']);
         assert.equal(r.battle.field.weather, 'sunnyday');
+        // Air Lock e Cloud Nine non mettono a tacere il meteo fisso: gli effetti del meteo valgono lo stesso (e vale per i formati con meteo fisso, che usano applica)
+        const ariaChiusa = mk('Rayquaza\nAbility: Air Lock\nLevel: 50\n- Protect\n- Splash\n\nGolduck\nAbility: Cloud Nine\nLevel: 50\n- Protect\n- Splash\n\nIncineroar\nLevel: 50\n- Protect\n- Splash\n\nTornadus\nLevel: 50\n- Protect\n- Splash');
+        for (const [id, meteo] of [['sun', 'sunnyday'], ['rain', 'raindance'], ['sand', 'sandstorm'], ['snow', 'snowscape']]) {
+            r = await gioca(id, ariaChiusa, ['move 1, move 1', 'move 1, move 1']);
+            assert.equal(r.battle.field.weather, meteo, `${id}: il meteo c'è`);
+            assert.equal(r.battle.field.suppressingWeather(), false, `${id}: Air Lock e Cloud Nine non lo sopprimono`);
+            assert.equal(r.battle.field.effectiveWeather(), meteo, `${id}: e agisce`);
+        }
         // un altro Trick Room non annulla quello della palestra
         r = await gioca('trickroom', sfid, ['move 1, move 2', 'move 1, move 2']);
         assert.ok(r.battle.field.pseudoWeather.trickroom);
@@ -405,4 +413,11 @@ test('admin: iscrizione manuale dei giocatori alla creazione della stagione (lis
     assert.match(a, /onclick="iscriviTutti\(true\)">Enrol everyone/);
     assert.match(a, /db\.ref\(`seasons\/\$\{nuovoID\}\/iscritti\/\$\{g\.nome\}`\)\.set\(\{ uid: g\.uid, timestamp: firebase\.database\.ServerValue\.TIMESTAMP \}\)/);
     assert.match(a, /gruppo-iscrizione-manuale'\)\.style\.display = 'none'/, 'non compare quando si modifica una stagione');
+});
+
+test('schermo di Showdown: con un meteo fisso Air Lock e Cloud Nine non nascondono il meteo (abilityActive risponde no solo a loro due)', () => {
+    const extra = fs.readFileSync(path.join(__dirname, '..', 'docs', 'battle-extra.js'), 'utf8');
+    assert.match(extra, /seguiBattaglia\(battle\) \{\s*S\.battle = battle;\s*meteoFissoNonSoppresso\(battle\);/);
+    assert.match(extra, /nomi\.every\(n => n === 'Air Lock' \|\| n === 'Cloud Nine'\)/);
+    assert.match(extra, /this\.weather && S\.permanenti\.has\(idDi\(this\.weather\)\)\) return false;\s*return originale\(nomi, \.\.\.resto\)/);
 });
