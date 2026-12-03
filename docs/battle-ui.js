@@ -100,6 +100,7 @@ let introSet = null, timerProntaCpu = null, introGenerazione = 0;     // (introG
 let personaAnticipata = null;   // contro la CPU: la promessa dell'avversario scelto in anticipo e dello sfondo già costruito (anticipaIntroCpu)
 let scenaPalestra = Promise.resolve();      // la palestra: il compagno ha la sua misura (vestiPalestra)
 let musicaCapo = null;          // la palestra: l'<audio> con la canzone del capopalestra (avviaMusicaPalestra)
+let musicaLobby = null;         // la lobby del fantateam: la canzone preferita di chi è loggato { id, audio } (avviaMusicaLobby)
 let ultimoProgresso = '';       // l'ultimo passo del caricamento scritto sul campo ("Loading your team…"): l'intro lo ripete finché aspetta
 let prossimaScena = null;   // righe di un nuovo set arrivato mentre il set precedente si sta ancora animando
 const attesaScena = [];     // cose da fare quando le animazioni arrivano in fondo
@@ -3480,7 +3481,6 @@ function avviaMusicaPalestra(musica) {
 }
 // La canzone preferita di chi è loggato (players/<id>/info/musicaPreferita) suona mentre compone il fantateam, e sfuma quando la lobby sparisce (si parte). Segue il bottone del
 // volume (userMusicPref); se il browser blocca la partenza automatica riparte al primo tocco. Non parte in palestra (lì c'è la canzone del capopalestra) né senza una canzone scelta.
-let musicaLobby = null;          // { id, audio }
 async function avviaMusicaLobby(idGiocatore) {
     if (musicaLobby || musicaCapo || !idGiocatore || !self.Palestra || !window.firebase) return;
     const voce = musicaLobby = { id: idGiocatore, audio: null };
