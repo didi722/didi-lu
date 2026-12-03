@@ -263,3 +263,15 @@ test('il tag "Ready" compare sotto i badge dell\'allenatore di chi è pronto nel
     assert.match(ui, /segnaPronti\(online\.stato === 'lobby' \|\| online\.stato === 'tra_set' \? online\.pronti : \{\}\);/);
     assert.match(fs.readFileSync(path.join(__dirname, '..', 'docs', 'style-battle.css'), 'utf8'), /\.tag-pronto \{[^}]*border: 2px solid var\(--inchiostro\)/);
 });
+
+test('lobby del fantateam: suona la canzone preferita di chi è loggato (se non è in palestra), segue il volume del sito e sfuma quando la lobby sparisce', () => {
+    const ui = leggi('docs/battle-ui.js');
+    assert.match(ui, /function nascondiLobby\(\) \{\s*\$\('lobby'\)\.hidden = true;\s*fermaMusicaLobby\(\);/);
+    assert.match(ui, /function disegnaLobbyFantaCpu\(\) \{\s*const f = cpu\.fanta;\s*avviaMusicaLobby\(config\.p1\.id\);/);
+    assert.match(ui, /if \(mioLato\) avviaMusicaLobby\(online\.info\[mioLato\] && online\.info\[mioLato\]\.id\);/);
+    assert.match(ui, /ref\(`players\/\$\{idGiocatore\}\/info`\)[\s\S]*?self\.Palestra\.urlMusica\(info\.musicaPreferita\)/, 'la canzone è quella del profilo, solo se l\'indirizzo è sicuro');
+    assert.match(ui, /if \(musicaLobby \|\| musicaCapo \|\| !idGiocatore/, 'non in palestra, non due volte');
+    assert.match(ui, /suonaMusicaCapo\(\);\s*suonaMusicaLobby\(\);/, 'il bottone del volume vale anche per lei');
+    assert.match(ui, /if \(audioSpento\(\)\) \{ voce\.audio\.pause\(\); return; \}/);
+    assert.match(leggi('docs/style-battle.css'), /\.tt-testa, #tooltipwrapper \.tooltip h2:first-child \{ border-radius: max\(0px, calc\(var\(--raggio\) - 3px\)\)/, 'tooltip nel tema Soft: la testata segue la curva');
+});
