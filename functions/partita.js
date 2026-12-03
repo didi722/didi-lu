@@ -977,8 +977,8 @@ function creaServizio({ db, salvaReplay, registraRisultato, segreto, sito = '', 
             voci: fantaSimulatore.vista(stato.voci),
             scelti, spesa: esito.spesa, valida: esito.ok
         };
-        // il timer della costruzione: i millisecondi che restano (contati dal server, così l'orologio di chi gioca non conta); a zero il client chiede "scadenza"
-        if (timer && timer.attivo && fase === 'costruzione' && stato.inizio) {
+        // il timer (della costruzione, o della scelta tra tenere il fantateam e cambiarlo): i millisecondi che restano (contati dal server, così l'orologio di chi gioca non conta); a zero il client chiede "scadenza"
+        if (timer && timer.attivo && stato.inizio) {
             risposta.timer = { minuti: timer.minuti, restano: Math.max(0, stato.inizio + timer.minuti * 60000 - ora()) };
         }
         return risposta;
@@ -1003,7 +1003,9 @@ function creaServizio({ db, salvaReplay, registraRisultato, segreto, sito = '', 
     async function segnaFantaGiocata(info) {
         for (const lato of ['p1', 'p2']) {
             const uid = info[lato] && info[lato].uid;
-            if (uid) await db.ref(`${percorsoFanta(uid, info)}/giocata`).set(true);
+            if (!uid) continue;
+            await db.ref(`${percorsoFanta(uid, info)}/giocata`).set(true);
+            await db.ref(`${percorsoFanta(uid, info)}/inizio`).remove();       // il timer del prossimo match (tieni/cambia) riparte da capo
         }
     }
 
@@ -1013,7 +1015,8 @@ function creaServizio({ db, salvaReplay, registraRisultato, segreto, sito = '', 
     //   'tieni': si tiene il fantateam del match precedente (tutto controllato di nuovo) e si dice "pronto"
     //   'nuova': si butta il fantateam che ha già giocato e si riceve un pool nuovo
     async function fantaPartita(uid, parametri = {}) {
-        const { id, azione } = parametri;
+        let { azione } = parametri;
+        const { id } = parametri;
         if (typeof id !== 'string' || !/^[A-Za-z0-9_-]{1,80}$/.test(id)) throw new ErroreUtente('Invalid match');
         const info = await leggi(`partite/${id}/info`);
         if (!info) throw new ErroreUtente('Partita inesistente');
@@ -1026,34 +1029,43 @@ function creaServizio({ db, salvaReplay, registraRisultato, segreto, sito = '', 
 
         const percorso = percorsoFanta(uid, info);
         let stato = await leggi(percorso);
+        let inizioPrima = 0;
         const valido = !!stato && stato.firma === firmaFanta(reg) && Array.isArray(stato.voci) && stato.voci.length;
         if (azione === 'nuova') {
             if (valido && !stato.giocata) throw new ErroreUtente('You can ask for a new pool only after playing a match with your fantateam: until then, change your picks from the same pool');
+            // il timer è uno solo, dalla scelta tieni/cambia: chiedere un pool nuovo non lo riporta a zero
+            inizioPrima = stato && stato.inizio;
             stato = null;
         }
         if (!valido || !stato) {
             stato = await nuovoStatoFanta(reg, info, lato);
+            if (inizioPrima) stato.inizio = inizioPrima;
             await db.ref(percorso).set(stato);
             // un pool nuovo non ha team: se c'era un "pronto" di prima, non vale più
             await db.ref(`partite/${id}/pronti/${lato}`).set(false);
         }
 
-        // il timer parte la prima volta che il giocatore vede il suo pool (e riparte con un pool nuovo): ricaricare la pagina non lo rimette a zero
+        // il timer parte la prima volta che il giocatore vede il suo pool, o la scelta tra tenere il fantateam e cambiarlo (dopo un match): ricaricare la pagina non
+        // lo rimette a zero, e nemmeno chiedere un pool nuovo (parte con il match: segnaFantaGiocata lo azzera)
         const timer = FantaPokemon.configDi(reg).timer;
         const inCostruzione = !(stato.giocata && Array.isArray(stato.scelti) && stato.scelti.length);
-        if (timer.attivo && inCostruzione && !stato.inizio) {
+        if (timer.attivo && !stato.inizio) {
             stato = { ...stato, inizio: ora() };
             await db.ref(`${percorso}/inizio`).set(stato.inizio);
         }
 
         if (azione === 'scadenza') {
-            // il tempo è finito: si completa il fantateam che il giocatore stava componendo (a caso, cercando di finire i crediti) e vale come "Ready"
-            if (!timer.attivo || !inCostruzione) throw new ErroreUtente('This format has no timer running');
+            // il tempo è finito: si completa il fantateam che il giocatore stava componendo (a caso, cercando di finire i crediti) e vale come "Ready";
+            // se doveva scegliere tra tenere il fantateam e cambiarlo, si tiene
+            if (!timer.attivo) throw new ErroreUtente('This format has no timer running');
             if (stato.inizio + timer.minuti * 60000 - ora() > 3000) throw new ErroreUtente('The time is not over yet');
+            if (!inCostruzione) azione = 'tieni';
             const parziali = Array.isArray(parametri.scelti) ? parametri.scelti.slice(0, 12).map(String) : [];
-            const completo = FantaPokemon.squadraCasuale(stato.voci, stato.config, crypto.randomBytes(8).toString('hex'), parziali);
-            if (!completo.length) throw new ErroreUtente('No fantateam could be completed');
-            parametri = { ...parametri, scelti: completo };
+            if (inCostruzione) {
+                const completo = FantaPokemon.squadraCasuale(stato.voci, stato.config, crypto.randomBytes(8).toString('hex'), parziali);
+                if (!completo.length) throw new ErroreUtente('No fantateam could be completed');
+                parametri = { ...parametri, scelti: completo };
+            }
         }
 
         if (azione === 'conferma' || azione === 'tieni' || azione === 'scadenza') {
