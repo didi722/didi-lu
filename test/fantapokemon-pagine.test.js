@@ -275,3 +275,10 @@ test('lobby del fantateam: suona la canzone preferita di chi è loggato (se non 
     assert.match(ui, /if \(audioSpento\(\)\) \{ voce\.audio\.pause\(\); return; \}/);
     assert.match(leggi('docs/style-battle.css'), /\.tt-testa, #tooltipwrapper \.tooltip h2:first-child \{ border-radius: max\(0px, calc\(var\(--raggio\) - 3px\)\)/, 'tooltip nel tema Soft: la testata segue la curva');
 });
+
+test('musicaLobby è dichiarata prima che la pagina parta (preparaAudio la legge subito: niente "before initialization")', () => {
+    const ui = leggi('docs/battle-ui.js');
+    const dichiarata = ui.indexOf('let musicaLobby = null;');
+    assert.ok(dichiarata > 0 && ui.split('let musicaLobby').length === 2, 'una sola dichiarazione');
+    assert.ok(dichiarata < ui.indexOf('\npreparaAudio();'), 'prima della chiamata a preparaAudio()');
+});
