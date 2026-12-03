@@ -299,6 +299,15 @@ html[data-modo="fit"] .membro > img { width: 64px; max-width: none; height: 64px
     font: 700 .72rem/1.15 var(--nb-font-titoli, 'Josefin Sans', sans-serif); text-transform: uppercase; letter-spacing: .03em;
     overflow-wrap: anywhere;
 }
+/* il tag "Ready" nella lobby, sotto i badge dell'allenatore */
+.tag-pronto {
+    align-self: flex-start; margin: 0; padding: 3px 10px 1px;
+    background: #6fdc8c; color: var(--inchiostro);
+    border: 2px solid var(--inchiostro); border-radius: var(--raggio, 0);
+    font: 800 .74rem/1.25 var(--nb-font-titoli, 'Josefin Sans', sans-serif); letter-spacing: .06em; text-transform: uppercase;
+    box-shadow: var(--sh-2);
+}
+.tag-pronto[hidden] { display: none; }
 .scheda-riga { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
 .scheda-elo, .scheda-posizione {
     padding: 3px 8px 1px;

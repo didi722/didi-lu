@@ -37,7 +37,7 @@ import './team-bloccati.js';
 import './db-leggero.js';    // self.TeamBloccati: quali team non si modificano più
 import './editor-team.js';      // self.EditorTeam: il Box aperto in una finestra per modificare il team
 import './note-team.js';        // self.NoteTeam: il bloc notes del team che si sta provando
-   import { installa as installaSchede, impostaPartita, seguiBattaglia, efficaciaBersaglio, mostraTooltipSet, nascondiTooltipSet, lasciaBattaglia } from './battle-extra.js';
+   import { installa as installaSchede, impostaPartita, seguiBattaglia, segnaPronti, efficaciaBersaglio, mostraTooltipSet, nascondiTooltipSet, lasciaBattaglia } from './battle-extra.js';
 const CONFIG_PROVA = {
     formato: 'gen8vgc2022',
     etichetta: 'Test · VGC Gen 8',
@@ -2982,6 +2982,8 @@ function ridisegnaComandi() {
 // Riga di stato: cosa sta facendo l'avversario (o i due giocatori, per chi guarda)
 function aggiornaStati() {
     if (!online) return;
+    // il tag "Ready" sotto i badge di chi è pronto, finché si è nella lobby
+    segnaPronti(online.stato === 'lobby' || online.stato === 'tra_set' ? online.pronti : {});
     // a campo che anima il testo resta quello di prima: aggiornarlo direbbe come è finito il turno
     if (animazioneInCorso() && online.stato !== 'lobby') return;     // (tra un set e l'altro la lobby compare solo a campo fermo)
     if (!mioLato) {

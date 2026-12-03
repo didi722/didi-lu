@@ -253,3 +253,13 @@ test('gli elementi della lobby seguono il tema scelto: angoli (--raggio), bordi 
     assert.match(parata, /\.fp-fondo \{[^}]*backdrop-filter: blur/, 'lo schermo dietro si sfoca');
     assert.doesNotMatch(parata, /fp-nome|fp-titolo|fp-raggi/, 'niente nomi, titolo né raggi: solo i Pokémon');
 });
+
+test('il tag "Ready" compare sotto i badge dell\'allenatore di chi è pronto nella lobby, e sparisce fuori dalla lobby', () => {
+    const extra = fs.readFileSync(path.join(__dirname, '..', 'docs', 'battle-extra.js'), 'utf8');
+    assert.match(extra, /export function segnaPronti\(pronti = \{\}\)/);
+    assert.match(extra, /tag\.className = 'tag-pronto';[\s\S]*?tag\.hidden = !S\.pronti\[lato\];[\s\S]*?dopoScheda\.after\(tag\)/, 'sotto la scheda (titolo, ELO, badge)');
+    assert.match(extra, /document\.querySelector\(`#lato-\$\{lato\} \.tag-pronto`\)/);
+    const ui = fs.readFileSync(path.join(__dirname, '..', 'docs', 'battle-ui.js'), 'utf8');
+    assert.match(ui, /segnaPronti\(online\.stato === 'lobby' \|\| online\.stato === 'tra_set' \? online\.pronti : \{\}\);/);
+    assert.match(fs.readFileSync(path.join(__dirname, '..', 'docs', 'style-battle.css'), 'utf8'), /\.tag-pronto \{[^}]*border: 2px solid var\(--inchiostro\)/);
+});
