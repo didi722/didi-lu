@@ -124,6 +124,7 @@ test('battle.html carica la parata; battle-ui la lancia (CPU e online) misurando
     assert.match(css, /\.fp-strato \{[^}]*position: fixed[^}]*pointer-events: none/);
     assert.match(css, /\.fp-fondo \{[^}]*pointer-events: auto/);
     assert.match(css, /\.fp-fondo \{[^}]*backdrop-filter: blur\(/, 'la pagina dietro si sfoca');
+    assert.match(css, /\.fp-nascondi \.innerbattle > :not\(\.backdrop\):not\(\.weather\) \{ opacity: 0 !important; \}/, 'dello schermo di Showdown si nasconde tutto tranne lo sfondo e il meteo');
 });
 
 test('le GIF dei Pokémon (lobby e parata) sono quelle che lo schermo di Showdown userà (PS.Dex.getSpriteData, per la generazione del formato); si ripiega sulle copie del sito', () => {
@@ -147,7 +148,7 @@ function scenaFinta({ ricerca = true, vicini = true } = {}) {
     };
     const elemento = tag => {
         const e = {
-            tag, className: '', figli: [], attrs: {}, ascoltatori: {}, animazioni: [], tolto: false, complete: true, naturalWidth: 60, naturalHeight: 60, alt: '', draggable: true,
+            tag, className: '', classList: (c => ({ add: x => c.add(x), remove: x => c.delete(x), contains: x => c.has(x) }))(new Set()), figli: [], attrs: {}, ascoltatori: {}, animazioni: [], tolto: false, complete: true, naturalWidth: 60, naturalHeight: 60, alt: '', draggable: true,
             style: new Proxy({}, { set(t, k, v) { (e.cronologia ||= []).push([k, v]); t[k] = v; return true; } }),
             setAttribute(k, v) { this.attrs[k] = v; },
             append(...x) { this.figli.push(...x); },
@@ -174,7 +175,7 @@ function scenaFinta({ ricerca = true, vicini = true } = {}) {
     const partenze = specie.map((nome, i) => ({ left: 100 + i * 70, top: 700, width: 60, height: 60, img: elemento('img') }));
     const opzioni = {
         doc, win, squadra: specie.map(nome => ({ specie: nome, nome })), partenze, scena: () => palco, palco: () => palco, campo,
-        dopoSfocatura: () => eventi.push({ dopo: true, ora, campo: campo.style.opacity, animazioni: doc.body.figli[0] ? doc.body.figli[0].figli.length : 0 }),
+        dopoSfocatura: () => eventi.push({ dopo: true, ora, campo: campo.classList.contains('fp-nascondi'), animazioni: doc.body.figli[0] ? doc.body.figli[0].figli.length : 0 }),
         creaImmagine: () => elemento('img'), idSprite: nome => nome.toLowerCase()
     };
     // l'orologio: scatta i timer in ordine, lasciando girare le continuazioni delle promesse
@@ -205,7 +206,7 @@ test('riproduci: la lobby resta, i Pokémon escono dalle caselle; a sfocatura pi
     const fondo = strato.figli[0];
     assert.equal(fondo.className, 'fp-fondo');
     assert.equal(fondo.style.opacity, '0', 'all\'inizio la pagina non è ancora sfocata: la lobby si vede com\'è');
-    assert.equal(S.campo.style.opacity, '0', 'lo schermo di Showdown non si vede: dietro non c\'è già l\'anteprima di quei Pokémon');
+    assert.equal(S.campo.classList.contains('fp-nascondi'), true, 'Pokémon e barre dello schermo di Showdown nascosti (lo sfondo no): dietro non c\'è già l\'anteprima di quei Pokémon');
     assert.equal(S.eventi.length, 0, 'la partita non è ancora partita: la lobby resta in vista');
     // a ogni Pokémon la sua animazione di uscita, dalla casella (con un saltello) al centro dello schermo, e la sua casella si svuota
     const sprites = strato.figli.slice(1);
@@ -223,14 +224,13 @@ test('riproduci: la lobby resta, i Pokémon escono dalle caselle; a sfocatura pi
     await S.avanza(500);
     assert.equal(S.eventi.length, 1, 'a sfocatura piena la partita parte');
     assert.ok(S.eventi[0].ora >= P.T.inizioSfoca + P.T.sfoca, 'dopo che la pagina si è sfocata');
-    assert.equal(S.campo.style.opacity, '0', 'lo schermo è ancora invisibile');
+    assert.equal(S.campo.classList.contains('fp-nascondi'), true, 'ancora nascosti');
     assert.equal(fondo.animazioni[0].tasti.opacity[1], 1, 'la sfocatura sale');
     await S.avanza(6000);
     assert.equal(finita, true);
     assert.equal(S.eventi.length, 1, 'la partita parte una volta sola');
     assert.equal(strato.tolto, true, 'lo strato si toglie');
-    assert.equal(S.campo.style.opacity, '', 'lo schermo di Showdown torna com\'era');
-    assert.equal(S.campo.style.transition, '');
+    assert.equal(S.campo.classList.contains('fp-nascondi') || S.campo.classList.contains('fp-rivela'), false, 'lo schermo di Showdown torna com\'era');
     for (const p of S.partenze) assert.equal(p.img.style.visibility, '', 'e le GIF delle caselle');
     assert.equal(await fine, true);
 });
@@ -263,21 +263,21 @@ test('riproduci: il giro di spalle e il viaggio vanno dove lo schermo di Showdow
         assert.equal(arrivo.translate, `${riserva[i].left + riserva[i].width / 2 - 30}px ${riserva[i].top + riserva[i].height - 60}px`);
     });
     assert.equal(R.eventi.length, 1);
-    assert.equal(R.campo.style.opacity, '', 'anche allora lo schermo torna in vista');
+    assert.equal(R.campo.classList.contains('fp-nascondi') || R.campo.classList.contains('fp-rivela'), false, 'anche allora lo schermo torna in vista');
 });
 
 test('riproduci: lo schermo di Showdown riappare con una dissolvenza mentre i Pokémon atterrano (non prima), e lo sfondo sfocato si dissolve', async () => {
     const S = scenaFinta();
     const fine = P.riproduci(S.opzioni);
     await S.avanza(2000);          // (tre Pokémon: la salita finisce a 1550 ms, il giro a 2210)
-    assert.equal(S.campo.style.opacity, '0', 'ancora nascosto durante il giro');
+    assert.equal(S.campo.classList.contains('fp-nascondi'), true, 'ancora nascosto durante il giro');
     let rivelato = null;
     for (let t = 0; t < 4000 && rivelato === null; t += 50) {
         await S.avanza(50);
-        if (S.campo.style.opacity === '1') rivelato = S.orologio();
+        if (S.campo.classList.contains('fp-rivela')) rivelato = S.orologio();
     }
     assert.ok(rivelato !== null, 'lo schermo riappare');
-    assert.match(S.campo.style.transition, /^opacity \d+ms ease$/, 'con una dissolvenza');
+    assert.equal(S.campo.classList.contains('fp-nascondi'), false, 'e si rivela');
     await S.avanza(3000);
     await fine;
     const fondo = S.strato().figli[0];
@@ -299,7 +299,7 @@ test('riproduci: un clic sullo sfondo (dopo il primo istante) o Esc salta la par
     assert.equal(await fineA, true, 'saltata');
     assert.equal(A.eventi.length, 1, 'la partita è partita (anche se la sfocatura non era arrivata)');
     assert.equal(A.strato().tolto, true);
-    assert.equal(A.campo.style.opacity, '');
+    assert.equal(A.campo.classList.contains('fp-nascondi') || A.campo.classList.contains('fp-rivela'), false);
     for (const p of A.partenze) assert.equal(p.img.style.visibility, '');
     assert.equal(A.doc.ascoltatori.keydown.length, 0, 'il tasto non è più ascoltato');
     // Esc
@@ -313,7 +313,7 @@ test('riproduci: un clic sullo sfondo (dopo il primo istante) o Esc salta la par
     assert.equal(await fineB, true);
     assert.equal(B.eventi.length, 1);
     assert.equal(B.strato().tolto, true);
-    assert.equal(B.campo.style.opacity, '');
+    assert.equal(B.campo.classList.contains('fp-nascondi') || B.campo.classList.contains('fp-rivela'), false);
 });
 
 test('riproduci: qualunque cosa succeda (GIF che non si crea, partita che dà errore) la partita parte una volta sola e la pagina torna com\'era', async () => {
@@ -322,7 +322,7 @@ test('riproduci: qualunque cosa succeda (GIF che non si crea, partita che dà er
     await assert.rejects(P.riproduci(S.opzioni), /niente GIF/);
     assert.equal(S.eventi.length, 1, 'la partita parte lo stesso');
     assert.equal(S.strato().tolto, true);
-    assert.equal(S.campo.style.opacity, '');
+    assert.equal(S.campo.classList.contains('fp-nascondi') || S.campo.classList.contains('fp-rivela'), false);
     // se è la partenza della partita a dare errore, la parata non si rompe
     const T = scenaFinta();
     let chiamate = 0;

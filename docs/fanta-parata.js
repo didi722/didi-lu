@@ -3,7 +3,7 @@
 //
 // Quando i fantateam sono pronti e la partita sta per cominciare, i Pokémon che hai scelto escono (con un saltello) dalle caselle della fascia sotto lo schermo e vengono
 // in primo piano, grandi, al centro dello schermo della lobby, mentre la pagina dietro si sfoca. A sfocatura piena la lobby sparisce e la partita parte (`dopoSfocatura`): scocca
-// del simulatore e log compaiono, sfocati. Lo schermo di Showdown resta invisibile (non si vede già l'anteprima di quegli stessi Pokémon). Poi i Pokémon si girano di spalle e vanno
+// del simulatore e log compaiono, sfocati. Dello schermo di Showdown resta in vista lo sfondo (il paesaggio) e si nascondono i Pokémon e le barre (non si vede già l'anteprima di quegli stessi Pokémon). Poi i Pokémon si girano di spalle e vanno
 // a mettersi dove l'anteprima squadre li mette: le posizioni vere le legge dallo schermo di Showdown (le GIF di spalle che disegna per il tuo lato); la sfocatura si dissolve e lo
 // schermo riappare con i Pokémon già al loro posto. Se lo schermo non li ha disegnati vanno in una formazione di riserva in basso a sinistra, dove sta il tuo lato.
 // È solo scena: non tocca la partita né l'anteprima. Un clic sullo sfondo (dopo il primo istante) o Esc la salta; con "riduci movimento" non parte (e la partita parte lo stesso).
@@ -134,7 +134,7 @@
         };
         const inizio = win.Date.now();
 
-        // Lo strato: un fondo che sfoca tutta la pagina (all'inizio trasparente: la lobby si vede com'è) e, sopra, i Pokémon. Lo schermo di Showdown si tiene invisibile finché i
+        // Lo strato: un fondo che sfoca tutta la pagina (all'inizio trasparente: la lobby si vede com'è) e, sopra, i Pokémon. I Pokémon e le barre dello schermo di Showdown si tengono invisibili (lo sfondo no) finché i
         // Pokémon non atterrano, così dietro non si vede già l'anteprima di quegli stessi Pokémon.
         const strato = el('div', 'fp-strato');
         strato.setAttribute('aria-hidden', 'true');
@@ -144,7 +144,7 @@
         strato.append(fondo);
         doc.body.append(strato);
         const campo = o.campo;
-        if (campo && campo.style) { campo.style.transition = 'none'; campo.style.opacity = '0'; }
+        if (campo && campo.classList) campo.classList.add('fp-nascondi');
         const nascoste = [];           // le GIF delle caselle che hanno lasciato (da rimettere in vista)
         const suTasto = e => { if (e.key === 'Escape') saltare(); };
         doc.addEventListener('keydown', suTasto, true);
@@ -153,7 +153,7 @@
         const fine = () => {
             for (const a of tutte) { try { a.cancel(); } catch (e) { /* già finita */ } }
             for (const img of nascoste) img.style.visibility = '';
-            if (campo && campo.style) { campo.style.transition = ''; campo.style.opacity = ''; }
+            if (campo && campo.classList) { campo.classList.remove('fp-nascondi'); campo.classList.remove('fp-rivela'); }
             strato.remove();
             doc.removeEventListener('keydown', suTasto, true);
         };
@@ -254,7 +254,7 @@
             // la sfocatura si dissolve e lo schermo di Showdown torna in vista mentre atterrano: sotto ci sono già i loro posti
             anima(fondo, { opacity: [1, 0] }, { duration: T.sfumo, delay: T.viaggio * 0.3 });
             const totale = (n - 1) * T.scaglioneViaggio + T.viaggio;
-            dopo(Math.max(0, totale - T.rivela), () => { if (campo && campo.style) { campo.style.transition = `opacity ${T.rivela}ms ease`; campo.style.opacity = '1'; } });
+            dopo(Math.max(0, totale - T.rivela), () => { if (campo && campo.classList) { campo.classList.add('fp-rivela'); campo.classList.remove('fp-nascondi'); } });
             await attendi(totale + T.rivela * 0.8);
             return true;
         } finally {

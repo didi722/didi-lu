@@ -21,3 +21,7 @@
     image-rendering: pixelated; -webkit-user-drag: none; user-select: none;
     filter: drop-shadow(0 2px 0 rgba(0, 0, 0, .25));
 }
+
+/* Lo schermo di Showdown durante la parata: lo sfondo (paesaggio) e il meteo restano, si nascondono Pokémon e barre finché i Pokémon della parata non atterrano */
+.fp-nascondi .innerbattle > :not(.backdrop):not(.weather) { opacity: 0 !important; }
+.fp-rivela .innerbattle > :not(.backdrop):not(.weather) { transition: opacity 520ms ease; }
