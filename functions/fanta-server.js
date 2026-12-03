@@ -3,7 +3,7 @@
 // FANTAPOKÉMON — la parte che gira sul server
 //
 // Costruisce il POOL di un allenatore: i Pokémon del Random Battle del formato (con il set che darebbe Showdown), divisi in fasce di
-// prezzo in base al livello, filtrati dalle regole del formato custom (restrizioni sui Pokémon, mosse e abilità bandite...).
+// prezzo in base alla forza (livello, tier, BST e statistiche vere), filtrati dalle regole del formato custom (restrizioni sui Pokémon, mosse e abilità bandite...).
 // La logica "pura" (fasce, prezzi, scelte, crediti) è in fantapokemon.js; qui c'è quello che serve al simulatore.
 //
 // `PS` è il pacchetto pokemon-showdown (nei test, il simulatore del sito: stessa interfaccia).
@@ -115,9 +115,12 @@ function naturaImposta(restrizioni) {
 }
 
 
-// ---------- la forza di un Pokémon: livello e tier insieme ----------
-// Il prezzo dipende da due cose: il livello che il Random Battle dà al Pokémon (59-100, più basso = più forte) e la sua tier nella generazione
-// del formato (Uber, OU, UU... nel doppio DUber, DOU...). Pesano uguale; a parità si guardano le statistiche.
+// ---------- la forza di un Pokémon: livello, tier, BST e statistiche vere insieme ----------
+// Il prezzo dipende da quattro cose, che pesano uguale: il livello che il Random Battle dà al Pokémon (59-100, più basso = più forte), la sua tier nella
+// generazione del formato (Uber, OU, UU... nel doppio DUber, DOU...), il suo BST (la somma delle statistiche base) e la somma delle sue statistiche vere,
+// quelle che ha al livello (e con gli EV, gli IV e la natura) del set che gli dà il Random Battle: due Pokémon dello stesso BST ma con livelli diversi
+// hanno statistiche vere diverse. Le ultime due si confrontano con gli altri Pokémon del pool (vedi limitiDelPool): ogni generazione ha i suoi numeri.
+const PESI_FORZA = { livello: 1, tier: 1, bst: 1, statistiche: 1 };
 const PUNTI_TIER = {
     AG: 9, UBER: 8, DUBER: 8, OU: 7, DOU: 7, UUBL: 6, DBL: 6, UU: 5, DUU: 5, RUBL: 4, RU: 4, DRU: 4, NUBL: 3, NU: 3, DNU: 3,
     PUBL: 2, PU: 2, ZUBL: 1, ZU: 1, NFE: 0, LC: 0
@@ -129,12 +132,52 @@ function puntiTier(tier) {
     const punti = PUNTI_TIER[t.replace(/[()]/g, '')];
     return punti === undefined ? null : Math.max(0, punti - (sotto ? 0.5 : 0));
 }
-// Un numero che sale quando il Pokémon è più debole (come il livello): metà livello, metà tier, e le statistiche solo a parità
-function forzaDi(livello, tier, bst) {
+
+// La somma delle sei statistiche vere di un Pokémon al livello del suo set (stessa formula del tooltip: con gli EV e gli IV del set, e la natura;
+// nelle prime due generazioni, senza EV nel set, il massimo). `natura` = { plus, minus } o niente.
+function sommaStatistiche(baseStats, set, gen, natura) {
+    let somma = 0;
+    for (const stat of ['hp', 'atk', 'def', 'spa', 'spd', 'spe']) {
+        const base = Number(baseStats && baseStats[stat]) || 0;
+        const iv = set && set.ivs && Number.isFinite(set.ivs[stat]) ? set.ivs[stat] : 31;
+        const ev = set && set.evs && Number.isFinite(set.evs[stat]) ? set.evs[stat] : (gen <= 2 ? 252 : 0);
+        const livello = Number(set && set.level) || 100;
+        let v = Math.trunc(Math.trunc(2 * base + iv + Math.trunc(ev / 4)) * livello / 100);
+        if (stat === 'hp') {
+            v = base === 1 ? 1 : v + livello + 10;
+        } else {
+            v += 5;
+            if (natura && natura.plus === stat) v = Math.trunc(v * 1.1);
+            else if (natura && natura.minus === stat) v = Math.trunc(v * 0.9);
+        }
+        somma += v;
+    }
+    return somma;
+}
+
+// Gli estremi con cui si confrontano BST e statistiche vere: il 5° e il 95° percentile dei Pokémon del pool (così pochi Pokémon fuori scala, come
+// un Eternatus, non schiacciano tutti gli altri)
+function limitiDelPool(valori) {
+    const v = valori.filter(Number.isFinite).sort((x, y) => x - y);
+    if (!v.length) return null;
+    const percentile = p => v[Math.round(p * (v.length - 1))];
+    const min = percentile(0.05), max = percentile(0.95);
+    return max > min ? [min, max] : null;
+}
+const debolezza = (valore, limiti) => Math.min(1, Math.max(0, 1 - (valore - limiti[0]) / (limiti[1] - limiti[0])));     // 0 = il più forte, 1 = il più debole
+
+// Un numero che sale quando il Pokémon è più debole (come il livello): la media pesata (PESI_FORZA) di livello, tier, BST e statistiche vere, ognuno da 0 a 1.
+// Senza tier si conta il livello al suo posto; BST e statistiche entrano solo se si danno (e i limiti con cui confrontarle: senza, per il BST si usa 250-720).
+function forzaDi(livello, tier, bst, statistiche, limiti = {}) {
     const delLivello = Math.min(1, Math.max(0, (livello - 55) / 45));
     const punti = puntiTier(tier);
-    const dellaTier = punti === null ? delLivello : (9 - punti) / 9;      // senza tier si sa solo il livello
-    return Math.round((delLivello + dellaTier) / 2 * 100000) - (bst || 0) / 1000;
+    const parti = [[PESI_FORZA.livello, delLivello], [PESI_FORZA.tier, punti === null ? delLivello : (9 - punti) / 9]];
+    const limitiBst = limiti.bst || [250, 720];
+    if (Number.isFinite(bst) && bst > 0) parti.push([PESI_FORZA.bst, debolezza(bst, limitiBst)]);
+    if (Number.isFinite(statistiche) && statistiche > 0 && limiti.statistiche) parti.push([PESI_FORZA.statistiche, debolezza(statistiche, limiti.statistiche)]);
+    const peso = parti.reduce((t, [p]) => t + p, 0);
+    const media = parti.reduce((t, [p, x]) => t + p * x, 0) / peso;
+    return Math.round(media * 100000) - (bst || 0) / 1000;
 }
 
 // =====================================================
@@ -169,17 +212,19 @@ function creaFanta(PS, { pokedexBase } = {}) {
             if (!set || typeof set.level !== 'number') continue;
             const specieGen = dexGen.species.get(specie.id);
             const tier = (config.doppio ? specieGen.doublesTier : specieGen.tier) || '';
+            const natura = set.nature ? PS.Dex.natures.get(set.nature) : null;
             elenco.push({
                 id: specie.id, nome: specie.name, base: id(specie.baseSpecies || specie.name), livello: set.level,
-                // la forza: livello e tier insieme e, a parità, le statistiche (nelle generazioni vecchie molti Pokémon hanno lo stesso
-                // livello: senza questo le fasce sarebbero molto sbilanciate)
-                tier,
-                forza: forzaDi(set.level, tier, specie.bst),
+                // la forza (più sotto): livello, tier, BST e statistiche vere al livello del set (nelle generazioni vecchie molti Pokémon hanno lo
+                // stesso livello: senza questo le fasce sarebbero molto sbilanciate)
+                tier, bst: specie.bst, statistiche: sommaStatistiche(specie.baseStats, set, config.gen, natura),
                 mega: !!specie.isMega,
                 // la riga di pokedex_base.json con le caratteristiche del Pokémon (le forme che non hanno la loro usano quella della specie base)
                 chiaveBase: indiceBase.get(specie.id) || indiceBase.get(id(specie.baseSpecies)) || null
             });
         }
+        const limiti = { bst: limitiDelPool(elenco.map(c => c.bst)) || undefined, statistiche: limitiDelPool(elenco.map(c => c.statistiche)) || undefined };
+        for (const c of elenco) c.forza = forzaDi(c.livello, c.tier, c.bst, c.statistiche, limiti);
         cache.set(config.formatoRandom, elenco);
         return elenco;
     }
@@ -229,7 +274,9 @@ function creaFanta(PS, { pokedexBase } = {}) {
         const natura = naturaImposta(restrizioni);
         const mosseVietate = !!(restrizioni.mosse || restrizioni.abilita || restrizioni.strumenti);
 
-        for (const tema of temi) {
+        // Prima le fasce sono quelle di tutto il Random Battle (il prezzo dipende dalla forza, non da quali Pokémon il formato ammette); se così nessun tema
+        // dà un pool utilizzabile (restrizioni che lasciano solo Pokémon forti) si ripete con le fasce calcolate sui soli Pokémon ammessi.
+        for (const fasceSuAmmessi of [false, true]) for (const tema of temi) {
             const idDelTema = new Set(ammessi.filter(c => tema.every(t => c.chiaveBase && FormatoPool.corrispondeAllaScelta(pokedex(), { id: c.chiaveBase }, t.chiave, t.valore))).map(c => c.id));
             const generatore = PS.Teams.getGenerator(config.formatoRandom, [0, 1, 2, 3].map(() => Math.floor(rng() * 65535) + 1));
             const provaVoce = c => {
@@ -250,7 +297,7 @@ function creaFanta(PS, { pokedexBase } = {}) {
                 return null;
             };
             const { voci, soglie } = FantaPokemon.costruisciPool(candidati, config, `${seme}:${tema.map(t => t.valore).join(',')}`, {
-                ammessa: c => idDelTema.has(c.id), provaVoce
+                ammessa: c => idDelTema.has(c.id), provaVoce, fasceSuAmmessi
             });
             if (FantaPokemon.poolUtilizzabile(voci, config).length) continue;
             return { voci, soglie, tema };
@@ -296,5 +343,5 @@ function creaFanta(PS, { pokedexBase } = {}) {
     return { candidatiDi, creaPool, vista, impacchetta, setAmmesso, pokedex };
 }
 
-    return { creaFanta, puntiTier, forzaDi, voceBannata, mossaAmmessa, strumentoAmmesso, datiStrumento, naturaImposta, confronta };
+    return { creaFanta, puntiTier, forzaDi, sommaStatistiche, limitiDelPool, PESI_FORZA, voceBannata, mossaAmmessa, strumentoAmmesso, datiStrumento, naturaImposta, confronta };
 });

@@ -3,7 +3,7 @@
 //
 // Un formato "fantapokémon" funziona come un fantacalcio: ogni giocatore riceve gli stessi CREDITI e con quelli deve formare il suo team
 // (il "fantateam") pescando da un POOL di Pokémon presi dal pool del formato Random scelto. Ogni Pokémon sta in una FASCIA DI PREZZO
-// in base alla sua forza (il livello che gli dà il Random Battle di Showdown, più basso = più forte, insieme alla sua tier), e il pool presentato
+// in base alla sua forza (il livello che gli dà il Random Battle di Showdown, più basso = più forte, la sua tier, il suo BST e le sue statistiche vere a quel livello), e il pool presentato
 // a ogni allenatore ha un certo numero di Pokémon per fascia. I crediti non bastano per comprare una squadra tutta della fascia più
 // alta: costringono a scegliere.
 //
@@ -215,7 +215,7 @@
     // ---------- il pool di un allenatore ----------
     // candidati: [{ id, base, livello, forza? }]: i Pokémon del Random Battle (base = la specie base, per non avere due forme dello stesso Pokémon).
     // La forza è un numero che sale quando il Pokémon è più debole: di solito è il livello, ma chi sa di più può dare un numero più fine
-    // (il server combina livello e tier, e a parità le statistiche).
+    // (il server combina livello, tier, BST e statistiche vere al livello del set).
     // Le fasce si calcolano su TUTTI i candidati (il prezzo dipende dalla forza, non da quali Pokémon il formato ammette); da ogni fascia si
     // pescano a caso `quota` Pokémon, tra quelli che passano `ammessa(candidato)` (le restrizioni del formato) e per cui `provaVoce(candidato, fascia)`
     // dà un set (null = scartato: si prova col successivo). Una fascia con meno candidati della quota ne dà meno.
@@ -223,11 +223,13 @@
         const c = configDi({ fanta: config });
         const tutti = lista(candidati).filter(x => x && x.id);
         const forza = x => (Number.isFinite(Number(x.forza)) ? Number(x.forza) : Number(x.livello));
-        const soglie = soglieFasce(tutti.map(forza), c.fasce.length);
+        const ammessa = typeof opzioni.ammessa === 'function' ? opzioni.ammessa : () => true;
+        // (di solito su tutti; con `fasceSuAmmessi` solo su quelli che il formato ammette: quando le restrizioni lasciano soltanto Pokémon forti, come
+        // "solo leggendari", le fasce più economiche altrimenti resterebbero vuote e il pool non si potrebbe usare)
+        const soglie = soglieFasce((opzioni.fasceSuAmmessi ? tutti.filter(ammessa) : tutti).map(forza), c.fasce.length);
         const perFascia = c.fasce.map(() => []);
         tutti.forEach(x => perFascia[fasciaDi(forza(x), soglie)].push(x));
         const rng = creaRng(seme);
-        const ammessa = typeof opzioni.ammessa === 'function' ? opzioni.ammessa : () => true;
         const prova = typeof opzioni.provaVoce === 'function' ? opzioni.provaVoce : x => ({ id: x.id, livello: x.livello });
         const usate = new Set();
         const voci = [];
