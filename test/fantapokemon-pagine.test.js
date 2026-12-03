@@ -152,7 +152,7 @@ test('il riepilogo del formato (tooltip) dice il pool (non crediti e fasce); il 
     assert.match(html, /Fantapok.mon/);
     assert.match(html, /gen9randombattle/);
     assert.doesNotMatch(html, /for 6 Pok.mon|Price bands|Credits/, 'crediti e fasce non stanno nel riepilogo');
-    assert.match(html, /Built before each match/);
+    assert.doesNotMatch(html, /Built before each match/);
     assert.match(html, /Pokémon Origin/);
 });
 
@@ -200,7 +200,7 @@ test('il timer del fantateam: spunta nell\'editor, specchietto con countdown in 
     assert.match(html, /id="fanta-timer-minuti"[^>]*value="5"/, 'standard 5 minuti');
     assert.match(html, /timer: \{ attivo: !!\(document\.getElementById\('fanta-timer'\)/);
     assert.match(html, /config\.timer && config\.timer\.attivo/, 'in modifica la spunta torna com\'era');
-    assert.match(html, /f\.timer\.attivo/, 'e la scheda del formato lo dice');
+    assert.doesNotMatch(html, /to build the team/, 'la scheda del formato non ha più la voce Timer');
 
     const ui = leggi('docs/battle-ui.js');
     assert.match(ui, /function avviaTimerFanta\(fine, onScade\)/);
