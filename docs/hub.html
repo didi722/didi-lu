@@ -1167,7 +1167,7 @@ async function apriDettaglioTeam(idPlayerPuro, nomeTeam, formato) {
         const allTeams = teamsSnap.val();
 
         if (!allTeams) {
-            content.innerHTML = `<div style="color:white; text-align:center;">Nessun team trovato per questo giocatore.</div>`;
+            content.innerHTML = `<div style="color:white; text-align:center;">No team found for this player.</div>`;
             return;
         }
 
@@ -1336,7 +1336,7 @@ function generaHtmlDettaglioTeam(team, proprietario, palette) {
                         <div class="info-container" style="position: relative;">
                             <div class="modal-item" style="cursor: help;" onmouseover="caricaInfoStrumento('${p.strumento || ''}', '${itemId}')">
                                 ${p.strumento ? `<img src="https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items/${itemUrlName}.png" onerror="this.style.display='none'">` : ''}
-                                <span>${p.strumento || 'Nessuno'}</span>
+                                <span>${p.strumento || 'None'}</span>
                             </div>
                             <div id="${itemId}" class="generic-tooltip ${classePosizione}">Loading...</div>
                         </div>
