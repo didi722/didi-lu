@@ -35,6 +35,7 @@ const S = {
     info: { p1: {}, p2: {} },   // { id, nome, team, avatar }
     schede: { p1: null, p2: null, risultato: null },   // titolo, ELO, badge e fiocchi dei due allenatori (scheda-battaglia.js)
     schedeChiave: '',
+    pronti: { p1: false, p2: false },   // chi ha detto "Ready" nella lobby: il tag sotto i badge dell'allenatore
     latoPermanenti: '',
     permanenti: new Set(),      // id delle condizioni fisse per tutta la partita (il vantaggio di una palestra)
     battle: null,
@@ -161,6 +162,15 @@ function risolviSquadre() {
 }
 
 /** Una battaglia è finita e se ne prepara un'altra (la scelta dei fantateam): le colonne non mostrano più i Pokémon di quella di prima. */
+// Chi è pronto nella lobby ({ p1: bool, p2: bool }): il tag "Ready" sotto i badge dell'allenatore (fuori dalla lobby si passa {})
+export function segnaPronti(pronti = {}) {
+    for (const lato of ['p1', 'p2']) {
+        S.pronti[lato] = !!pronti[lato];
+        const tag = document.querySelector(`#lato-${lato} .tag-pronto`);
+        if (tag) tag.hidden = !S.pronti[lato];
+    }
+}
+
 export function lasciaBattaglia() {
     S.battle = null;
     clearInterval(S.timerLati);
@@ -891,6 +901,13 @@ function disegnaLati() {
                 </li>`).join('')}
             </ol>
             <div class="lato-condizioni" id="condizioni-${lato}" aria-label="Side effects"></div>`;
+        // il tag "Ready" sta subito sotto i badge dell'allenatore (e sotto la scheda, se non c'è, il nome)
+        const tag = document.createElement('p');
+        tag.className = 'tag-pronto';
+        tag.textContent = 'Ready ✓';
+        tag.hidden = !S.pronti[lato];
+        const dopoScheda = box.querySelector('.lato-scheda') || box.querySelector('.lato-nome');
+        if (dopoScheda) dopoScheda.after(tag);
         if (!box.dataset.ascolto) {
             box.dataset.ascolto = '1';
             // gli errori delle immagini non risalgono: li si prende in cattura
