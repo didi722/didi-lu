@@ -15,7 +15,7 @@
 //   sfide/amichevoli               le sfide (per non farne due uguali)
 //
 //   Amichevoli.apri(nome)          la finestra per sfidare l'allenatore "nome"
-//   Amichevoli.rispondi(id, r)     'accetta' | 'rifiuta' | 'ritira' -> risposta del server
+//   Amichevoli.rispondi(id, r)     'accetta' | 'rifiuta' | 'ritira' | 'chiudi' (un'amichevole in corso) -> risposta del server
 //   Amichevoli.messaggioErrore(e)  l'errore di una chiamata, in parole del sito
 //
 // Funziona su qualsiasi pagina con Firebase (app, auth, database). Le Functions si caricano al primo uso.
@@ -76,7 +76,7 @@
         return testo || 'Something went wrong. Try again.';
     }
 
-    // risposta: 'accetta' | 'rifiuta' | 'ritira'
+    // risposta: 'accetta' | 'rifiuta' | 'ritira' | 'chiudi'
     const rispondi = (id, risposta) => chiama('rispondiAmichevole', { id, risposta });
 
 

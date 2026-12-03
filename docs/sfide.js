@@ -1154,6 +1154,23 @@
         return b;
     }
 
+    // Chiude un'amichevole in corso (per tutte e due le persone): serve un secondo tocco per essere sicuri
+    function chiudiAmichevole(id) {
+        let armato = false;
+        const b = azione('Close', 'no', async () => {
+            if (!armato) {
+                armato = true;
+                b.textContent = 'Sure? Tap again';
+                setTimeout(() => { armato = false; b.textContent = 'Close'; }, 4000);
+                return;
+            }
+            armato = false;
+            await rispondiAmichevole(id, 'chiudi');
+        });
+        b.title = 'Close this friendly match for both players';
+        return b;
+    }
+
     function collegamento(testo, classe, href) {
         const a = el('a', `sfide-azione ${classe}`);
         a.textContent = testo;
@@ -1307,7 +1324,7 @@
                 nuova: s.daId === S.ioId && nuova({ D, chiave: chiaveNotifica(id, s) }),
                 testo: `Against <strong>${esc(s.daId === S.ioId ? s.a : s.da)}</strong>`,
                 dettagli: descrizioneAmichevole(s),
-                azioni: [collegamento('Play', 'si', linkAmichevole(id))]
+                azioni: [collegamento('Play', 'si', linkAmichevole(id)), chiudiAmichevole(id)]
             }));
 
         // Il voto dell'MVP è aperto e non ho ancora votato: dice quanto manca e porta dritto al voto

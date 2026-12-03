@@ -1246,7 +1246,7 @@ function disegnaLobbyFanta() {
     // lo schermo ha il pool, la fascia bianca sotto il fantateam che si compone (e i tasti): stesse opzioni e stesse azioni
     const modifica = nuova => { online.fantaSel = nuova; online.erroreLobby = ''; disegnaLobby(); };
     // il timer (se il formato ce l'ha): a zero il server completa il fantateam a caso, partendo dalle scelte fatte, e vale come "Ready"
-    const timerAttivo = !!online.fanta.timer && !online.pronti[mioLato];       // (anche nella scelta tieni/cambia: a zero si tiene il fantateam)
+    const timerAttivo = !!online.fanta.timer && !online.pronti[mioLato] && !online.invioLobby;       // (anche nella scelta tieni/cambia: a zero si tiene il fantateam)
     if (timerAttivo) avviaTimerFanta(online.fantaFine, () => chiediFanta({ azione: 'scadenza', scelti: online.fantaSel || [] }));
     else fermaTimerFanta();
     const opzioni = () => ({      // (una funzione: la fascia sotto lo schermo si ridisegna anche da sola e deve vedere lo stato di adesso)
@@ -1265,13 +1265,30 @@ function disegnaLobbyFanta() {
             conferma: () => chiediFanta({ azione: 'conferma', scelti: online.fantaSel || [] }),
             tieni: () => chiediFanta({ azione: 'tieni' }),
             nuova: () => chiediFanta({ azione: 'nuova' }),
-            annulla: () => mandaPronto({ pronto: false }),
+            annulla: annullaProntoFanta,
             armaNuova: () => { online.fantaNuova = true; disegnaLobby(); },
             disarmaNuova: () => { online.fantaNuova = false; disegnaLobby(); }
         }
     });
     mostraLobby(titolo, intro, self.FantaLobby.pannello(document, { ...opzioni(), conTestata: inApp() }));
     mostraBarraLobby(mioLato, () => self.FantaLobby.barra(document, opzioni()), () => self.FantaLobby.testata(document, opzioni()));
+}
+
+// Annulla il "Ready" del fantateam: il server riprende il timer da dove era (non è passato il tempo dell'attesa), quindi si rilegge lo stato prima di far ripartire il conto
+async function annullaProntoFanta() {
+    online.invioLobby = true;
+    online.erroreLobby = '';
+    disegnaLobby();
+    try {
+        await online.funzioni.httpsCallable('prontoPartita')({ id: online.id, pronto: false });
+        const r = (await online.funzioni.httpsCallable('fantaPartita')({ id: online.id })).data;
+        online.fanta = r;
+        online.fantaFine = r.timer ? Date.now() + r.timer.restano : 0;
+    } catch (e) {
+        online.erroreLobby = e.message;
+    }
+    online.invioLobby = false;
+    ridisegnaLobby();
 }
 
 // Chiede al server il pool e il fantateam (azione: niente | 'conferma' + scelti | 'tieni' | 'nuova'); confermare o tenere vale anche come "pronto"
