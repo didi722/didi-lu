@@ -121,9 +121,9 @@
             el('span', { class: 'fanta-conto-squadra' }, el('b', { testo: `${c.scelti}/${dati.squadra}` }), ' Pokémon'),
             el('span', { class: 'fanta-barra' + (percento >= 90 ? ' quasi' : ''), 'aria-hidden': 'true' }, el('i', { style: `width:${percento}%` })));
         const sopra = el('div', { class: 'fanta-sopra' }, contoBox);
-        if (timer && !scelta && !pronto) {
+        if (timer && !pronto) {
             const stato = statoTimer(timer.restano);
-            sopra.append(el('div', { class: 'fanta-timer' + (stato ? ` ${stato}` : ''), role: 'timer', 'aria-label': 'Time left to build your fantateam' },
+            sopra.append(el('div', { class: 'fanta-timer' + (stato ? ` ${stato}` : ''), role: 'timer', 'aria-label': 'Time left for your fantateam' },
                 el('span', { class: 'fanta-timer-etichetta', testo: 'Time' }),
                 el('b', { class: 'fanta-timer-valore', testo: formattaTempo(timer.restano) })));
         }

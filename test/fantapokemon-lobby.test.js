@@ -307,7 +307,7 @@ test('il testo non passa mai da innerHTML: un nome o una mossa con simboli resta
     assert.equal(/innerHTML/.test(fs.readFileSync(path.join(__dirname, '..', 'docs', 'fanta-lobby.js'), 'utf8').replace(/\/\/.*$/gm, '')), false);
 });
 
-test('il timer: uno specchietto accanto ai crediti (solo mentre si costruisce), cifre rosse negli ultimi 30 secondi, tremore negli ultimi 10', () => {
+test('il timer: uno specchietto accanto ai crediti (finché non si è pronti), cifre rosse negli ultimi 30 secondi, tremore negli ultimi 10', () => {
     assert.equal(L.formattaTempo(300000), '5:00');
     assert.equal(L.formattaTempo(61000), '1:01');
     assert.equal(L.formattaTempo(9400), '0:10', 'si arrotonda per eccesso: 0:00 solo a tempo scaduto');
@@ -330,10 +330,10 @@ test('il timer: uno specchietto accanto ai crediti (solo mentre si costruisce), 
     assert.equal(conClasse(radice, 'fanta-timer')[0].className, 'fanta-timer poco');
     ({ radice } = disegna(dati(), { timer: { restano: 4000 } }));
     assert.equal(conClasse(radice, 'fanta-timer')[0].className, 'fanta-timer ultimi');
-    // senza timer, a Ready premuto o per chi sceglie tra tenere e cambiare, niente specchietto
+    // senza timer o a Ready premuto niente specchietto; chi sceglie tra tenere e cambiare lo ha (il tempo corre già da lì)
     assert.equal(conClasse(disegna(dati()).radice, 'fanta-timer').length, 0);
     assert.equal(conClasse(disegna(dati({ scelti: ['f0p0'] }), { pronto: true, timer: { restano: 1000 } }).radice, 'fanta-timer').length, 0);
-    assert.equal(conClasse(disegna(dati({ fase: 'scelta', scelti: ['f0p0'] }), { timer: { restano: 1000 } }).radice, 'fanta-timer').length, 0);
+    assert.equal(conClasse(disegna(dati({ fase: 'scelta', scelti: ['f0p0'] }), { timer: { restano: 1000 } }).radice, 'fanta-timer').length, 1);
 });
 
 test('la barra: i posti liberi sono un cerchio tratteggiato vuoto (niente numeri), quelli pieni solo GIF e cartellino del prezzo', () => {

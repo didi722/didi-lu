@@ -1243,7 +1243,7 @@ function disegnaLobbyFanta() {
     // lo schermo ha il pool, la fascia bianca sotto il fantateam che si compone (e i tasti): stesse opzioni e stesse azioni
     const modifica = nuova => { online.fantaSel = nuova; online.erroreLobby = ''; disegnaLobby(); };
     // il timer (se il formato ce l'ha): a zero il server completa il fantateam a caso, partendo dalle scelte fatte, e vale come "Ready"
-    const timerAttivo = !!online.fanta.timer && online.fanta.fase === 'costruzione' && !online.pronti[mioLato];
+    const timerAttivo = !!online.fanta.timer && !online.pronti[mioLato];       // (anche nella scelta tieni/cambia: a zero si tiene il fantateam)
     if (timerAttivo) avviaTimerFanta(online.fantaFine, () => chiediFanta({ azione: 'scadenza', scelti: online.fantaSel || [] }));
     else fermaTimerFanta();
     const opzioni = () => ({      // (una funzione: la fascia sotto lo schermo si ridisegna anche da sola e deve vedere lo stato di adesso)

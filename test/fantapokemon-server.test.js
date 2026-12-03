@@ -541,6 +541,40 @@ test('timer: a tempo scaduto il server completa il fantateam a caso (tenendo le 
     assert.equal(fine.timer.restano, 0, 'e il tempo è finito');
 });
 
+test('timer: dopo un match parte già dalla scelta tieni/cambia; a zero si tiene il fantateam; chiedere un pool nuovo non lo riporta a zero', async () => {
+    const dati = mondo();
+    dati.seasons.s1.showdowns.sd1.info.categoria = 'Fanta Timer';
+    const orologio = { ms: 1_700_000_000_000 };
+    const casa = await creaCasa(dati, orologio);
+    const { servizio, db } = casa;
+    await apriStagione(casa);
+    const v1 = await servizio.fantaPartita('u1', { id: idPartita });
+    const v2 = await servizio.fantaPartita('u2', { id: idPartita });
+    const team1 = squadraEconomica(v1);
+    await servizio.fantaPartita('u1', { id: idPartita, azione: 'conferma', scelti: team1 });
+    await servizio.fantaPartita('u2', { id: idPartita, azione: 'conferma', scelti: squadraEconomica(v2) });
+    assert.equal(db.leggi('fantaSquadre/u1/fantagen9timer/inizio') === undefined || db.leggi('fantaSquadre/u1/fantagen9timer/inizio') === null, true, 'il match inizia: il timer di quello dopo riparte da capo');
+
+    orologio.ms += 3_600_000;           // un'ora dopo
+    const m2 = await servizio.apriPartita('u1', { stagione: 's1', showdown: 'sd1', match: 2 });
+    const scelta = await servizio.fantaPartita('u1', { id: m2.id });
+    assert.equal(scelta.fase, 'scelta');
+    assert.deepEqual(scelta.timer, { minuti: 5, restano: 300000 }, 'il timer parte dalla scelta tieni/cambia');
+    assert.equal((await servizio.fantaPartita('u2', { id: m2.id })).timer.restano, 300000, 'anche per l\'altro, quando vede la sua scelta');
+    orologio.ms += 100000;
+    assert.equal((await servizio.fantaPartita('u1', { id: m2.id })).timer.restano, 200000);
+    await rifiutata(servizio.fantaPartita('u1', { id: m2.id, azione: 'scadenza' }), /not over yet/);
+    // scaduto: si tiene il fantateam e vale come Ready
+    orologio.ms += 250000;
+    const fine = await servizio.fantaPartita('u1', { id: m2.id, azione: 'scadenza' });
+    assert.deepEqual(fine.scelti, team1, 'si tiene quello di prima');
+    assert.equal(db.leggi(`partite/${m2.id}/pronti/p1`), true);
+    // l'altro chiede un pool nuovo: il tempo che passa non riparte
+    const nuova = await servizio.fantaPartita('u2', { id: m2.id, azione: 'nuova' });
+    assert.equal(nuova.fase, 'costruzione');
+    assert.equal(nuova.timer.restano, 0, 'il timer è quello iniziato alla scelta: a zero, il fantateam si completa a caso');
+});
+
 test('timer: se le scelte fatte non lasciano crediti per i posti che mancano, si tolgono le ultime e si riassegnano a caso', async () => {
     const dati = mondo();
     dati.seasons.s1.showdowns.sd1.info.categoria = 'Fanta Timer';
