@@ -275,6 +275,8 @@
             // niente più cambi di meteo (Drizzle, Rain Dance, Sunny Day...) né fine anticipata
             field.setWeather = () => false;
             field.clearWeather = () => false;
+            // nemmeno un'abilità (Air Lock, Cloud Nine) lo mette a tacere: il meteo fisso agisce sempre (il simulatore lo ferma con suppressingWeather)
+            field.suppressingWeather = () => false;
         } else if (v.dove === 'terreno') {
             field.setTerrain(cond, fonte);
             if (field.terrainState) field.terrainState.duration = 0;

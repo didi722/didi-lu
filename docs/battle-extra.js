@@ -177,9 +177,25 @@ export function lasciaBattaglia() {
     S.timerLati = null;
 }
 
+/**
+ * Con un meteo fisso (di un formato o di una palestra: S.permanenti) Air Lock e Cloud Nine non lo mettono a tacere nemmeno nello schermo di Showdown, che altrimenti nasconde
+ * il fondale e le sue animazioni (la partita, sul simulatore, lo ha già deciso: Palestra.applica). Si risponde "nessuno dei due è attivo" solo a chi chiede di loro due.
+ */
+function meteoFissoNonSoppresso(battle) {
+    if (!battle || typeof battle.abilityActive !== 'function' || battle.abilityActiveOriginale) return;
+    const originale = battle.abilityActive.bind(battle);
+    battle.abilityActiveOriginale = originale;
+    battle.abilityActive = function (nomi, ...resto) {
+        const soloMeteo = Array.isArray(nomi) && nomi.length && nomi.every(n => n === 'Air Lock' || n === 'Cloud Nine');
+        if (soloMeteo && this.weather && S.permanenti.has(idDi(this.weather))) return false;
+        return originale(nomi, ...resto);
+    };
+}
+
 /** Da chiamare ogni volta che nasce un nuovo campo (nuovo set). */
 export function seguiBattaglia(battle) {
     S.battle = battle;
+    meteoFissoNonSoppresso(battle);
     risolviSquadre();
     clearInterval(S.timerLati);
     // Showdown aggiorna il campo a ogni animazione: le colonne si allineano da sole
