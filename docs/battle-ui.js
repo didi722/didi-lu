@@ -475,6 +475,7 @@ function scadutoFantaCpu() {
 
 function disegnaLobbyFantaCpu() {
     const f = cpu.fanta;
+    avviaMusicaLobby(config.p1.id);
     nascondiEsito();
     nascondiMessaggio();
     modoLobbyFanta(true);
@@ -1219,6 +1220,7 @@ function disegnaLobby() {
 function disegnaLobbyFanta() {
     nascondiMessaggio();
     modoLobbyFanta(true);
+    if (mioLato) avviaMusicaLobby(online.info[mioLato] && online.info[mioLato].id);
     const info = online.info;
     const titolo = el('h2', { class: 'lobby-titolo', testo: online.amichevole ? `${info.categoria}: build your fantateam` : `Match ${info.match}: build your fantateam` });
     if (!mioLato) {
@@ -1545,6 +1547,7 @@ function mostraLobby(...figli) {
 }
 function nascondiLobby() {
     $('lobby').hidden = true;
+    fermaMusicaLobby();
     togliBarraLobby();
     fermaTimerFanta();
     modoLobbyFanta(false);
@@ -3440,6 +3443,7 @@ function preparaAudio() {
         btn.title = spento ? 'Sound off' : 'Sound on';
         if (scena) scena.battle.setMute(spento);
         suonaMusicaCapo();
+        suonaMusicaLobby();
     };
     btn.addEventListener('click', () => {
         try { localStorage.setItem('userMusicPref', audioSpento() ? 'on' : 'off'); } catch {}
@@ -3474,6 +3478,47 @@ function avviaMusicaPalestra(musica) {
     PS.BattleSound.bgmVolume = 0;
     suonaMusicaCapo();
 }
+// La canzone preferita di chi è loggato (players/<id>/info/musicaPreferita) suona mentre compone il fantateam, e sfuma quando la lobby sparisce (si parte). Segue il bottone del
+// volume (userMusicPref); se il browser blocca la partenza automatica riparte al primo tocco. Non parte in palestra (lì c'è la canzone del capopalestra) né senza una canzone scelta.
+let musicaLobby = null;          // { id, audio }
+async function avviaMusicaLobby(idGiocatore) {
+    if (musicaLobby || musicaCapo || !idGiocatore || !self.Palestra || !window.firebase) return;
+    const voce = musicaLobby = { id: idGiocatore, audio: null };
+    try {
+        const info = (await firebase.database().ref(`players/${idGiocatore}/info`).once('value')).val() || {};
+        const url = self.Palestra.urlMusica(info.musicaPreferita);
+        if (musicaLobby !== voce) return;           // nel frattempo la lobby è sparita
+        if (!url) { musicaLobby = null; return; }
+        const audio = new Audio();
+        audio.loop = true;
+        audio.preload = 'auto';
+        audio.volume = 0.5;
+        audio.src = url;
+        audio.addEventListener('error', () => { if (musicaLobby === voce) musicaLobby = null; });
+        voce.audio = audio;
+        suonaMusicaLobby();
+    } catch (errore) {
+        if (musicaLobby === voce) musicaLobby = null;
+    }
+}
+function suonaMusicaLobby() {
+    const voce = musicaLobby;
+    if (!voce || !voce.audio) return;
+    if (audioSpento()) { voce.audio.pause(); return; }
+    const p = voce.audio.play();
+    if (p && typeof p.catch === 'function') p.catch(() => document.addEventListener('pointerdown', () => { if (musicaLobby === voce && !audioSpento()) voce.audio.play().catch(() => {}); }, { once: true }));
+}
+function fermaMusicaLobby() {
+    const voce = musicaLobby;
+    musicaLobby = null;
+    const audio = voce && voce.audio;
+    if (!audio) return;
+    const passo = setInterval(() => {
+        audio.volume = Math.max(0, audio.volume - 0.07);
+        if (audio.volume <= 0.001) { clearInterval(passo); audio.pause(); audio.removeAttribute('src'); }
+    }, 60);
+}
+
 /** Fa suonare (o tace, se il volume del sito è spento) la musica del capopalestra; se il browser la blocca riprova al primo tocco */
 function suonaMusicaCapo() {
     const audio = musicaCapo;

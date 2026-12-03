@@ -1465,6 +1465,8 @@ html[data-modo="fit"] .corpo { min-height: 0; overflow-x: hidden; overflow-y: au
 .btn-audio { --raggio: min(var(--nb-raggio, 0px), 12px); }
 .membro, .btn-pkm, .mossa, .tt-cella { --raggio: min(var(--nb-raggio, 0px), 10px); }
 .ins-match, .ins-tabellone, .campo-voce, .eff, .tt-tipo, .tt-chip, .tt-badge, .tt-nota, .scheda-titolo, .scheda-elo, .scheda-posizione { --raggio: min(var(--nb-raggio, 0px), 8px); }
+/* e nei tooltip la testata colorata (nome del Pokémon, titolo di una mossa) segue la curva del bordo invece di sbordare con gli angoli vivi (il raggio interno è quello meno il bordo) */
+.tt-testa, #tooltipwrapper .tooltip h2:first-child { border-radius: max(0px, calc(var(--raggio) - 3px)) max(0px, calc(var(--raggio) - 3px)) 0 0; }
 /* nel tema con gli angoli la console ritaglia ciò che ha dentro (insegna, schermo, comandi) alla sua curva */
 html[data-tema="morbido"] .console { overflow: hidden; }
 html[data-tema="morbido"] .palco-box::before { border-radius: 6px; }
