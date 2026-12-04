@@ -689,7 +689,7 @@ function caricaStagioniHome() {
                             <img id="display-avatar-${item.label}" class="winner-avatar-home" src="" alt="" style="display:none; width: 85px; height: 85px; object-fit: contain;">
                             ${badgeHtml}
                         </div>
-                        <div id="display-box-${item.label}" class="winner-display-box" style="margin: 0; min-width: 70px; text-align: center;">${targetName.toUpperCase()}</div>
+                        ${targetName === "---" ? "" : `<div id="display-box-${item.label}" class="winner-display-box" style="margin: 0; min-width: 70px; text-align: center;">${targetName.toUpperCase()}</div>`}
                     </div>
                 `;
 

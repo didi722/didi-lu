@@ -50,6 +50,7 @@ body.pg-index .season-card {
     background-size: 11px 11px;
 }
 body.pg-index .season-card h3 {
+    margin-top: 16px;            /* sotto la tab dello stato (LIVE NOW, FINISHED...), che sporge sul bordo in alto: i titoli lunghi non finiscono sotto di lei */
     border-radius: var(--nb-raggio);
     box-shadow: var(--nb-sh-s-scuro);
 }
