@@ -213,6 +213,25 @@
 .sfida-card { --fin-etichetta: "CHALLENGE"; padding: 58px 26px 26px !important; overflow: visible; }
 .sfida-card .sfida-formato { border-color: var(--nb-ink, #000); border-radius: var(--nb-raggio, 0px); box-shadow: var(--nb-sh-s, 4px 4px 0 #000); }
 .sfida-card .sfida-messaggio { border-color: var(--nb-ink, #000); border-radius: var(--nb-raggio, 0px); }
+/* il resto della finestra segue il tema scelto (colori, angoli, caratteri, ombre, inclinazioni) */
+.sfida-card { background: var(--nb-carta, #fff); color: var(--nb-testo, #000); font-family: var(--nb-font-titoli, 'Josefin Sans', sans-serif); }
+.sfida-card .sfida-sticker { background: var(--nb-giallo, #ffbd44); color: #000; border-radius: calc(var(--nb-raggio, 0px) * .5); box-shadow: var(--nb-sh-s, 3px 3px 0 #000); transform: rotate(calc(var(--nb-rot, 1) * -3deg)); }
+.sfida-card .sfida-sotto { font-family: var(--nb-font-testo, 'Montserrat', sans-serif); }
+.sfida-card .sfida-formato { background: var(--nb-carta, #fff); color: var(--nb-testo, #000); font-family: var(--nb-font-titoli, 'Josefin Sans', sans-serif); letter-spacing: var(--nb-spaziatura, 0); }
+.sfida-card .sfida-formato.scelto { background: var(--nb-giallo, #ffbd44); color: #000; transform: rotate(calc(var(--nb-rot, 1) * -1deg)); }
+.sfida-card .sfida-formato:hover { box-shadow: var(--nb-sh-m, 6px 6px 0 #000); }
+.sfida-card .sfida-rimasti { background: var(--nb-ink, #000); color: var(--nb-carta, #fff); border-radius: calc(var(--nb-raggio, 0px) * .4); }
+.sfida-card .sfida-messaggio { background: color-mix(in srgb, var(--nb-giallo, #ffbd44) 24%, var(--nb-carta, #fff)); color: var(--nb-testo, #000); }
+.sfida-card .sfida-riprendi { border-radius: calc(var(--nb-raggio, 0px) * .5); box-shadow: var(--nb-sh-s, 2px 2px 0 #000); font-family: var(--nb-font-titoli, 'Josefin Sans', sans-serif); }
+.sfida-card .sfida-azioni :is(.btn-save, .btn-cancel) {
+    border: 3px solid var(--nb-ink, #000); border-radius: var(--nb-raggio, 0px); box-shadow: var(--nb-sh-4, 4px 4px 0 #000);
+    color: #000; font-family: var(--nb-font-titoli, 'Josefin Sans', sans-serif); font-weight: 900; letter-spacing: var(--nb-spaziatura, 0); text-transform: uppercase;
+}
+.sfida-card .sfida-azioni .btn-save { background: var(--nb-verde, #47ea6a); transform: rotate(calc(var(--nb-rot, 1) * 1deg)); }
+.sfida-card .sfida-azioni .btn-cancel { background: var(--nb-rosso, #ff4444); transform: rotate(calc(var(--nb-rot, 1) * -1deg)); }
+.sfida-card .sfida-azioni .btn-save:disabled { opacity: .45; box-shadow: none; transform: none; }
+.sfida-card .sfida-azioni :is(.btn-save, .btn-cancel):not(:disabled):hover { transform: translate(-2px, -3px); box-shadow: var(--nb-sh-m, 6px 6px 0 #000); }
+.btn-registered-teams:hover { transform: translate(-2px, -2px) !important; box-shadow: var(--nb-sh-m, 6px 6px 0 #000) !important; }
 
 /* ---------- Nuova stagione (Index e Admin): resta blu, con la cornice della famiglia ---------- */
 #modalCreazione.admin-panel-modern {
