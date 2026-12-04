@@ -101,3 +101,9 @@ test('"Registered teams" e la finestra della sfida seguono il tema scelto (color
     assert.match(css, /\.sfida-card \.sfida-azioni \.btn-save \{ background: var\(--nb-verde/);
     assert.match(css, /\.sfida-card \.sfida-formato\.scelto \{ background: var\(--nb-giallo/);
 });
+
+test('home: senza un leader niente "---" sotto il punto di domanda; la tab dello stato non copre i titoli lunghi', () => {
+    const idx = fs.readFileSync(path.join(__dirname, '..', 'docs', 'index.html'), 'utf8');
+    assert.match(idx, /\$\{targetName === "---" \? "" : `<div id="display-box-/);
+    assert.match(fs.readFileSync(path.join(__dirname, '..', 'docs', 'nb-pagine.css'), 'utf8'), /body\.pg-index \.season-card h3 \{\s*margin-top: 16px;/);
+});
