@@ -86,3 +86,18 @@ test('replay: niente "SET N" accanto ai tasti dei set (il numero sta nel tasto),
     // matches.html carica quello che serve ai badge
     for (const f of ['statistiche.js', 'fiocchi.js', 'badge-team.js']) assert.match(matches, new RegExp(`<script src="${f}"></script>`));
 });
+
+test('"Registered teams" e la finestra della sfida seguono il tema scelto (colori, angoli, caratteri, ombre)', () => {
+    const html = fs.readFileSync(path.join(__dirname, '..', 'docs', 'matches.html'), 'utf8');
+    const tasto = html.slice(html.indexOf('class="btn-registered-teams blur-target"'), html.indexOf('REGISTERED TEAMS\n    </button>'));
+    assert.match(tasto, /background: var\(--nb-giallo, #ffbd44\)/);
+    assert.match(tasto, /font-family: var\(--nb-font-titoli/);
+    assert.match(tasto, /letter-spacing: var\(--nb-spaziatura/);
+    assert.doesNotMatch(tasto, /onmouseenter|onmouseleave/, 'il passaggio del mouse lo fa il CSS, con l\'ombra del tema');
+    const css = fs.readFileSync(path.join(__dirname, '..', 'docs', 'finestre.css'), 'utf8');
+    assert.match(css, /\.btn-registered-teams:hover \{[^}]*var\(--nb-sh-m/);
+    assert.match(css, /\.sfida-card \{ background: var\(--nb-carta, #fff\); color: var\(--nb-testo, #000\)/);
+    assert.match(css, /\.sfida-card \.sfida-azioni :is\(\.btn-save, \.btn-cancel\) \{[^}]*border-radius: var\(--nb-raggio, 0px\)[^}]*var\(--nb-font-titoli/);
+    assert.match(css, /\.sfida-card \.sfida-azioni \.btn-save \{ background: var\(--nb-verde/);
+    assert.match(css, /\.sfida-card \.sfida-formato\.scelto \{ background: var\(--nb-giallo/);
+});
