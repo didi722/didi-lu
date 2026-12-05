@@ -3007,10 +3007,10 @@ window.caricaVideoDirect = function(urlFile, btnElement) {
         if (!f || e.source !== f.contentWindow || !e.data || e.data.tipo !== 'replay-stato') return;
         const b = barra();
         if (!b) return;
-        if (b.hidden) {
-            b.hidden = false;
-            try { e.source.postMessage({ tipo: 'replay-comandi-fuori' }, '*'); } catch (err) { /* iframe già chiuso */ }
-        }
+        b.hidden = false;
+        // "comandi-fuori" si manda a ogni stato, non solo la prima volta: se il replay riparte da capo con un documento nuovo (stessa finestra, stessa barra qui) i suoi comandi
+        // interni tornerebbero in vista sopra lo schermo. Ripetuto non fa niente: la classe c'è già.
+        try { e.source.postMessage({ tipo: 'replay-comandi-fuori' }, '*'); } catch (err) { /* iframe già chiuso */ }
         const { inPausa, velocita, muto } = e.data;
         turnoReplay = Number.isFinite(Number(e.data.turno)) ? Math.max(0, Number(e.data.turno)) : 0;
         turniTotaliReplay = Number.isFinite(Number(e.data.turni)) ? Math.max(0, Number(e.data.turni)) : 0;

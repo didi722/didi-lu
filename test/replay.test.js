@@ -166,3 +166,9 @@ test('il replay del sito non mostra il "Play" e il "Play (sound off)" del motore
         assert.match(testo, /\.playbutton \{ display: none !important; \}/, file);
     }
 });
+
+test('matches.html manda "replay-comandi-fuori" a ogni stato del replay, non solo il primo (un replay che riparte con un documento nuovo non rimostra i suoi comandi sullo schermo)', () => {
+    const matches = fs.readFileSync(path.join(__dirname, '..', 'docs', 'matches.html'), 'utf8');
+    assert.match(matches, /b\.hidden = false;\s*\/\/ "comandi-fuori" si manda a ogni stato[\s\S]*?try \{ e\.source\.postMessage\(\{ tipo: 'replay-comandi-fuori' \}, '\*'\); \}/);
+    assert.doesNotMatch(matches, /if \(b\.hidden\) \{\s*b\.hidden = false;\s*try \{ e\.source\.postMessage/);
+});
