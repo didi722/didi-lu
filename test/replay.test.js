@@ -172,3 +172,8 @@ test('matches.html manda "replay-comandi-fuori" a ogni stato del replay, non sol
     assert.match(matches, /b\.hidden = false;\s*\/\/ "comandi-fuori" si manda a ogni stato[\s\S]*?try \{ e\.source\.postMessage\(\{ tipo: 'replay-comandi-fuori' \}, '\*'\); \}/);
     assert.doesNotMatch(matches, /if \(b\.hidden\) \{\s*b\.hidden = false;\s*try \{ e\.source\.postMessage/);
 });
+
+test('matches.html dice "comandi-fuori" al replay appena il suo documento è caricato (senza aspettare il primo stato)', () => {
+    const matches = fs.readFileSync(path.join(__dirname, '..', 'docs', 'matches.html'), 'utf8');
+    assert.match(matches, /iframeReplay\.addEventListener\('load', \(\) => \{ try \{ iframeReplay\.contentWindow\.postMessage\(\{ tipo: 'replay-comandi-fuori' \}, '\*'\); \}/);
+});
