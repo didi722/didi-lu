@@ -107,3 +107,17 @@ test('home: senza un leader niente "---" sotto il punto di domanda; la tab dello
     assert.match(idx, /\$\{targetName === "---" \? "" : `<div id="display-box-/);
     assert.match(fs.readFileSync(path.join(__dirname, '..', 'docs', 'nb-pagine.css'), 'utf8'), /body\.pg-index \.season-card h3 \{\s*margin-top: 16px;/);
 });
+
+test('classifica della stagione: ci sono anche gli iscritti che non hanno ancora giocato (a zero), sia nei RANKINGS sia nella tabella completa', () => {
+    const html = fs.readFileSync(path.join(__dirname, '..', 'docs', 'matches.html'), 'utf8');
+    const a = html.indexOf('function unisciIscrittiInClassifica'), b = html.indexOf('async function renderRankings');
+    assert.ok(a > 0 && b > a);
+    const confrontaClassifica = (x, y) => { const n = v => Number(v) || 0; return n(y.points) - n(x.points) || n(y.won) - n(x.won) || n(y.setW) - n(x.setW) || String(x.name || '').localeCompare(String(y.name || '')); };
+    const unisci = new Function('confrontaClassifica', `${html.slice(a, b)}; return unisciIscrittiInClassifica;`)(confrontaClassifica);
+    const r = unisci({ Didi: { points: 15, won: 6, setW: 12, sdWon: 2, sdLost: 1 }, Lukiani: { points: 14, won: 5, setW: 10 } }, { didi: 'didi', Zeno: true, ilaria: 'ilaria', ' Lukiani ': true });
+    assert.deepEqual(r.map(p => p.name), ['Didi', 'Lukiani', 'ilaria', 'Zeno'], 'chi ha giocato in classifica, gli altri sotto in ordine alfabetico, nessun doppione');
+    assert.deepEqual(r.find(p => p.name === 'Zeno'), { name: 'Zeno', points: 0, won: 0, lost: 0, setW: 0, setL: 0, sdWon: 0, sdLost: 0 });
+    assert.deepEqual(unisci(null, null), []);
+    assert.match(html, /sortedPlayers = unisciIscrittiInClassifica\(leaderboardData, iscritti\)/);
+    assert.match(html, /sorted = unisciIscrittiInClassifica\(leaderboardData, iscrittiData\)\.map/);
+});

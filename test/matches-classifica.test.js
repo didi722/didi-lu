@@ -98,14 +98,15 @@ test('la classifica a lato e la tabella estesa sono finestre del tema (classific
 
 test('matches.html: markup delle classifiche senza stili scritti a mano, ordine unico, apertura e chiusura della tabella', () => {
     const lat = matches.slice(matches.indexOf('async function renderRankings('), matches.indexOf('async function renderClassificaDettagliata('));
-    assert.match(lat, /\.sort\(confrontaClassifica\)/);
+    assert.match(lat, /unisciIscrittiInClassifica\(leaderboardData, iscritti\)/);
+    assert.match(matches.slice(matches.indexOf('function unisciIscrittiInClassifica('), matches.indexOf('async function renderRankings(')), /\.sort\(confrontaClassifica\)/, 'un solo ordine, per tutte e due le classifiche');
     assert.match(lat, /class="cl-riga/);
     assert.match(lat, /Sfide\.bottoneRanking\(player\.name\)/, 'il tasto VS della sfida resta');
     assert.doesNotMatch(lat, /onmouseenter|onmouseleave|box-shadow:|rotate\(-1deg\)/, 'nessuna ombra nera o rotazione scritta nel JS');
     assert.match(lat, /escClassifica\(player\.name\)/, 'il nome entra come testo');
 
     const est = matches.slice(matches.indexOf('async function renderClassificaDettagliata('), matches.indexOf('async function apriModaleTeamsIscritti('));
-    assert.match(est, /\.sort\(confrontaClassifica\)/);
+    assert.match(est, /unisciIscrittiInClassifica\(leaderboardData, iscrittiData\)/);
     assert.match(est, /class="cl-gruppo cl-g-sd"[^]*class="cl-gruppo cl-g-match"[^]*class="cl-gruppo cl-g-set"/, 'i tre gruppi hanno la loro etichetta');
     assert.match(est, /\['P', 'W', 'L'\]/, 'ogni colonna ha la sua sigla');
     assert.match(est, /<span class="cl-sotto">PT<\/span>/);

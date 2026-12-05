@@ -1116,6 +1116,21 @@ function chiudiClassificaEstesa() {
 }
 document.addEventListener('keydown', e => { if (e.key === 'Escape') chiudiClassificaEstesa(); });
 
+/**
+ * La classifica di una stagione come elenco ordinato: chi ha giocato (dal nodo leaderboard) e gli iscritti che non hanno ancora giocato, a zero.
+ * Il nodo iscritti ha chiavi o nomi (es. luca: "luca" o luca: true): si confrontano senza badare a maiuscole e spazi.
+ */
+function unisciIscrittiInClassifica(leaderboardData, iscritti) {
+    const lista = Object.keys(leaderboardData || {}).map(name => ({ name, ...leaderboardData[name] }));
+    const presenti = new Set(lista.map(p => String(p.name).toLowerCase().trim()));
+    for (const key of Object.keys(iscritti || {})) {
+        if (!key || presenti.has(String(key).toLowerCase().trim())) continue;
+        presenti.add(String(key).toLowerCase().trim());
+        lista.push({ name: key, points: 0, won: 0, lost: 0, setW: 0, setL: 0, sdWon: 0, sdLost: 0 });
+    }
+    return lista.sort(confrontaClassifica);
+}
+
 async function renderRankings(leaderboardData) {
     const listContainer = document.getElementById('participants-list');
     if (!listContainer) return;
@@ -1123,26 +1138,13 @@ async function renderRankings(leaderboardData) {
     let sortedPlayers = [];
     const stagione = (typeof stagioneAttiva !== 'undefined' && stagioneAttiva) ? stagioneAttiva : 'sbeta';
 
-    // Se ci sono dati in classifica, ordiniamo normalmente
-    if (leaderboardData && Object.keys(leaderboardData).length > 0) {
-        sortedPlayers = Object.keys(leaderboardData).map(name => ({
-            name: name,
-            ...leaderboardData[name]
-        })).sort(confrontaClassifica);
-    } else {
-        // FALLBACK: Recuperiamo solo gli ISCRITTI a questa specifica stagione in ordine alfabetico
-        try {
-            const snapIscritti = await db.ref(`seasons/${stagione}/iscritti`).once('value');
-            const iscritti = snapIscritti.val() || {};
-            
-            // Il nodo "iscritti" contiene chiavi/valori (es: luca: "luca" o luca: true)
-            sortedPlayers = Object.keys(iscritti).map(key => ({
-                name: key, // Nome del giocatore iscritto
-                points: 0, won: 0, lost: 0, setW: 0, setL: 0, sdWon: 0, sdLost: 0
-            })).sort((a, b) => a.name.localeCompare(b.name));
-        } catch (err) {
-            console.error("Error occurred while fetching fallback registered players:", err);
-        }
+    // In classifica ci sono anche gli iscritti che non hanno ancora giocato (a zero): servono per poterli sfidare
+    try {
+        const iscritti = (await db.ref(`seasons/${stagione}/iscritti`).once('value')).val() || {};
+        sortedPlayers = unisciIscrittiInClassifica(leaderboardData, iscritti).map(p => ({ ...p }));
+    } catch (err) {
+        console.error("Error occurred while fetching registered players:", err);
+        sortedPlayers = Object.keys(leaderboardData || {}).map(name => ({ name, ...leaderboardData[name] })).sort(confrontaClassifica);
     }
 
     if (sortedPlayers.length === 0) {
@@ -1212,24 +1214,13 @@ async function renderClassificaDettagliata(stagione) {
 
         let sorted = [];
 
-        if (Object.keys(leaderboardData).length > 0) {
-            // stesso ordine dei RANKINGS e del vincitore: punti, match vinti, set vinti, nome
-            sorted = Object.keys(leaderboardData).map(id => {
-                const s = leaderboardData[id];
-                return {
-                    id, name: id, ...s,
-                    sdTot: (s.sdWon || 0) + (s.sdLost || 0),
-                    mTot: (s.won || 0) + (s.lost || 0),
-                    sTot: (s.setW || 0) + (s.setL || 0)
-                };
-            }).sort(confrontaClassifica);
-        } else {
-            // FALLBACK: Popoliamo la tabella con gli iscritti a 0 in ordine alfabetico
-            sorted = Object.keys(iscrittiData).map(key => ({
-                id: key, name: key,
-                points: 0, sdTot: 0, sdWon: 0, sdLost: 0, mTot: 0, won: 0, lost: 0, sTot: 0, setW: 0, setL: 0
-            })).sort((a, b) => a.id.localeCompare(b.id));
-        }
+        // stesso ordine dei RANKINGS e del vincitore (punti, match vinti, set vinti, nome), con gli iscritti che non hanno ancora giocato a zero
+        sorted = unisciIscrittiInClassifica(leaderboardData, iscrittiData).map(s => ({
+            id: s.name, ...s,
+            sdTot: (s.sdWon || 0) + (s.sdLost || 0),
+            mTot: (s.won || 0) + (s.lost || 0),
+            sTot: (s.setW || 0) + (s.setL || 0)
+        }));
 
         if (!sorted.length) {
             container.innerHTML = '<p class="cl-vuoto">No players registered in this season.</p>';
