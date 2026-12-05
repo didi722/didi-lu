@@ -2758,6 +2758,11 @@ window.caricaVideoDirect = function(urlFile, btnElement) {
 (function () {
     const frame = () => document.getElementById('replayFrame');
     const barra = () => document.getElementById('replayComandi');
+    // Appena il documento del replay è caricato gli si dice subito "comandi-fuori", senza aspettare il suo primo stato: così i suoi comandi interni non compaiono mai sopra lo
+    // schermo, nemmeno nell'attimo prima (un replay vecchio, che non sa cos'è, ignora il messaggio e tiene i suoi)
+    const iframeReplay = frame();
+    if (iframeReplay) iframeReplay.addEventListener('load', () => { try { iframeReplay.contentWindow.postMessage({ tipo: 'replay-comandi-fuori' }, '*'); } catch (err) { /* niente */ } });
+
     const ICONE = {
         play: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 1.5v13l11-6.5z"/></svg>',
         pausa: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 1.5h4v13h-4zM9.5 1.5h4v13h-4z"/></svg>',
