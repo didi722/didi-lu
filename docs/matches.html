@@ -2901,8 +2901,14 @@ window.caricaVideoDirect = function(urlFile, btnElement) {
     // chi è andato KO e chi non è ancora sceso sono tenui (il KO ha anche la barra rossa). Senza team nell'intestazione (Random) la fila si riempie con quelli del replay.
     // Con il team vero (formati con team preview) restano solo i Pokémon portati: quelli scesi in campo in un momento qualsiasi del set (li manda il replay, "scesi") e quelli che
     // le statistiche del set segnano come portati anche se non sono mai scesi (le scrive il server: si leggono solo per il set aperto).
-    const chiaveSquadra = t => String(t || '').split('-')[0].toLowerCase().replace(/[^a-z0-9]/g, '');
-    const idSq = t => String(t || '').toLowerCase().replace(/[^a-z0-9]/g, '');      // con la forma: "Rotom-Wash" → rotomwash
+    const chiaveSquadra = t => specieSq(t).split('-')[0].toLowerCase().replace(/[^a-z0-9]/g, '');
+    const idSq = t => specieSq(t).toLowerCase().replace(/[^a-z0-9]/g, '');      // con la forma: "Rotom-Wash" → rotomwash
+    // la specie di un nome come si scrive nel Team Builder: "Soprannome (Specie)" e il sesso "(M)" / "(F)" non fanno parte del nome ("Tea (Sinistcha) (F)" → "Sinistcha")
+    const specieSq = t => {
+        let s = String(t || '').trim().replace(/\s*\((?:M|F)\)\s*$/i, '');
+        const m = /\(([^()]{2,})\)\s*$/.exec(s);
+        return (m ? m[1] : s).trim();
+    };
     /**
      * A ogni sprite il suo Pokémon tra `nomi`: prima per nome esatto (forma compresa: quattro Rotom di forme diverse non si scambiano), poi, per quelli che non coincidono
      * (la presentazione dice "Urshifu-*", il combattimento "Urshifu-Rapid-Strike"), per specie. Dà per ogni sprite l'indice in `nomi` (-1 = nessuno); ognuno si usa una volta sola.
