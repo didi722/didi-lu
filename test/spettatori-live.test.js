@@ -108,3 +108,9 @@ test('reazioni: i tasti stanno tutti sulla stessa riga (si stringono invece di a
     assert.match(css, /\.rz-tasti \{[^}]*flex-wrap: nowrap[^}]*max-width: 640px/);
     assert.match(css, /\.rz-btn \{[^}]*flex: 0 1 auto; min-width: 0/);
 });
+
+test('per chi gioca la lista sta nell\'insegna in alto (i comandi sotto lo schermo non scorrono)', () => {
+    const ui = leggi('docs/battle-ui.js');
+    assert.match(ui, /if \(mioLato && insegna && \$\('spettatori'\)\.parentNode !== insegna\) \{ insegna\.append\(\$\('spettatori'\)\); \$\('spettatori'\)\.classList\.add\('sp-insegna'\); \}/);
+    assert.match(leggi('docs/reazioni-live.css'), /\.sp-barra\.sp-insegna \{[^}]*margin: 0 0 0 auto/);
+});
