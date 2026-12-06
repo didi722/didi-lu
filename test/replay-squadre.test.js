@@ -263,3 +263,16 @@ test('squadre, Random: la fila dei Pokémon ha da subito l\'altezza di uno sprit
     assert.match(finestre, /#replayModal \.replay-mini-header \.mini-gifs-row \{ flex-wrap: wrap; min-height: 24px; \}/);
     assert.match(regola('html:not(.app-shell) #replayModal.tel .replay-mini-header .mini-gifs-row'), /min-height: 24px/);
 });
+
+test('squadre: i nomi come si scrivono nel Team Builder ("Soprannome (Specie)", sesso "(F)") si abbinano ai Pokémon del replay (un Sinistcha KO non sparisce dall\'intestazione)', () => {
+    const inizio = matches.indexOf('    const chiaveSquadra = t => ');
+    const fine = matches.indexOf('    const portatiSet = {};');
+    assert.ok(inizio > 0 && fine > inizio);
+    const ctx = vm.createContext({ String, Set });
+    vm.runInContext(matches.slice(inizio, fine) + '\nthis.abbina = abbina; this.idSq = idSq; this.chiaveSquadra = chiaveSquadra;', ctx);
+    assert.equal(ctx.idSq('Tea (Sinistcha) (F)'), 'sinistcha');
+    assert.equal(ctx.idSq('Sinistcha (F)'), 'sinistcha');
+    assert.equal(ctx.idSq('Rotom-Wash'), 'rotomwash', 'le forme restano');
+    assert.equal(ctx.chiaveSquadra('Mr. Mime'), 'mrmime');
+    assert.deepEqual(ctx.abbina(['Marowak-Alola', 'Tea (Sinistcha) (F)', 'Sinistcha-Masterpiece'], ['Sinistcha', 'Marowak-Alola', 'Sinistcha-Masterpiece']), [1, 0, 2]);
+});
