@@ -420,6 +420,7 @@
     html.app body:is([data-ab="cambi"], [data-ab="cambio"], [data-ab="bersagli"]) :is(.cab-insegna, .cab-campo) { display: none; }
     html.app body[data-ab="fine"] .cab-campo { display: none; }
     html.app body:has(.testa-scelta > .btn:not(.nascosto, .ab-indietro)) .cab-insegna { display: none; }
+    html.app body:has(#lobby:not([hidden])) .cab-insegna { display: none; }      /* lobby aperta (scelta del team): l'insegna (z-index 60) stava sopra il tasto Ready e non lo faceva premere */
 
     /* i comandi non hanno più una scatola: ogni pezzo (tasto, mossa, Pokémon, testo) è una cella del tavolo */
     html.app .comandi:not(.doppio), html.app .comandi:not(.doppio) :is(.pannello, .pannello-testa, .corpo, .testa-scelta, .messaggio, .annulla-scelta) { display: contents; }
