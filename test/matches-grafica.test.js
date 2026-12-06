@@ -121,3 +121,8 @@ test('classifica della stagione: ci sono anche gli iscritti che non hanno ancora
     assert.match(html, /sortedPlayers = unisciIscrittiInClassifica\(leaderboardData, iscritti\)/);
     assert.match(html, /sorted = unisciIscrittiInClassifica\(leaderboardData, iscrittiData\)\.map/);
 });
+
+test('home: il contenuto della card parte dall\'alto se è più alto della card (un titolo su tre righe non esce sopra, sotto la tab)', () => {
+    const css = fs.readFileSync(path.join(__dirname, '..', 'docs', 'nb-pagine.css'), 'utf8');
+    assert.match(css, /body\.pg-index \.season-card \{ justify-content: safe center; \}/);
+});

@@ -49,6 +49,8 @@ body.pg-index .season-card {
     background-image: radial-gradient(rgba(0, 0, 0, .13) 1.4px, transparent 1.7px);
     background-size: 11px 11px;
 }
+/* il contenuto è centrato in verticale, ma se è più alto della card (un titolo su tre righe) parte dall'alto invece di uscire sopra, sotto la tab dello stato */
+body.pg-index .season-card { justify-content: safe center; }
 body.pg-index .season-card h3 {
     margin-top: 16px;            /* sotto la tab dello stato (LIVE NOW, FINISHED...), che sporge sul bordo in alto: i titoli lunghi non finiscono sotto di lei */
     border-radius: var(--nb-raggio);

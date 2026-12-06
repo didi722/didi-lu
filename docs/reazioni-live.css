@@ -49,3 +49,24 @@
     @keyframes rz-svanisce { 0% { opacity: 0; } 15%, 70% { opacity: 1; } 100% { opacity: 0; } }
     .rz-premuto { animation: none; }
 }
+
+/* ---------- La lista di chi sta guardando (spettatori-live.js): cerchi col colore del giocatore e il suo avatar ---------- */
+.sp-barra {
+    display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px;
+    margin-top: 10px; padding: 6px 12px;
+    background: var(--carta); color: var(--inchiostro);
+    border: var(--bordo); border-radius: var(--raggio);
+    box-shadow: var(--sh-2);
+    font-family: var(--nb-font-titoli, 'Josefin Sans', sans-serif);
+}
+.sp-barra[hidden] { display: none; }
+.sp-titolo { font-size: .72rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+.sp-lista { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.sp-cerchio {
+    box-sizing: border-box; width: 34px; height: 34px; overflow: hidden;
+    display: inline-flex; align-items: center; justify-content: center;
+    background: var(--carta); border: 3px solid var(--sp-colore, var(--ambra)); border-radius: 50%;
+    box-shadow: 0 0 0 2px var(--inchiostro);
+}
+.sp-cerchio img { width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated; }
+.sp-altri { font-size: .8rem; font-weight: 800; }
