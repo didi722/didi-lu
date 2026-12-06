@@ -61,7 +61,7 @@ test('public.html e la card: i badge dell\'allenatore diventano medaglie (le qua
     assert.ok(ordine(pubblica, 'badge-team.js', 'badge-allenatore.js'));
     assert.match(pubblica, /BadgeAllenatore\.carica\(db, playerKey\)/);
     assert.match(pubblica, /badgeAllenatore,/);
-    assert.match(carta, /const MEDAGLIE_ALLENATORE = 4;/);
+    assert.match(carta, /const MEDAGLIE_ALLENATORE = 8;/);
     assert.match(carta, /presi\.slice\(0, MEDAGLIE_ALLENATORE\)/);
     assert.match(carta, /window\.BadgeTeam\.immagineMancante\(ev\.target, icona\)/);
     assert.match(carta, /pp-medaglia-altri/);

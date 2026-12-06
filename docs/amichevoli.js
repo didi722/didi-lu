@@ -238,13 +238,13 @@
         });
         voci.push({ tipo: 'libera', nome: 'Free battle', random: false, nostri: miei.totale, loro: suoi.totale, giocabile: miei.totale > 0 });
 
-        let scelta = null, serie = 1, stile = 'singles', cambioTeam = false;
+        let scelta = null, serie = 1, stile = 'doubles', cambioTeam = false;
         const elenco = el('div', 'sfida-formati amic-formati');
         elenco.setAttribute('role', 'radiogroup');
         elenco.setAttribute('aria-label', 'Format');
         const opzioniLibera = el('div', 'amic-opzioni');
         opzioniLibera.hidden = true;
-        opzioniLibera.append(scelte('Battle style', [{ valore: 'singles', testo: 'Singles' }, { valore: 'doubles', testo: 'Doubles' }], stile, v => { stile = v; }));
+        opzioniLibera.append(scelte('Battle style', [{ valore: 'doubles', testo: 'Doubles' }, { valore: 'singles', testo: 'Singles' }], stile, v => { stile = v; }));
         const nota = el('p', 'sfida-sotto amic-nota');
         nota.hidden = true;
 

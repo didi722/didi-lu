@@ -551,7 +551,7 @@
         return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
     };
 
-    const MEDAGLIE_ALLENATORE = 4;     // badge dell'allenatore sulla carta (oltre alle serie)
+    const MEDAGLIE_ALLENATORE = 8;     // badge dell'allenatore sulla carta (oltre alle serie)
 
     function costruisciMedaglie(d) {
         const st0 = d.badges || {};
@@ -578,7 +578,7 @@
                 h('span', { class: 'pp-barra' }, h('i', { stile: { width: `${pct}%` } })),
                 h('span', { class: 'pp-tip-obiettivo', testo: `CURRENT: ${st.attuale} / ${prossimo}` })), b.icona));
         }
-        // i badge dell'allenatore (badge-allenatore.js): i quattro più alti; gli altri in un "+N" (tutti si vedono nel profilo, Achievements).
+        // i badge dell'allenatore (badge-allenatore.js): gli otto più alti; gli altri in un "+N" (tutti si vedono nel profilo, Achievements).
         // Il blocco deve starci anche negli schermi interi senza scroll: poche medaglie, mai una fila infinita.
         const presi = d.badgeAllenatore || [];
         for (const b of presi.slice(0, MEDAGLIE_ALLENATORE)) {
