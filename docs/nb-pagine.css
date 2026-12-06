@@ -52,8 +52,11 @@ body.pg-index .season-card {
 /* il contenuto è centrato in verticale, ma se è più alto della card (un titolo su tre righe) parte dall'alto invece di uscire sopra, sotto la tab dello stato */
 body.pg-index .season-card { justify-content: safe center; }
 /* le card con l'avatar del leader o del vincitore: titolo, avatar e nome distanziati allo stesso modo (l'avatar sta a metà tra il titolo e il nome), con un po' d'aria dai bordi anche con un titolo su tre righe */
-body.pg-index .season-card:has(.winner-avatar-home) { justify-content: space-evenly; align-items: center; padding-top: 16px; padding-bottom: 16px; }
-body.pg-index .season-card .winner-content-wrapper:has(.winner-avatar-home) { display: contents !important; }
+body.pg-index .season-card:has(.winner-avatar-home) { justify-content: space-evenly !important; align-items: center; padding-top: 16px !important; padding-bottom: 16px !important; }      /* !important: index.html mette justify-content: center inline sulla card */
+body.pg-index .season-card:has(.winner-avatar-home) h3 { margin-top: 0; margin-bottom: 0; }      /* i margini del titolo falserebbero le distanze uguali */
+body.pg-index .season-card .rules-preview:has(.winner-avatar-home),
+body.pg-index .season-card .winner-content-wrapper:has(.winner-avatar-home) { display: contents !important; }      /* il contenitore del corpo è una riga flex (inline): se restasse, il nome finirebbe di fianco all'avatar */
+body.pg-index .season-card:has(.winner-avatar-home) { flex-direction: column !important; }
 body.pg-index .season-card:has(.winner-avatar-home) :is(.rules-preview, .card-footer):empty { display: none; }      /* i riquadri vuoti non contano come voci da distanziare */
 body.pg-index .season-card h3 {
     border-radius: var(--nb-raggio);
