@@ -142,3 +142,8 @@ test('home: nelle card con l\'avatar titolo, avatar e nome sono distanziati in m
     assert.match(nb, /\.rules-preview:has\(\.winner-avatar-home\),\s*body\.pg-index \.season-card \.winner-content-wrapper:has\(\.winner-avatar-home\) \{ display: contents !important; \}/);
     assert.match(nb, /\.season-card:has\(\.winner-avatar-home\) \{ flex-direction: column !important; \}/);
 });
+
+test('app: con la lobby aperta l\'insegna del formato non copre il tasto Ready', () => {
+    const css = fs.readFileSync(path.join(__dirname, '..', 'docs', 'app-battaglia.css'), 'utf8');
+    assert.match(css, /html\.app body:has\(#lobby:not\(\[hidden\]\)\) \.cab-insegna \{ display: none; \}/);
+});
