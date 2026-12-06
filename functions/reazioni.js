@@ -14,7 +14,7 @@
 // Funzione senza dipendenze: db è il Realtime Database di firebase-admin (o un finto nelle prove, functions/test/reazioni.test.js).
 // =====================================================
 
-const REAZIONI = ['fire', 'shock', 'lol', 'gg', 'skull', 'love'];     // lo stesso elenco, con i disegni, è in docs/reazioni-live.js
+const REAZIONI = ['fire', 'shock', 'lol', 'gg', 'skull', 'love', 'hand'];     // lo stesso elenco, con i disegni, è in docs/reazioni-live.js
 const INTERVALLO_MIN = 900;           // millisecondi tra due reazioni della stessa persona
 const MAX_PER_PERSONA = 400;          // in una partita
 const STATI_APERTI = ['in_corso', 'tra_set'];
