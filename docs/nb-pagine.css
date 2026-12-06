@@ -51,6 +51,10 @@ body.pg-index .season-card {
 }
 /* il contenuto è centrato in verticale, ma se è più alto della card (un titolo su tre righe) parte dall'alto invece di uscire sopra, sotto la tab dello stato */
 body.pg-index .season-card { justify-content: safe center; }
+/* le card con l'avatar del leader o del vincitore: titolo, avatar e nome distanziati allo stesso modo (l'avatar sta a metà tra il titolo e il nome), con un po' d'aria dai bordi anche con un titolo su tre righe */
+body.pg-index .season-card:has(.winner-avatar-home) { justify-content: space-evenly; align-items: center; padding-top: 16px; padding-bottom: 16px; }
+body.pg-index .season-card .winner-content-wrapper:has(.winner-avatar-home) { display: contents !important; }
+body.pg-index .season-card:has(.winner-avatar-home) :is(.rules-preview, .card-footer):empty { display: none; }      /* i riquadri vuoti non contano come voci da distanziare */
 body.pg-index .season-card h3 {
     border-radius: var(--nb-raggio);
     box-shadow: var(--nb-sh-s-scuro);
@@ -78,9 +82,10 @@ body.pg-index .season-card::before {
     transform: rotate(calc(var(--nb-rot) * -3deg));
     box-shadow: var(--nb-sh-tag);
 }
-body.pg-index .season-card.status-playing::before { content: "● LIVE NOW"; background: #ea1818; color: #fff; box-shadow: var(--nb-sh-s); }
+/* stagione in corso o finita: niente tab (si vede già il pallino rosso lampeggiante o il trofeo) */
+body.pg-index .season-card.status-playing::before,
 body.pg-index .season-card.status-closed::before,
-body.pg-index .season-card.status-terminata::before { content: "FINISHED"; }
+body.pg-index .season-card.status-terminata::before { display: none; }
 body.pg-index .season-card.status-open::before { content: "SIGN-UPS OPEN"; background: var(--nb-giallo); color: #000; box-shadow: var(--nb-sh-s); }
 body.pg-index .season-card.status-empty::before { content: "COMING SOON"; background: var(--nb-carta); color: #000; box-shadow: var(--nb-sh-s); }
 

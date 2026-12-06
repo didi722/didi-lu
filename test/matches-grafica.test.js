@@ -128,3 +128,15 @@ test('home: il contenuto della card parte dall\'alto se è più alto della card 
     const css = fs.readFileSync(path.join(__dirname, '..', 'docs', 'nb-pagine.css'), 'utf8');
     assert.match(css, /body\.pg-index \.season-card \{ justify-content: safe center; \}/);
 });
+
+test('home: le card di una stagione in corso o finita non hanno la tab LIVE NOW / FINISHED', () => {
+    const nb = fs.readFileSync(path.join(__dirname, '..', 'docs', 'nb-pagine.css'), 'utf8');
+    assert.match(nb, /\.season-card\.status-playing::before,\s*body\.pg-index \.season-card\.status-closed::before,\s*body\.pg-index \.season-card\.status-terminata::before \{ display: none; \}/);
+    assert.doesNotMatch(nb, /content: "● LIVE NOW"|content: "FINISHED"/);
+});
+
+test('home: nelle card con l\'avatar titolo, avatar e nome sono distanziati in modo uguale (avatar a metà), con aria dal bordo in alto', () => {
+    const nb = fs.readFileSync(path.join(__dirname, '..', 'docs', 'nb-pagine.css'), 'utf8');
+    assert.match(nb, /\.season-card:has\(\.winner-avatar-home\) \{ justify-content: space-evenly; align-items: center; padding-top: 16px; padding-bottom: 16px; \}/);
+    assert.match(nb, /\.winner-content-wrapper:has\(\.winner-avatar-home\) \{ display: contents !important; \}/);
+});
