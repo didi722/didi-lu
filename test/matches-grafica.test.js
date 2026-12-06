@@ -105,7 +105,9 @@ test('"Registered teams" e la finestra della sfida seguono il tema scelto (color
 test('home: senza un leader niente "---" sotto il punto di domanda; la tab dello stato non copre i titoli lunghi', () => {
     const idx = fs.readFileSync(path.join(__dirname, '..', 'docs', 'index.html'), 'utf8');
     assert.match(idx, /\$\{targetName === "---" \? "" : `<div id="display-box-/);
-    assert.match(fs.readFileSync(path.join(__dirname, '..', 'docs', 'nb-pagine.css'), 'utf8'), /body\.pg-index \.season-card h3 \{\s*margin-top: 16px;/);
+    const nb = fs.readFileSync(path.join(__dirname, '..', 'docs', 'nb-pagine.css'), 'utf8');
+    assert.match(nb, /body\.pg-index \.season-card::before \{[^}]*position: relative;[^}]*align-self: flex-start;[^}]*margin: -17px 0 8px 14px;/, 'la tab è in flusso: il titolo viene dopo di lei');
+    assert.doesNotMatch(nb, /body\.pg-index \.season-card::before \{[^}]*position: absolute/);
 });
 
 test('classifica della stagione: ci sono anche gli iscritti che non hanno ancora giocato (a zero), sia nei RANKINGS sia nella tabella completa', () => {
