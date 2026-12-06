@@ -137,6 +137,8 @@ test('home: le card di una stagione in corso o finita non hanno la tab LIVE NOW 
 
 test('home: nelle card con l\'avatar titolo, avatar e nome sono distanziati in modo uguale (avatar a metà), con aria dal bordo in alto', () => {
     const nb = fs.readFileSync(path.join(__dirname, '..', 'docs', 'nb-pagine.css'), 'utf8');
-    assert.match(nb, /\.season-card:has\(\.winner-avatar-home\) \{ justify-content: space-evenly; align-items: center; padding-top: 16px; padding-bottom: 16px; \}/);
-    assert.match(nb, /\.winner-content-wrapper:has\(\.winner-avatar-home\) \{ display: contents !important; \}/);
+    assert.match(nb, /\.season-card:has\(\.winner-avatar-home\) \{ justify-content: space-evenly !important; align-items: center; padding-top: 16px !important; padding-bottom: 16px !important; \}/);
+    // anche .rules-preview (riga flex inline) e il wrapper diventano trasparenti: avatar e nome sono elementi della card in colonna, non uno di fianco all'altro
+    assert.match(nb, /\.rules-preview:has\(\.winner-avatar-home\),\s*body\.pg-index \.season-card \.winner-content-wrapper:has\(\.winner-avatar-home\) \{ display: contents !important; \}/);
+    assert.match(nb, /\.season-card:has\(\.winner-avatar-home\) \{ flex-direction: column !important; \}/);
 });
