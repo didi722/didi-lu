@@ -52,7 +52,6 @@ body.pg-index .season-card {
 /* il contenuto è centrato in verticale, ma se è più alto della card (un titolo su tre righe) parte dall'alto invece di uscire sopra, sotto la tab dello stato */
 body.pg-index .season-card { justify-content: safe center; }
 body.pg-index .season-card h3 {
-    margin-top: 16px;            /* sotto la tab dello stato (LIVE NOW, FINISHED...), che sporge sul bordo in alto: i titoli lunghi non finiscono sotto di lei */
     border-radius: var(--nb-raggio);
     box-shadow: var(--nb-sh-s-scuro);
 }
@@ -61,9 +60,12 @@ body.pg-index .season-card h3 {
    ingrossava solo la figura; le tab colorate (sotto) tengono l'ombra piena. */
 body.pg-index .season-card::before {
     content: "SEASON";
-    position: absolute;
-    top: -17px;
-    left: 14px;
+    /* è il primo elemento della colonna della card, non più appoggiato sopra: il titolo (anche su tre righe) viene dopo di lei e non può finirci sotto.
+       Il margine negativo la tiene a cavallo del bordo in alto. */
+    position: relative;
+    flex: none;
+    align-self: flex-start;
+    margin: -17px 0 8px 14px;
     z-index: 3;
     padding: 3px 12px;
     background: var(--nb-tab-bg);
