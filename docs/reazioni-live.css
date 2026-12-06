@@ -9,9 +9,10 @@
 }
 .rz-barra[hidden] { display: none; }
 .rz-titolo { font: 700 .75rem var(--nb-font-titoli, 'Josefin Sans', sans-serif); text-transform: uppercase; opacity: .75; }
-.rz-tasti { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+/* tutti i tasti sulla stessa riga: si stringono (padding, spazi, emoji) quando lo spazio è poco, invece di andare a capo */
+.rz-tasti { display: flex; flex-wrap: nowrap; justify-content: center; gap: clamp(4px, 1.2vw, 10px); width: 100%; max-width: 640px; }
 .rz-btn {
-    display: inline-flex; align-items: center; gap: 6px; margin: 0; padding: 5px 11px 3px;
+    display: inline-flex; align-items: center; justify-content: center; gap: clamp(2px, .6vw, 6px); flex: 0 1 auto; min-width: 0; margin: 0; padding: 5px clamp(5px, 1.1vw, 11px) 3px;
     background: var(--carta, #fff); color: var(--inchiostro, #000); border: var(--bordo, 3px solid #000); border-radius: var(--raggio, 0);
     box-shadow: var(--sh-3, 3px 3px 0 var(--inchiostro, #000)); cursor: pointer;
     font: 700 .8rem var(--nb-font-titoli, 'Josefin Sans', sans-serif);
@@ -20,8 +21,8 @@
 .rz-btn:hover { transform: translate(-2px, -2px) rotate(calc(-1 * var(--nb-rot, 1) * 1deg)); box-shadow: var(--sh-5, 5px 5px 0 var(--inchiostro, #000)); }
 .rz-btn:active { transform: translate(2px, 2px); box-shadow: 0 0 0 var(--inchiostro, #000); }
 .rz-btn:focus-visible { outline: 3px dashed var(--inchiostro, #000); outline-offset: 3px; }
-.rz-glifo { font-size: 1.4rem; line-height: 1; }
-.rz-n { min-width: 1.4em; text-align: center; }
+.rz-glifo { font-size: clamp(1.05rem, 2.2vw, 1.4rem); line-height: 1; }
+.rz-n { min-width: 1em; text-align: center; }
 .rz-premuto { animation: rz-pop .28s ease-out; }
 @keyframes rz-pop { 40% { transform: scale(1.18) rotate(calc(-3 * var(--nb-rot, 1) * 1deg)); } }
 /* una reazione ogni tanto: tra una e l'altra i tasti si spengono un istante */

@@ -102,3 +102,9 @@ test('battle.html e battle-ui agganciano la lista (sotto lo schermo, accanto all
     assert.match(leggi('docs/reazioni-live.css'), /\.sp-cerchio \{[^}]*border: 3px solid var\(--sp-colore[^}]*border-radius: 50%/);
     assert.match(leggi('docs/reazioni-live.css'), /\.sp-barra \{[^}]*width: fit-content[^}]*margin: 10px auto 0/, 'larga quanto basta per chi c\'è');
 });
+
+test('reazioni: i tasti stanno tutti sulla stessa riga (si stringono invece di andare a capo)', () => {
+    const css = leggi('docs/reazioni-live.css');
+    assert.match(css, /\.rz-tasti \{[^}]*flex-wrap: nowrap[^}]*max-width: 640px/);
+    assert.match(css, /\.rz-btn \{[^}]*flex: 0 1 auto; min-width: 0/);
+});
