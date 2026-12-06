@@ -100,6 +100,7 @@ let introSet = null, timerProntaCpu = null, introGenerazione = 0;     // (introG
 let personaAnticipata = null;   // contro la CPU: la promessa dell'avversario scelto in anticipo e dello sfondo già costruito (anticipaIntroCpu)
 let scenaPalestra = Promise.resolve();      // la palestra: il compagno ha la sua misura (vestiPalestra)
 let musicaCapo = null;          // la palestra: l'<audio> con la canzone del capopalestra (avviaMusicaPalestra)
+let spettatoriLive = null;      // la lista di chi guarda in diretta (spettatori-live.js)
 let musicaLobby = null;         // la lobby del fantateam: la canzone preferita di chi è loggato { id, audio } (avviaMusicaLobby)
 let ultimoProgresso = '';       // l'ultimo passo del caricamento scritto sul campo ("Loading your team…"): l'intro lo ripete finché aspetta
 let prossimaScena = null;   // righe di un nuovo set arrivato mentre il set precedente si sta ancora animando
@@ -935,6 +936,7 @@ async function preparaOnline(chiavi) {
     battaglia.on('set', n => { nuovoSet(n); disegnaInfo(); ridisegnaComandi(); });
     battaglia.avvia();
     avviaReazioni(id, funzioni);
+    avviaSpettatori(id);
 }
 
 // -----------------------------------------------------
@@ -1020,8 +1022,23 @@ async function preparaAmichevole(idSfida) {
     });
     battaglia.avvia();
     avviaReazioni(id, funzioni);
+    avviaSpettatori(id);
 }
 
+// La lista di chi sta guardando (spettatori-live.js): chi guarda si segna presente (col suo id di giocatore) e tutti vedono i cerchi con colore e avatar
+async function avviaSpettatori(id) {
+    if (!window.SpettatoriLive || !$('spettatori')) return;
+    try {
+        let io = null;
+        if (!mioLato && window.firebase && firebase.auth) {
+            const utente = firebase.auth().currentUser;
+            const nome = utente ? await leggiNomeUtente(utente) : '';
+            if (utente && nome) io = { uid: utente.uid, id: String(nome).toLowerCase().trim() };
+        }
+        if (spettatoriLive) spettatoriLive.ferma();
+        spettatoriLive = window.SpettatoriLive.monta(window, { db: firebase.database(), id, io, contenitore: $('spettatori') });
+    } catch (e) { console.warn('Spectator list not available', e); }
+}
 // Le reazioni di chi guarda (reazioni-live.js): chi guarda ha i tasti, tutti vedono le reazioni salire sul campo
 function avviaReazioni(id, funzioni) {
     if (!window.ReazioniLive) return;
