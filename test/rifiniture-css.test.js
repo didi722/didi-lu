@@ -183,8 +183,8 @@ test('occorrenze sistemate: ogni blocco o tag scuro ha la sua ombra (grigia tras
     assert.equal(ombra('style-formats.css', '.mandatory-title'), 'var(--nb-sh-tag, none)');
     assert.match(css['style-profile.css'], /\.pf-filtro\.attivo\s*\{[^}]*box-shadow:\s*var\(--nb-sh-tag, none\)/);
     assert.match(css['style-sfide.css'], /\.sfida-riprendi:hover\s*\{[^}]*box-shadow:\s*var\(--nb-sh-tag, none\)/);
-    // le tab colorate della card stagione (LIVE, SIGN-UPS OPEN, COMING SOON) tengono l'ombra piena: non sono nere
-    for (const stato of ['playing', 'open', 'empty']) {
+    // le tab colorate della card stagione (SIGN-UPS OPEN, COMING SOON) tengono l'ombra piena: non sono nere (LIVE NOW e FINISHED non hanno più la tab)
+    for (const stato of ['open', 'empty']) {
         assert.match(nbPagine2, new RegExp(`\\.season-card\\.status-${stato}::before\\s*\\{[^}]*box-shadow:\\s*var\\(--nb-sh-s\\)`), stato);
     }
 });
