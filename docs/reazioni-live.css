@@ -72,3 +72,8 @@
 }
 .sp-cerchio img { width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated; }
 .sp-altri { font-size: .8rem; font-weight: 800; }
+
+/* per chi gioca: nell'insegna in alto (accanto al turno), piccola, così i comandi non scorrono */
+.sp-barra.sp-insegna { margin: 0 0 0 auto; padding: 2px 8px; gap: 6px; box-shadow: none; flex-wrap: nowrap; }
+.sp-insegna .sp-titolo { font-size: .62rem; white-space: nowrap; }
+.sp-insegna .sp-cerchio { width: 26px; height: 26px; border-width: 2px; }

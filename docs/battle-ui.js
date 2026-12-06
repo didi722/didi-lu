@@ -1035,6 +1035,9 @@ async function avviaSpettatori(id) {
             const nome = utente ? await leggiNomeUtente(utente) : '';
             if (utente && nome) io = { uid: utente.uid, id: String(nome).toLowerCase().trim() };
         }
+        // chi gioca ha i comandi sotto lo schermo e non deve scorrere: per lui la lista sta nell'insegna in alto, dove gli spettatori hanno il badge "Watching live"
+        const insegna = document.querySelector('.cab-insegna');
+        if (mioLato && insegna && $('spettatori').parentNode !== insegna) { insegna.append($('spettatori')); $('spettatori').classList.add('sp-insegna'); }
         if (spettatoriLive) spettatoriLive.ferma();
         spettatoriLive = window.SpettatoriLive.monta(window, { db: firebase.database(), id, io, contenitore: $('spettatori') });
     } catch (e) { console.warn('Spectator list not available', e); }
