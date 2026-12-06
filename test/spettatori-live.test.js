@@ -100,4 +100,5 @@ test('battle.html e battle-ui agganciano la lista (sotto lo schermo, accanto all
     assert.match(ui, /if \(!mioLato && window\.firebase && firebase\.auth\)/, 'si segna solo chi guarda');
     assert.match(ui, /let spettatoriLive = null;/);
     assert.match(leggi('docs/reazioni-live.css'), /\.sp-cerchio \{[^}]*border: 3px solid var\(--sp-colore[^}]*border-radius: 50%/);
+    assert.match(leggi('docs/reazioni-live.css'), /\.sp-barra \{[^}]*width: fit-content[^}]*margin: 10px auto 0/, 'larga quanto basta per chi c\'è');
 });

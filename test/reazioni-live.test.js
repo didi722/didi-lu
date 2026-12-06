@@ -9,7 +9,7 @@ const R = require('../docs/reazioni-live.js');
 const leggi = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 
 test('elenco fisso: ID, disegno e nome; gli stessi ID del server (functions/reazioni.js)', () => {
-    assert.deepEqual(R.REAZIONI.map(r => r.id), ['fire', 'shock', 'lol', 'gg', 'skull', 'love']);
+    assert.deepEqual(R.REAZIONI.map(r => r.id), ['fire', 'shock', 'lol', 'gg', 'skull', 'love', 'hand']);
     for (const r of R.REAZIONI) assert.ok(r.glifo && r.nome, r.id);
     assert.deepEqual(R.REAZIONI.map(r => r.id), require('../functions/reazioni.js').REAZIONI);
     assert.equal(R.perId('gg').nome, 'GG');
@@ -17,8 +17,8 @@ test('elenco fisso: ID, disegno e nome; gli stessi ID del server (functions/reaz
 });
 
 test('totali: solo numeri interi positivi, solo reazioni dell\'elenco', () => {
-    assert.deepEqual(R.totali({ fire: 3, lol: '4', gg: -2, skull: 'x', altro: 9, love: 2.9 }), { fire: 3, shock: 0, lol: 4, gg: 0, skull: 0, love: 2 });
-    assert.deepEqual(R.totali(null), { fire: 0, shock: 0, lol: 0, gg: 0, skull: 0, love: 0 });
+    assert.deepEqual(R.totali({ fire: 3, lol: '4', gg: -2, skull: 'x', altro: 9, love: 2.9 }), { fire: 3, shock: 0, lol: 4, gg: 0, skull: 0, love: 2, hand: 0 });
+    assert.deepEqual(R.totali(null), { fire: 0, shock: 0, lol: 0, gg: 0, skull: 0, love: 0, hand: 0 });
 });
 
 test('posizione: sempre la stessa per la stessa chiave, tra l\'8% e il 92%', () => {
@@ -30,7 +30,7 @@ test('posizione: sempre la stessa per la stessa chiave, tra l\'8% e il 92%', () 
 
 test('htmlBarra: un tasto per reazione con il totale (1.2k oltre il migliaio), nome per chi non vede l\'emoji', () => {
     const h = R.htmlBarra({ conto: { fire: 1234, gg: 7 } });
-    assert.equal((h.match(/class="rz-btn"/g) || []).length, 6);
+    assert.equal((h.match(/class="rz-btn"/g) || []).length, 7);
     assert.match(h, /data-rz="fire" title="Hype" aria-label="Hype"><span class="rz-glifo" aria-hidden="true">🔥<\/span><b class="rz-n" data-rz-n="fire">1\.2k<\/b>/);
     assert.match(h, /data-rz-n="gg">7<\/b>/);
     assert.match(h, /data-rz-n="love">0<\/b>/);

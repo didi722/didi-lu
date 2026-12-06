@@ -26,7 +26,8 @@
         { id: 'lol', glifo: '😂', nome: 'LOL' },
         { id: 'gg', glifo: '👏', nome: 'GG' },
         { id: 'skull', glifo: '💀', nome: 'Ouch' },
-        { id: 'love', glifo: '❤️', nome: 'Love it' }
+        { id: 'love', glifo: '❤️', nome: 'Love it' },
+        { id: 'hand', glifo: '✋🏻', nome: 'High five' }
     ];
     const INTERVALLO_MS = 900;        // come sul server: una reazione ogni 0,9 secondi
     const MASSIMO_IN_VOLO = 24;       // oltre, le più vecchie spariscono (tante persone insieme non coprono il campo)

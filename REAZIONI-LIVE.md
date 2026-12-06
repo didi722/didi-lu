@@ -1,6 +1,6 @@
 # Reazioni alle partite in diretta
 
-Chi guarda una partita (battle.html, "Watching live") ha sotto lo schermo sei tasti: 🔥 Hype, 😱 No way, 😂 LOL, 👏 GG, 💀 Ouch, ❤️ Love it. Un tocco e la reazione sale sul campo, **per tutti quelli che sono dentro la partita, giocatori compresi** (i giocatori vedono le reazioni ma non hanno i tasti). Sotto ogni tasto il totale della partita.
+Chi guarda una partita (battle.html, "Watching live") ha sotto lo schermo sette tasti: 🔥 Hype, 😱 No way, 😂 LOL, 👏 GG, 💀 Ouch, ❤️ Love it, ✋🏻 High five. Un tocco e la reazione sale sul campo, **per tutti quelli che sono dentro la partita, giocatori compresi** (i giocatori vedono le reazioni ma non hanno i tasti). Sotto ogni tasto il totale della partita.
 
 - Una reazione ogni 0,9 secondi a testa, al massimo 400 a partita, solo mentre si gioca (anche tra un set e l'altro).
 - Il database non dice chi ha reagito: salva solo il tipo e l'ora.

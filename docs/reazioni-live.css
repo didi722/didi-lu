@@ -53,7 +53,8 @@
 /* ---------- La lista di chi sta guardando (spettatori-live.js): cerchi col colore del giocatore e il suo avatar ---------- */
 .sp-barra {
     display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px;
-    margin-top: 10px; padding: 6px 12px;
+    width: fit-content; max-width: 100%; box-sizing: border-box; margin: 10px auto 0;       /* larga quanto basta per chi c'è */
+    padding: 6px 12px;
     background: var(--carta); color: var(--inchiostro);
     border: var(--bordo); border-radius: var(--raggio);
     box-shadow: var(--sh-2);
