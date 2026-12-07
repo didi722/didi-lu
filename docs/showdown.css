@@ -322,7 +322,7 @@
 #sd-modal-overlay .sd-punteggio i { font-style: normal; font-weight: 400; opacity: .4; }
 /* i set del match: sopra i pallini di chi sta a sinistra, sotto quelli di chi sta a destra (pieno = set vinto, posto vuoto = set perso) */
 #sd-modal-overlay .sd-punteggio:has(.sd-pp-fila) { flex-direction: column; gap: 5px; padding-top: 8px; padding-bottom: 8px; }
-#sd-modal-overlay .sd-pp-num { display: flex; align-items: center; justify-content: center; gap: 8px; line-height: 1; }
+#sd-modal-overlay .sd-pp-num { display: flex; align-items: center; justify-content: center; gap: 8px; line-height: 1; position: relative; top: .1em; }      /* le cifre di Josefin Sans stanno alte nella riga: così hanno la stessa distanza dai pallini sopra e sotto */
 #sd-modal-overlay .sd-pp-fila { display: flex; justify-content: center; gap: 6px; }
 #sd-modal-overlay .sd-pp { box-sizing: border-box; width: 10px; height: 10px; border-radius: 50%; }
 #sd-modal-overlay .sd-pp-pieno { background: var(--c, #fff); border: 2px solid rgba(255, 255, 255, .9); }
