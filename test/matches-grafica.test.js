@@ -147,3 +147,13 @@ test('app: con la lobby aperta l\'insegna del formato non copre il tasto Ready',
     const css = fs.readFileSync(path.join(__dirname, '..', 'docs', 'app-battaglia.css'), 'utf8');
     assert.match(css, /html\.app body:has\(#lobby:not\(\[hidden\]\)\) \.cab-insegna \{ display: none; \}/);
 });
+
+test('showdown: nel punteggio di ogni match i pallini dicono chi ha vinto ogni set (sopra chi sta a sinistra, sotto chi sta a destra, vuoto tratteggiato per il set perso)', () => {
+    const html = fs.readFileSync(path.join(__dirname, '..', 'docs', 'matches.html'), 'utf8');
+    const css = fs.readFileSync(path.join(__dirname, '..', 'docs', 'showdown.css'), 'utf8');
+    assert.match(html, /const pallini = \(m, colore1, colore2, fila\) =>/);
+    assert.match(html, /\$\{pallini\(m, p1\.base, p2\.base, 'sopra'\)\}[\s\S]*sd-pp-num[\s\S]*\$\{pallini\(m, p1\.base, p2\.base, 'sotto'\)\}/);
+    assert.match(html, /x\.v === lato \? `<span class="sd-pp sd-pp-pieno" style="--c: \$\{esc\(colore\)\};"><\/span>` : '<span class="sd-pp sd-pp-vuoto"><\/span>'/);
+    assert.match(css, /\.sd-pp-pieno \{ background: var\(--c, #fff\);/);
+    assert.match(css, /\.sd-pp-vuoto \{ border: 2px dashed/);
+});
