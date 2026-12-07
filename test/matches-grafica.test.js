@@ -156,4 +156,5 @@ test('showdown: nel punteggio di ogni match i pallini dicono chi ha vinto ogni s
     assert.match(html, /x\.v === lato \? `<span class="sd-pp sd-pp-pieno" style="--c: \$\{esc\(colore\)\};"><\/span>` : '<span class="sd-pp sd-pp-vuoto"><\/span>'/);
     assert.match(css, /\.sd-pp-pieno \{ background: var\(--c, #fff\);/);
     assert.match(css, /\.sd-pp-vuoto \{ visibility: hidden; \}/);
+    assert.match(css, /\.sd-pp-num \{[^}]*position: relative; top: \.1em;/);      // le cifre di Josefin Sans stanno alte nella riga: misurate, così sono a metà tra le due file
 });
