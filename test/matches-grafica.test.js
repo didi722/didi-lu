@@ -155,5 +155,5 @@ test('showdown: nel punteggio di ogni match i pallini dicono chi ha vinto ogni s
     assert.match(html, /\$\{pallini\(m, p1\.base, p2\.base, 'sopra'\)\}[\s\S]*sd-pp-num[\s\S]*\$\{pallini\(m, p1\.base, p2\.base, 'sotto'\)\}/);
     assert.match(html, /x\.v === lato \? `<span class="sd-pp sd-pp-pieno" style="--c: \$\{esc\(colore\)\};"><\/span>` : '<span class="sd-pp sd-pp-vuoto"><\/span>'/);
     assert.match(css, /\.sd-pp-pieno \{ background: var\(--c, #fff\);/);
-    assert.match(css, /\.sd-pp-vuoto \{ border: 2px dashed/);
+    assert.match(css, /\.sd-pp-vuoto \{ visibility: hidden; \}/);
 });
