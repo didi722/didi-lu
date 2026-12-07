@@ -1624,6 +1624,16 @@ async function apriModaleShowdown(sdId, sdData) {
         if (a > b) vittorie.p1++; else if (b > a) vittorie.p2++;
     });
 
+    // Chi ha vinto ogni set, a colpo d'occhio: sopra una fila di pallini per il giocatore di sinistra, sotto per quello di destra, nella posizione del set (1, 2, 3...).
+    // Il pallino pieno ha il colore di chi ha vinto il set; nella fila di chi l'ha perso resta un pallino vuoto tratteggiato. I set non giocati non hanno posto.
+    const pallini = (m, colore1, colore2, fila) => {
+        const r = (m && m.replays) || {};
+        const set = Object.keys(r).map(k => ({ n: parseInt(k.replace(/\D/g, ''), 10) || 0, v: String(r[k] && r[k].vincitore) })).filter(x => x.n > 0 && (x.v === '1' || x.v === '2')).sort((a, b) => a.n - b.n);
+        if (!set.length) return '';
+        const lato = fila === 'sopra' ? '1' : '2', colore = fila === 'sopra' ? colore1 : colore2;
+        return `<span class="sd-pp-fila" aria-hidden="true">${set.map(x => x.v === lato ? `<span class="sd-pp sd-pp-pieno" style="--c: ${esc(colore)};"></span>` : '<span class="sd-pp sd-pp-vuoto"></span>').join('')}</span>`;
+    };
+
     await struttureFormatiPronte;
     const cartoline = elencoMatch.map((mKey, i) => {
         const m = matches[mKey];
@@ -1649,7 +1659,9 @@ async function apriModaleShowdown(sdId, sdData) {
                 <span class="sd-numero">MATCH ${esc(String(mKey).replace('match', ''))}</span>
                 ${blocco(1, info.player1, m.team1, team1Escaped, p1.base, vince1, vince2, vince1 ? p1.stile : '')}
                 <div class="sd-punteggio">
-                    <b${vince1 ? ' class="sd-vince"' : ''}>${esc(m.p1score)}</b><i>:</i><b${vince2 ? ' class="sd-vince"' : ''}>${esc(m.p2score)}</b>
+                    ${pallini(m, p1.base, p2.base, 'sopra')}
+                    <span class="sd-pp-num"><b${vince1 ? ' class="sd-vince"' : ''}>${esc(m.p1score)}</b><i>:</i><b${vince2 ? ' class="sd-vince"' : ''}>${esc(m.p2score)}</b></span>
+                    ${pallini(m, p1.base, p2.base, 'sotto')}
                 </div>
                 ${blocco(2, info.player2, m.team2, team2Escaped, p2.base, vince2, vince1, vince2 ? p2.stile : '')}
                 <button type="button" class="sd-replay"

@@ -320,6 +320,13 @@
     font: 900 1.9rem/1.1 var(--nb-font-titoli, 'Josefin Sans', sans-serif);
 }
 #sd-modal-overlay .sd-punteggio i { font-style: normal; font-weight: 400; opacity: .4; }
+/* i set del match: sopra i pallini di chi sta a sinistra, sotto quelli di chi sta a destra (pieno = set vinto, tratteggiato = set perso) */
+#sd-modal-overlay .sd-punteggio:has(.sd-pp-fila) { flex-direction: column; gap: 5px; padding-top: 8px; padding-bottom: 7px; }
+#sd-modal-overlay .sd-pp-num { display: flex; align-items: center; justify-content: center; gap: 8px; }
+#sd-modal-overlay .sd-pp-fila { display: flex; justify-content: center; gap: 6px; }
+#sd-modal-overlay .sd-pp { box-sizing: border-box; width: 10px; height: 10px; border-radius: 50%; }
+#sd-modal-overlay .sd-pp-pieno { background: var(--c, #fff); border: 2px solid rgba(255, 255, 255, .9); }
+#sd-modal-overlay .sd-pp-vuoto { border: 2px dashed rgba(255, 255, 255, .45); }
 
 /* REPLAY */
 #sd-modal-overlay .sd-replay {
