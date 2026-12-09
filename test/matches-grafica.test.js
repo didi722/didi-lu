@@ -158,3 +158,10 @@ test('showdown: nel punteggio di ogni match i pallini dicono chi ha vinto ogni s
     assert.match(css, /\.sd-pp-vuoto \{ visibility: hidden; \}/);
     assert.match(css, /\.sd-pp-num \{[^}]*position: relative; top: \.1em;/);      // le cifre di Josefin Sans stanno alte nella riga: misurate, così sono a metà tra le due file
 });
+
+test('matches: il nome lungo della stagione sta tra la colonna delle pubblicità e i tasti in alto a destra (si rimpicciolisce e va a capo)', () => {
+    const css = fs.readFileSync(path.join(__dirname, '..', 'docs', 'temi.css'), 'utf8');
+    const blocco = css.slice(css.indexOf('@media (min-width: 901px) and (max-width: 1500px) {\n    body.pg-matches .top-bar-inner'));
+    assert.match(blocco, /body\.pg-matches \.top-bar-inner \{ padding-left: calc\(var\(--nb-ads, 220px\) \+ 20px\); padding-right: 320px;/);
+    assert.match(blocco, /body\.pg-matches #hub-title-display \{[^}]*white-space: normal;[^}]*font-size: clamp\(1\.5rem, 2\.8vw, 2\.5rem\);/);
+});
