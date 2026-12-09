@@ -796,3 +796,16 @@ body.pg-box { --nb-sezione: "BOX"; }
     body.nb .top-bar > .music-btn:hover { background: var(--nb-verde); color: #000; border-color: var(--nb-verde); }
     body.nb .top-bar > .music-btn.muted:hover { background: transparent; color: #fff; border-color: rgba(255, 255, 255, .5); }
 }
+
+/* Matches: il nome della stagione è lungo a piacere (non è un titolo fisso). Da PC la colonna delle pubblicità copre i primi 220px e i tasti in alto a destra (Registered teams, utente)
+   occupano i ~300px dell'altra parte: il titolo sta nello spazio che resta (si rimpicciolisce con la finestra e va a capo se serve) invece di uscire sotto le une e sopra gli altri.
+   Sotto i 900px la colonna sparisce e il titolo ha già la sua regola (temi.css). */
+@media (min-width: 901px) and (max-width: 1500px) {
+    body.pg-matches .top-bar-inner { padding-left: calc(var(--nb-ads, 220px) + 20px); padding-right: 320px; box-sizing: border-box; }
+    body.pg-matches .hub-hero { min-width: 0; max-width: 100%; }
+    body.pg-matches #hub-title-display {
+        max-width: 100%; box-sizing: border-box;
+        white-space: normal; overflow-wrap: anywhere; text-align: center; line-height: 1.12;
+        font-size: clamp(1.5rem, 2.8vw, 2.5rem); padding: 10px 22px;
+    }
+}
