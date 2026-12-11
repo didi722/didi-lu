@@ -26,7 +26,7 @@ function adatta({ larghezza, altezza, campo, altezze = { '.replay-mini-header': 
     };
     const ctx = vm.createContext({
         document: { getElementById: () => modal, documentElement: { clientWidth: larghezza, clientHeight: altezza, classList: { contains: () => false } } },
-        window: { innerHeight: altezza, matchMedia: () => ({ matches: false }) }, Math, posizionaConsoleReplay: () => {}
+        window: { innerHeight: altezza, matchMedia: () => ({ matches: false }) }, Math, posizionaConsoleReplay: () => {}, getComputedStyle: () => ({ paddingTop: "12px", paddingBottom: "16px", rowGap: "12px" })
     });
     vm.runInContext(matches.slice(inizio, fine) + '\nadattaReplayAlloSchermo();', ctx);
     return { classi: [...classi].sort(), larg: proprieta['--schermo-larg'], sch: proprieta['--sch'], righe: proprieta['--righe-campo'] };

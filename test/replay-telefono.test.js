@@ -34,7 +34,7 @@ function prova({ larghezza, altezza, app = false, tel = true, altezze = {} }) {
         getElementById: id => (id === 'replayModal' ? modal : null),
         documentElement: { clientWidth: larghezza, clientHeight: altezza, classList: { contains: c => c === 'app-shell' && app } }
     };
-    const ctx = vm.createContext({ document: documento, window: finestra, Math, posizionaConsoleReplay: () => {} });
+    const ctx = vm.createContext({ document: documento, window: finestra, Math, posizionaConsoleReplay: () => {}, getComputedStyle: () => ({ paddingTop: "12px", paddingBottom: "16px", rowGap: "12px" }) });
     vm.runInContext(matches.slice(inizio, fine) + '\nadattaReplayAlloSchermo();', ctx);
     return { classi: [...classiModal].sort(), scala: Number(proprieta['--gba-scala']), larg: Number.parseFloat(proprieta['--schermo-larg']) };
 }

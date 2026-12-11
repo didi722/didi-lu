@@ -165,3 +165,9 @@ test('matches: il nome lungo della stagione sta tra la colonna delle pubblicità
     assert.match(blocco, /body\.pg-matches \.top-bar-inner \{ padding-left: calc\(var\(--nb-ads, 220px\) \+ 20px\); padding-right: 320px;/);
     assert.match(blocco, /body\.pg-matches #hub-title-display \{[^}]*white-space: normal;[^}]*font-size: clamp\(1\.5rem, 2\.8vw, 2\.5rem\);/);
 });
+
+test('replay da PC: lo spazio riservato alla console comprende padding e gap della finestra (niente scroll su un niente)', () => {
+    const html = fs.readFileSync(path.join(__dirname, '..', 'docs', 'matches.html'), 'utf8');
+    assert.match(html, /const spaziature = \(parseFloat\(stileModal\.paddingTop\) \|\| 0\) \+ \(parseFloat\(stileModal\.paddingBottom\) \|\| 0\) \+ 5 \* \(parseFloat\(stileModal\.rowGap\) \|\| 0\) \+ 8;/);
+    assert.match(html, /const riservatoBase = alto\('\.replay-mini-header'\) \+ alto\('\.replay-comandi'\) \+ alto\('#replayMomenti'\) \+ sotto \+ spaziature;/);
+});

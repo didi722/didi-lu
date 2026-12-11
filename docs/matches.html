@@ -3109,7 +3109,10 @@ function adattaReplayAlloSchermo() {
     const insieme = larghezza > 900;
     const tastiSet = insieme ? (modal.querySelector('.set-selector')?.offsetWidth || 90) + 16 : 0;
     const sotto = insieme ? 0 : alto('.set-selector') + 10;
-    const riservatoBase = alto('.replay-mini-header') + alto('.replay-comandi') + alto('#replayMomenti') + sotto + 64;      // i momenti chiave (una striscia, anche su più righe) stanno sotto i comandi
+    // le spaziature della finestra (padding e gap tra le voci, spaziatori elastici compresi: ~88px) si riservano davvero, altrimenti la finestra scorre di qualche pixel su un niente
+    const stileModal = getComputedStyle(modal);
+    const spaziature = (parseFloat(stileModal.paddingTop) || 0) + (parseFloat(stileModal.paddingBottom) || 0) + 5 * (parseFloat(stileModal.rowGap) || 0) + 8;
+    const riservatoBase = alto('.replay-mini-header') + alto('.replay-comandi') + alto('#replayMomenti') + sotto + spaziature;      // i momenti chiave (una striscia, anche su più righe) stanno sotto i comandi
     // nell'app da telefono non c'è la console né l'intestazione: la scena del replay (640 × 360) sta da sola al centro, ingrandita quanto ci sta;
     // ai lati restano due colonne strette, i tasti dei set a sinistra e i comandi a destra
     if (document.documentElement.classList.contains('app-shell') && (larghezza <= 900 || altezza <= 500)) {
