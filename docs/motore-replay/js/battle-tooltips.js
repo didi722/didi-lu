@@ -3423,7 +3423,8 @@ if(hasMove['gyroball']||hasMove['trickroom'])evs.spe=0;
 
 }else if(this.ignoreEVLimits){
 
-evs={hp:252,atk:252,def:252,spa:252,spd:252,spe:252};
+var num=this.useStatPoints?32:252;
+evs={hp:num,atk:num,def:num,spa:num,spd:num,spe:num};
 if(!moveCount['PhysicalAttack'])evs.atk=0;
 if(!moveCount['SpecialAttack']&&this.dex.gen>1)evs.spa=0;
 if(hasMove['gyroball']||hasMove['trickroom'])evs.spe=0;
