@@ -556,7 +556,7 @@ Config.groups = {
 }
 
 /*** Begin automatically generated configuration ***/
-Config.version = "0.11.2 (e6e9bf81)";
+Config.version = "0.11.2 (b29c7ce7/afbf2a5f)";
 Config.translationCachebuster = "28615b74";
 
 Config.routes = {
