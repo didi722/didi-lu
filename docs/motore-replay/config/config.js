@@ -556,8 +556,8 @@ Config.groups = {
 }
 
 /*** Begin automatically generated configuration ***/
-Config.version = "0.11.2 (6f4f970f/afbf2a5f)";
-Config.translationCachebuster = "0c674d5f";
+Config.version = "0.11.2 (1926a241)";
+Config.translationCachebuster = "cd8714cf";
 
 Config.routes = {
 	root: 'pokemonshowdown.com',

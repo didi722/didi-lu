@@ -1074,7 +1074,9 @@ draggalong:1560+77,
 ramnarok:1560+78,
 ramnarokradiant:1560+79,
 flox:1560+80,
-obliteryx:1560+81
+obliteryx:1560+81,
+scraptor:1560+82,
+mysteria:1560+83
 };
 
 var BattlePokemonIconIndexesLeft={
@@ -3103,7 +3105,7 @@ var top=Math.floor(num/12)*30;
 var left=num%12*40;
 var fainted=(_pokemon5=pokemon)!=null&&_pokemon5.fainted?";opacity:.3;filter:grayscale(100%) brightness(.5)":"";
 
-return"background:transparent url("+Dex.resourcePrefix+"sprites/pokemonicons-sheet.png?v22) no-repeat scroll -"+left+"px -"+top+"px"+fainted;
+return"background:transparent url("+Dex.resourcePrefix+"sprites/pokemonicons-sheet.png?v23) no-repeat scroll -"+left+"px -"+top+"px"+fainted;
 };_proto.
 
 getTeambuilderSpriteData=function getTeambuilderSpriteData(pokemon){var dex=arguments.length>1&&arguments[1]!==undefined?arguments[1]:Dex;
@@ -5987,10 +5989,17 @@ b=m(b,c,d,e,g[f+12],6,1700485571),e=m(e,b,c,d,g[f+3],10,2399980690),d=m(d,e,b,c,
  * Chat parser
  * Pokemon Showdown - http://pokemonshowdown.com/
  *
- * Parses format.
+ * Handles parsing for our vaguely-Markdown-inspired chat markup, converting:
+ *
+ * `__This__ is some **text**` to `<i>This</i> is some <b>text</b>`
+ *
+ * See `formatText`.
  *
  * @license MIT
  */
+
+
+
 
 
 
