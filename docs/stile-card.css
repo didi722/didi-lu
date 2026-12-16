@@ -339,6 +339,31 @@ html.app-shell [data-stile-card] .pal-pedana {
     --sc-ring-dim: auto, auto, 100% 100%, 100% 100%, 100% 100%;
 }
 
+/* una ragnatela: cornice di seta grigia con un riflesso che la percorre, e una tela in due angoli (raggi e archi di filo) */
+[data-stile-card="card-ragnatela"] {
+    --sc-ring-w: 4px;
+    --sc-bordo: transparent;
+    --sc-glow: 0 0 12px 2px rgba(180, 200, 170, 0.4), inset 0 0 16px 2px rgba(40, 52, 36, 0.3);
+    --sc-glow-lieve: 0 0 5px 1px rgba(180, 200, 170, 0.4), inset 0 0 16px 2px rgba(40, 52, 36, 0.3);
+    --sc-img: linear-gradient(rgba(60, 78, 52, 0.16), rgba(60, 78, 52, 0.05)), var(--sc-pallini);
+    --sc-dim: 100% 100%, var(--sc-pallini-dim);
+    --sc-rep: no-repeat, repeat;
+    --sc-ring-on: "";
+    --sc-ring:
+        linear-gradient(100deg, transparent 0 44%, rgba(255, 255, 255, 0.85) 50%, transparent 56% 100%),
+        linear-gradient(135deg, #4a5a44 0%, #aab8a2 24%, #3a4836 50%, #c4d0bc 76%, #4a5a44 100%);
+    --sc-ring-dim: 400% 100%, 100% 100%;
+    --sc-ring-anim: sc-scorre 7s ease-in-out infinite;
+    --sc-deco-on: "";
+    --sc-deco:
+        radial-gradient(circle at 0 0, transparent 1px 12px, rgba(255, 255, 255, 0.7) 12px 13px, transparent 13px 24px, rgba(255, 255, 255, 0.7) 24px 25px, transparent 25px 36px, rgba(255, 255, 255, 0.7) 36px 37px, transparent 37px 48px, rgba(255, 255, 255, 0.7) 48px 49px, transparent 49px 60px, rgba(255, 255, 255, 0.7) 60px 61px, transparent 61px),
+        conic-gradient(from 90deg at 0 0, rgba(255, 255, 255, 0.8) 0 0.9deg, transparent 0.9deg 22deg, rgba(255, 255, 255, 0.8) 22deg 22.9deg, transparent 22.9deg 44deg, rgba(255, 255, 255, 0.8) 44deg 44.9deg, transparent 44.9deg 67deg, rgba(255, 255, 255, 0.8) 67deg 67.9deg, transparent 67.9deg 89deg, rgba(255, 255, 255, 0.8) 89deg 90deg),
+        radial-gradient(circle at 100% 100%, transparent 1px 12px, rgba(255, 255, 255, 0.7) 12px 13px, transparent 13px 24px, rgba(255, 255, 255, 0.7) 24px 25px, transparent 25px 36px, rgba(255, 255, 255, 0.7) 36px 37px, transparent 37px 48px, rgba(255, 255, 255, 0.7) 48px 49px, transparent 49px 60px, rgba(255, 255, 255, 0.7) 60px 61px, transparent 61px),
+        conic-gradient(from 270deg at 100% 100%, rgba(255, 255, 255, 0.8) 0 0.9deg, transparent 0.9deg 22deg, rgba(255, 255, 255, 0.8) 22deg 22.9deg, transparent 22.9deg 44deg, rgba(255, 255, 255, 0.8) 44deg 44.9deg, transparent 44.9deg 67deg, rgba(255, 255, 255, 0.8) 67deg 67.9deg, transparent 67.9deg 89deg, rgba(255, 255, 255, 0.8) 89deg 90deg);
+    --sc-deco-dim: 70px 70px, 70px 70px, 70px 70px, 70px 70px;
+    --sc-deco-pos: 0 0, 0 0, 100% 100%, 100% 100%;
+}
+
 /* cornici luminose: una per colore di aura. Un tubo al neon (il bordo scuro, la linea accesa, l'alone), la luce che lo percorre ogni tanto e il respiro dell'alone */
 [data-stile-card^="card-bagliore-"] {
     --sc-img: linear-gradient(180deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0) 52%), var(--sc-pallini);

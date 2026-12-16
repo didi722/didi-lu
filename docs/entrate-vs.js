@@ -220,6 +220,32 @@
             }
         },
 
+        // uno sciame di insetti che gli volteggia attorno e si stringe: l'avatar è nascosto, poi esce dallo sciame, che si apre e se ne va
+        'entrata-sciame'(c) {
+            const { doc, h, t0, A } = c, L = c.strato();
+            const totale = t0 + 420;
+            A(c.img, { opacity: [0, 0, 1], offset: [0, t0 / totale, 1] }, { duration: totale, easing: 'linear' });
+            const COL = ['#1d1b2e', '#2c2540', '#e0a21a', '#3c8d2f', '#1d1b2e', '#7a3b1d'];
+            for (let i = 0; i < 28; i++) {
+                const a0 = rnd(0, TAU), giri = rnd(1.4, 2.4), r0 = rnd(0.85, 1.4) * h, r1 = rnd(0.05, 0.3) * h, quota = rnd(0.15, 0.95) * h, passi = 9, durata = rnd(1500, 2000);
+                const punti = [], opacita = [];
+                for (let k = 0; k <= passi; k++) {
+                    const f = k / passi, a = a0 + f * giri * TAU;
+                    // si stringe fino a metà strada (dove l'avatar compare), poi si allarga e sale
+                    const r = f <= 0.6 ? r0 + (r1 - r0) * (f / 0.6) : r1 + (r0 * 1.1 - r1) * ((f - 0.6) / 0.4);
+                    const alto = f <= 0.6 ? quota * (1 - f * 0.4) : quota * 0.76 + (f - 0.6) / 0.4 * h * 0.5;
+                    punti.push(`${px(Math.cos(a) * r + rnd(-0.03, 0.03) * h)} ${px(-(alto + Math.sin(a) * r * 0.22 + rnd(-0.03, 0.03) * h))}`);
+                    opacita.push(k === 0 || k === passi ? 0 : 1);
+                }
+                const s = rnd(0.035, 0.06) * h;
+                const ali = `rgba(235, 245, 255, .78)`;
+                const e = centrato(doc, L, 0, 0, s * 1.1, s * 0.55, { borderRadius: '50%', background: COL[i % COL.length], boxShadow: `${px(-s * 0.5)} ${px(-s * 0.42)} 0 ${px(-s * 0.08)} ${ali}, ${px(s * 0.5)} ${px(-s * 0.42)} 0 ${px(-s * 0.08)} ${ali}` });
+                A(e, { translate: punti, opacity: opacita }, { duration: durata, delay: Math.max(0, t0 - durata * 0.6 + rnd(0, 200)), easing: 'ease-in-out' });
+            }
+            const alone = centrato(doc, L, 0, h * 0.5, h * 1.5, h * 1.5, { borderRadius: '50%', background: 'radial-gradient(circle, rgba(215,255,150,.75), rgba(120,200,70,.3) 45%, transparent 70%)' });
+            A(alone, { scale: [0.3, 1.1], opacity: [0, 0.9, 0] }, { duration: 700, delay: Math.max(0, t0 - 140), easing: 'ease-out' });
+        },
+
         // un fascio di luce dall'alto: l'avatar compare dentro, tra pulviscolo che sale
         'entrata-spotlight'(c) {
             const { doc, h, t0, A } = c, L = c.strato(true);

@@ -1,5 +1,5 @@
 // =====================================================
-// EFFETTI DEL PALCO — animati su canvas (neve, scintille, coriandoli, stelle, temporale, aurora, fuochi d'artificio, bolle, synthwave, lanterne)
+// EFFETTI DEL PALCO — animati su canvas (neve, scintille, coriandoli, stelle, temporale, aurora, fuochi d'artificio, bolle, synthwave, lanterne, lucciole, farfalle)
 //
 // Ogni elemento con data-effetto-palco="palco-…" (la pagina pubblica, le anteprime del negozio, l'intro della palestra) riceve un <canvas> che gli sta davanti. Le particelle
 // sono vere: ognuna ha la sua profondità, la sua velocità, il suo sfasamento (il vento soffia a raffiche, i coriandoli girano su se stessi, i razzi salgono e scoppiano...), quindi
@@ -574,9 +574,89 @@
         };
     }
 
+    // =================================================
+    // LUCCIOLE: puntini di luce giallo-verde che vagano piano nell'aria (ognuna con la sua rotta che si piega, le lontane più piccole e lente) e si accendono e si spengono,
+    // ognuna con il suo ritmo: un lampo morbido, poi il buio
+    // =================================================
+    function lucciole(S) {
+        const { w, h, u } = S;
+        const GLOW = [190, 255, 90], NUCLEO = [250, 255, 190];
+        const nuova = () => {
+            const d = rnd(0.3, 1);
+            return { x: rnd(0, w), y: rnd(0.1 * h, h), d, a: rnd(0, TAU), giro: rnd(0.25, 0.8), ph: rnd(0, TAU), v: (2.5 + 4.5 * d) * u, r: (0.6 + d * 1.0) * u, periodo: rnd(1.8, 4.4), fase: rnd(0, 5) };
+        };
+        const lista = Array.from({ length: clamp(Math.round(w * h / 5200), 8, 34) }, nuova).sort((a, b) => a.d - b.d);
+        return {
+            frame(ctx, dt, t) {
+                ctx.globalCompositeOperation = 'lighter';
+                for (const l of lista) {
+                    l.a += Math.sin(t * l.giro + l.ph) * dt * 1.6;
+                    l.x += Math.cos(l.a) * l.v * dt;
+                    l.y += Math.sin(l.a) * l.v * dt * 0.7 - 0.25 * u * dt;
+                    const m = 4 * u;
+                    if (l.x < -m) l.x = w + m; else if (l.x > w + m) l.x = -m;
+                    if (l.y < -m) l.y = h + m; else if (l.y > h + m) l.y = -m;
+                    // il lampo occupa la prima metà del ciclo (sale e scende liscio), il resto è buio con un filo di luce
+                    const k = ((t + l.fase) % l.periodo) / l.periodo;
+                    const luce = k < 0.5 ? Math.pow(Math.sin(k / 0.5 * Math.PI), 2) : 0;
+                    const a = 0.06 + 0.94 * luce;
+                    alone(ctx, l.x, l.y, l.r * 7.5, GLOW, a * 0.55);
+                    ctx.fillStyle = rgba(NUCLEO, 0.25 + 0.75 * luce);
+                    ctx.beginPath(); ctx.arc(l.x, l.y, l.r, 0, TAU); ctx.fill();
+                }
+                ctx.globalCompositeOperation = 'source-over';
+            }
+        };
+    }
+
+    // =================================================
+    // FARFALLE: poche farfalle colorate (due paia di ali che sbattono, il corpo scuro) che vagano piano con la rotta che si piega; arrivate al bordo rientrano dal lato opposto
+    // =================================================
+    function farfalle(S) {
+        const { w, h, u } = S;
+        const COL = [[255, 170, 40], [90, 170, 255], [255, 110, 160], [170, 120, 255], [255, 230, 80], [110, 220, 160]];
+        const nuova = () => {
+            const d = rnd(0.45, 1);
+            return { x: rnd(0, w), y: rnd(0, h), a: rnd(0, TAU), giro: rnd(0.2, 0.6), ph: rnd(0, TAU), v: (3.5 + 4 * d) * u, s: (2.4 + 3.4 * d) * u, col: pick(COL), f: rnd(9, 14), fl: rnd(0, TAU), d };
+        };
+        const lista = Array.from({ length: clamp(Math.round(w * h / 15000), 3, 11) }, nuova).sort((a, b) => a.d - b.d);
+        const ala = (ctx, cx, cy, rx, ry, rot, colore) => {
+            ctx.fillStyle = colore;
+            ctx.beginPath(); ctx.ellipse(cx, cy, Math.max(0.01, rx), Math.max(0.01, ry), rot, 0, TAU); ctx.fill();
+        };
+        return {
+            frame(ctx, dt, t) {
+                for (const b of lista) {
+                    b.a += (Math.sin(t * b.giro + b.ph) * 1.1 + Math.sin(t * 1.9 + b.ph * 2) * 0.5) * dt;
+                    b.x += Math.cos(b.a) * b.v * dt;
+                    b.y += Math.sin(b.a) * b.v * dt * 0.8 - 0.8 * u * dt;
+                    const m = 3 * b.s;
+                    if (b.x < -m) b.x = w + m; else if (b.x > w + m) b.x = -m;
+                    if (b.y < -m) b.y = h + m; else if (b.y > h + m) b.y = -m;
+                    const sbatte = 0.22 + 0.78 * Math.abs(Math.sin(t * b.f + b.fl));      // l'apertura delle ali: mai del tutto chiuse
+                    const s = b.s, ww = s * sbatte;
+                    ctx.save();
+                    ctx.translate(b.x, b.y);
+                    ctx.rotate(b.a + Math.PI / 2);
+                    const chiaro = rgba(b.col, 0.92), scuro = rgba(mixCol(b.col, [30, 20, 40], 0.45), 0.92);
+                    for (const lato of [-1, 1]) {
+                        ala(ctx, lato * ww * 0.55, -s * 0.38, ww * 0.55, s * 0.62, lato * 0.5, chiaro);       // ala alta
+                        ala(ctx, lato * ww * 0.4, s * 0.38, ww * 0.38, s * 0.42, -lato * 0.4, scuro);         // ala bassa
+                    }
+                    ctx.fillStyle = 'rgba(24,16,30,0.95)';
+                    ctx.beginPath(); ctx.ellipse(0, 0, Math.max(0.01, s * 0.08), s * 0.55, 0, 0, TAU); ctx.fill();
+                    ctx.strokeStyle = 'rgba(24,16,30,0.9)'; ctx.lineWidth = Math.max(0.5, 0.1 * u);
+                    ctx.beginPath(); ctx.moveTo(0, -s * 0.5); ctx.lineTo(-s * 0.22, -s * 0.85); ctx.moveTo(0, -s * 0.5); ctx.lineTo(s * 0.22, -s * 0.85); ctx.stroke();
+                    ctx.restore();
+                }
+            }
+        };
+    }
+
     const EFFETTI = {
         'palco-neve': neve, 'palco-scintille': scintille, 'palco-coriandoli': coriandoli, 'palco-stelle': stelle, 'palco-temporale': temporale,
-        'palco-aurora': aurora, 'palco-fuochi': fuochi, 'palco-bolle': bolle, 'palco-synthwave': synthwave, 'palco-lanterne': lanterne
+        'palco-aurora': aurora, 'palco-fuochi': fuochi, 'palco-bolle': bolle, 'palco-synthwave': synthwave, 'palco-lanterne': lanterne,
+        'palco-lucciole': lucciole, 'palco-farfalle': farfalle
     };
     const PRESENTI = Object.keys(EFFETTI);
 

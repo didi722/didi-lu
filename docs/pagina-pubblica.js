@@ -85,7 +85,8 @@
         raggi:    'Sunburst',
         pokeball: 'Pokéballs',
         stelle:   'Stars',
-        onde:     'Waves'
+        onde:     'Waves',
+        favo:     'Honeycomb'
     };
 
     // colore: null = il colore dell'allenatore
@@ -735,6 +736,14 @@
         "<svg xmlns='http://www.w3.org/2000/svg' width='64' height='32' viewBox='0 0 64 32'>" +
         `<path d='M0 16c8-12 24-12 32 0s24 12 32 0' fill='none' stroke='${c}' stroke-width='4'/></svg>`;
 
+    // un favo: esagoni "a punta in su" di lato 16,17 (larghi 28), in una piastrella 28 × 48,5 che si ripete senza giunture (i lati che escono sono quelli dei vicini)
+    const SVG_FAVO = c =>
+        "<svg xmlns='http://www.w3.org/2000/svg' width='56' height='97' viewBox='0 0 28 48.5'>" +
+        `<g fill='none' stroke='${c}' stroke-width='1.3' stroke-linejoin='round'>` +
+        "<path d='M14 0l14 8.08v16.17L14 32.33 0 24.25V8.08z'/>" +
+        "<path d='M0 24.25l14 8.08v16.17M28 24.25l-14 8.08M0 24.25L-14 32.33M28 24.25l14 8.08'/>" +
+        '</g></svg>';
+
     /**
      * Lo sfondo della pagina: colore di base + motivo disegnato con soli gradienti (o un SVG in linea).
      * `periodo` è la misura in px dopo cui il motivo si ripete: serve per farlo scorrere senza scatti
@@ -771,6 +780,8 @@
                 return r(`url("data:image/svg+xml,${encodeURIComponent(SVG_STELLE(c))}")`, '80px 80px', '0 0', 80);
             case 'onde':
                 return r(`url("data:image/svg+xml,${encodeURIComponent(SVG_ONDE(c))}")`, '64px 32px', '0 0', 64);
+            case 'favo':
+                return r(`url("data:image/svg+xml,${encodeURIComponent(SVG_FAVO(c))}")`, '56px 97px', '0 0', 56);
             default:
                 return r('none', 'auto', '0 0', 0);
         }
