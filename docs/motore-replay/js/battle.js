@@ -3439,15 +3439,11 @@ return null;
 var _this$parsePokemonId5=this.parsePokemonId(pokemonid),siden=_this$parsePokemonId5.siden,slot=_this$parsePokemonId5.slot,parsedPokemonid=_this$parsePokemonId5.pokemonid;
 pokemonid=parsedPokemonid;
 
-
-var isInactive=slot<0;
 var side=this.sides[siden];
-
-
-if(!isInactive&&side.active[slot])return side.active[slot];for(var _i60=0,_side$pokemon2=
+if(slot>=0&&side.active[slot])return side.active[slot];for(var _i60=0,_side$pokemon2=
 
 side.pokemon;_i60<_side$pokemon2.length;_i60++){var pokemon=_side$pokemon2[_i60];
-if(isInactive&&!this.compatMode&&side.active.includes(pokemon))continue;
+if(!this.compatMode&&side.active.includes(pokemon))continue;
 if(faintedOnly&&pokemon.hp)continue;
 if(pokemon.ident===pokemonid){
 if(slot>=0)pokemon.slot=slot;
