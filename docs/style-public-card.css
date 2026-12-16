@@ -633,13 +633,26 @@ body.pp-modifica :is(.pp-blocco, .pp-testata, .pp-piede)::after { display: none;
 
 .pp-titolo.hub-title-badge:hover { transform: translate(-2px, -2px) rotate(-2deg); }
 
-/* la targhetta della personalità: come il titolo, nel colore della sua famiglia */
-.hub-title-badge.famiglia-offensiva { background-color: #de3a1d !important; border: 2px solid #751200; box-shadow: 4px 4px 0 #751200; }
-.hub-title-badge.famiglia-difensiva { background-color: #3399ff !important; border: 2px solid #004d9b; box-shadow: 4px 4px 0 #004d9b; }
-.hub-title-badge.famiglia-pivot { background-color: #ff9a2e !important; border: 2px solid #8a4700; box-shadow: 4px 4px 0 #8a4700; }
-.hub-title-badge.famiglia-sabotatore { background-color: #c0449f !important; border: 2px solid #5c0d4d; box-shadow: 4px 4px 0 #5c0d4d; }
-.hub-title-badge.famiglia-stratega { background-color: #7766ee !important; border: 2px solid #1a0d70; box-shadow: 4px 4px 0 #1a0d70; }
-.hub-title-badge.famiglia-equilibrata { background-color: #77cc55 !important; border: 2px solid #247f00; box-shadow: 4px 4px 0 #247f00; }
+/* le targhette (il titolo e il nome della personalità) vestono lo stile scelto per la carta, come il nome del team nella squadra: bordo, ombra e angoli seguono quelli della carta
+   (--pp-bordo, --pp-ombra, --pp-raggio: gli stessi rapporti del nome del team nella squadra). Il titolo tiene il colore del suo tipo; la personalità, il colore dell'allenatore: la famiglia resta
+   riconoscibile dal nome, dall'icona e da una banda sul lato (--pp-fam) */
+.hub-title-badge.famiglia-offensiva { --pp-fam: #de3a1d; }
+.hub-title-badge.famiglia-difensiva { --pp-fam: #3399ff; }
+.hub-title-badge.famiglia-pivot { --pp-fam: #ff9a2e; }
+.hub-title-badge.famiglia-sabotatore { --pp-fam: #c0449f; }
+.hub-title-badge.famiglia-stratega { --pp-fam: #7766ee; }
+.hub-title-badge.famiglia-equilibrata { --pp-fam: #77cc55; }
+body .pp-titolo.hub-title-badge {
+    border: max(2px, calc(var(--pp-bordo) * 0.75)) solid #000 !important;
+    border-radius: calc(var(--pp-raggio) * 0.4);
+    box-shadow: calc(var(--pp-ombra) * 0.4) calc(var(--pp-ombra) * 0.4) 0 #000 !important;
+}
+body .pp-titolo.hub-title-badge:hover { box-shadow: calc(var(--pp-ombra) * 0.6) calc(var(--pp-ombra) * 0.6) 0 #000 !important; }
+body .pp-targa-personalita.hub-title-badge {
+    background-color: var(--pp-giocatore) !important;
+    color: var(--pp-giocatore-ink);
+    box-shadow: calc(var(--pp-ombra) * 0.4) calc(var(--pp-ombra) * 0.4) 0 #000, inset 5px 0 0 var(--pp-fam, transparent) !important;
+}
 
 /* le targhette sul palco: in un angolo della scena, in scala con lei (--d); il suggerimento è quello del browser (la scena taglia i fumetti) */
 .pp-targhette {
