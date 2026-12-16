@@ -107,6 +107,7 @@
         { id: 'nome-smeraldo', tipo: 'nome', nome: 'Emerald name', prezzo: 400, campo: 'effettoNome', descr: 'Your name in shimmering green.' },
         { id: 'nome-tramonto', tipo: 'nome', nome: 'Sunset name', prezzo: 400, campo: 'effettoNome', descr: 'Orange, pink and purple, like the sky at dusk.' },
         { id: 'nome-argento', tipo: 'nome', nome: 'Silver name', prezzo: 400, campo: 'effettoNome', descr: 'Polished silver with a passing flash.' },
+        { id: 'nome-guscio', tipo: 'nome', nome: 'Beetle shell', prezzo: 400, campo: 'effettoNome', descr: 'Your name in the iridescent green, blue and gold of a beetle\'s shell.' },
         { id: 'palco-neve', tipo: 'palco', nome: 'Snowfall', prezzo: 500, campo: 'effettoPalco', descr: 'Snow drifting across your stage.' },
         { id: 'palco-scintille', tipo: 'palco', nome: 'Embers', prezzo: 500, campo: 'effettoPalco', descr: 'Sparks rising from the floor.' },
         { id: 'palco-coriandoli', tipo: 'palco', nome: 'Confetti', prezzo: 500, campo: 'effettoPalco', descr: 'A never-ending victory party.' },
@@ -118,6 +119,8 @@
         { id: 'palco-bolle', tipo: 'palco', nome: 'Bubbles', prezzo: 700, campo: 'effettoPalco', descr: 'Bubbles drifting up.' },
         { id: 'palco-synthwave', tipo: 'palco', nome: 'Synthwave', prezzo: 700, campo: 'effettoPalco', descr: 'A neon grid and a scanning light.' },
         { id: 'palco-lanterne', tipo: 'palco', nome: 'Lanterns', prezzo: 700, campo: 'effettoPalco', descr: 'Paper lanterns drifting up through incense smoke.' },
+        { id: 'palco-lucciole', tipo: 'palco', nome: 'Fireflies', prezzo: 500, campo: 'effettoPalco', descr: 'Fireflies drifting about and blinking in the dark.' },
+        { id: 'palco-farfalle', tipo: 'palco', nome: 'Butterflies', prezzo: 700, campo: 'effettoPalco', descr: 'Butterflies fluttering across your stage.' },
         { id: 'sfondo-righe', tipo: 'sfondo', nome: 'Stripes', prezzo: 250, motivo: 'righe', descr: 'Diagonal stripes.' },
         { id: 'sfondo-griglia', tipo: 'sfondo', nome: 'Grid', prezzo: 250, motivo: 'griglia', descr: 'A neat grid.' },
         { id: 'sfondo-zigzag', tipo: 'sfondo', nome: 'Zigzag', prezzo: 250, motivo: 'zigzag', descr: 'Sharp zigzags.' },
@@ -127,6 +130,7 @@
         { id: 'sfondo-anelli', tipo: 'sfondo', nome: 'Rings', prezzo: 250, motivo: 'anelli', descr: 'Overlapping rings.' },
         { id: 'sfondo-stelle', tipo: 'sfondo', nome: 'Stars', prezzo: 250, motivo: 'stelle', descr: 'A sky of little stars.' },
         { id: 'sfondo-onde', tipo: 'sfondo', nome: 'Waves', prezzo: 250, motivo: 'onde', descr: 'Soft rolling waves.' },
+        { id: 'sfondo-favo', tipo: 'sfondo', nome: 'Honeycomb', prezzo: 250, motivo: 'favo', descr: 'A honeycomb of little hexagons.' },
         // Stile delle card: come si vede la card dell'allenatore (Trainers, classifica di stagione, Stats). L'aspetto sta in stile-card.css (data-stile-card="<id>")
         { id: 'card-righe', tipo: 'card', nome: 'Stripes', prezzo: 300, campo: 'stileCard', descr: 'Diagonal stripes across your card.' },
         { id: 'card-scacchi', tipo: 'card', nome: 'Checkers', prezzo: 300, campo: 'stileCard', descr: 'A checkerboard under your name.' },
@@ -137,6 +141,7 @@
         { id: 'card-argento', tipo: 'card', nome: 'Silver frame', prezzo: 500, campo: 'stileCard', descr: 'A polished silver frame with a passing shine.' },
         { id: 'card-carbonio', tipo: 'card', nome: 'Carbon', prezzo: 500, campo: 'stileCard', descr: 'Carbon-fibre weave with a steel frame.' },
         { id: 'card-oro', tipo: 'card', nome: 'Gold frame', prezzo: 700, campo: 'stileCard', descr: 'A polished golden frame that catches the light, with a sparkle now and then.' },
+        { id: 'card-ragnatela', tipo: 'card', nome: 'Spider web', prezzo: 500, campo: 'stileCard', descr: 'A silk frame with a spider web in the corners.' },
         // le cornici luminose: una per ogni colore di aura (ciano = ghiaccio, rosa, verde = lime: gli id di prima)
         { id: 'card-bagliore-oro', tipo: 'card', nome: 'Gold glow', prezzo: 600, campo: 'stileCard', descr: 'Your card glows warm gold, with a sparkle now and then.' },
         { id: 'card-bagliore-fiamma', tipo: 'card', nome: 'Flame glow', prezzo: 600, campo: 'stileCard', descr: 'Your card glows fiery orange.' },
@@ -172,7 +177,8 @@
         { id: 'entrata-immagini', tipo: 'entrata', nome: 'Afterimages', prezzo: 600, campo: 'effettoEntrata', descr: 'You arrive so fast you leave echoes behind.' },
         { id: 'entrata-sakura', tipo: 'entrata', nome: 'Petal storm', prezzo: 700, campo: 'effettoEntrata', descr: 'A whirl of cherry petals, and you step out of it.' },
         { id: 'entrata-zen', tipo: 'entrata', nome: 'Zen', prezzo: 700, campo: 'effettoEntrata', descr: 'A brushed circle, a blooming lotus and a golden halo.' },
-        { id: 'entrata-glitch', tipo: 'entrata', nome: 'Glitch', prezzo: 800, campo: 'effettoEntrata', descr: 'You flicker into the screen like a broken signal.' }
+        { id: 'entrata-glitch', tipo: 'entrata', nome: 'Glitch', prezzo: 800, campo: 'effettoEntrata', descr: 'You flicker into the screen like a broken signal.' },
+        { id: 'entrata-sciame', tipo: 'entrata', nome: 'Swarm', prezzo: 600, campo: 'effettoEntrata', descr: 'A swarm of bugs spirals in, and you step out of it.' },
     ];
 
     // ---- Le famiglie: avatar e canzoni ---------------------------------------------------------
