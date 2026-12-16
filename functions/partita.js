@@ -189,10 +189,25 @@ function firmaFanta(reg) {
 // Righe che può vedere chiunque. Le "custom game" di Showdown mostrano la
 // salute esatta anche all'avversario e aggiungono righe di debug: qui si
 // riportano alla forma dei formati ufficiali (salute in percentuale).
-function righePubbliche(log) {
+// Showdown, nell'anteprima dei team, toglie ", shiny" da ogni "|poke|" (per non rivelarlo all'avversario): qui lo shiny è un cosmetico comprato e si vede anche lì.
+// `b` è la battaglia: i "|poke|" di un lato escono nell'ordine del suo team (side.team, l'ordine di partenza, non quello cambiato dagli scambi).
+function conShinyInAnteprima(riga, b, contatori) {
+    const m = /^\|poke\|(p[1-4])\|([^|]*)\|/.exec(riga);
+    if (!m || !b || !Array.isArray(b.sides)) return riga;
+    const indice = contatori[m[1]] = (contatori[m[1]] || 0);
+    contatori[m[1]]++;
+    const lato = b.sides.find(x => x && x.id === m[1]);
+    const set = lato && Array.isArray(lato.team) ? lato.team[indice] : null;
+    if (!set || !set.shiny || /, shiny(,|$)/.test(m[2])) return riga;
+    return `|poke|${m[1]}|${m[2]}, shiny|${riga.slice(m[0].length)}`;
+}
+function righePubbliche(log, b) {
     const out = [];
+    const contatori = {};
     for (let i = 0; i < log.length; i++) {
-        const riga = log[i];
+        let riga = log[i];
+        if (b && riga.startsWith('|clearpoke')) { for (const k of Object.keys(contatori)) contatori[k] = 0; }
+        if (b && riga.startsWith('|poke|')) riga = conShinyInAnteprima(riga, b, contatori);
         if (riga.startsWith('|split|')) {
             out.push(inPercentuale(log[i + 2]));   // [i+1] = versione segreta, [i+2] = versione pubblica
             i += 2;
@@ -421,7 +436,7 @@ function creaServizio({ db, salvaReplay, registraRisultato, segreto, sito = '', 
 
     // --- scrive log pubblico e richieste private ---
     async function pubblica(id, stato, b) {
-        const pubbliche = righePubbliche(b.log);
+        const pubbliche = righePubbliche(b.log, b);
         const nuove = pubbliche.slice(stato.righe || 0);
         stato.righe = pubbliche.length;
 
@@ -526,7 +541,7 @@ function creaServizio({ db, salvaReplay, registraRisultato, segreto, sito = '', 
     // --- fine di un set ---
     async function fineSet(id, info, stato, b) {
         if (info.amichevole) return fineSetAmichevole(id, info, stato, b);
-        const righe = righePubbliche(b.log);
+        const righe = righePubbliche(b.log, b);
         // chi vince lo dice il log già senza pareggi; se il log non basta, il motore
         const vincitore = EsitoSet.vincitoreDelLog(righe).lato
             || (b.winner === b.p1.name ? 'p1' : (b.winner === b.p2.name ? 'p2' : ''));
@@ -1121,7 +1136,7 @@ function creaServizio({ db, salvaReplay, registraRisultato, segreto, sito = '', 
 
     // --- fine di un set di una partita amichevole: si decide se continuare, e non si salva nulla ---
     async function fineSetAmichevole(id, info, stato, b) {
-        const righe = righePubbliche(b.log);
+        const righe = righePubbliche(b.log, b);
         const vincitore = EsitoSet.vincitoreDelLog(righe).lato
             || (b.winner === b.p1.name ? 'p1' : (b.winner === b.p2.name ? 'p2' : ''));
         await db.ref(`partite/${id}/risultati/set${stato.set}`).set({ vincitore, turni: b.turn });

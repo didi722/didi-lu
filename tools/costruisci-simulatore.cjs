@@ -48,6 +48,11 @@ function main() {
     esegui(esbuild, ['entrata-randoms.mjs', ...comuni, '--alias:@pkmn/sim=./pkmn-sim.js', '--external:./pkmn-sim.js',
         `--outfile=${path.join(QUI, 'docs', 'pkmn-randoms.js')}`], lavoro);
 
+    // Nell'anteprima dei team Showdown toglie ", shiny" da ogni "|poke|" (per non rivelarlo all'avversario); qui lo shiny è un cosmetico comprato e si vede
+    // anche lì, come in battaglia (il server fa lo stesso sul log: functions/partita.js, righePubbliche). Test: test/shiny-anteprima.test.js
+    const fileSim = path.join(QUI, 'docs', 'pkmn-sim.js');
+    fs.writeFileSync(fileSim, fs.readFileSync(fileSim, 'utf8').replace(/(\w)\.details\.replace\(", shiny",""\)\.replace\(/g, '$1.details.replace('));      // in tutte le varianti del formato (cambia il nome della variabile)
+
     for (const f of ['pkmn-sim.js', 'pkmn-randoms.js']) {
         console.log(`docs/${f}: ${(fs.statSync(path.join(QUI, 'docs', f)).size / 1048576).toFixed(2)} MB`);
     }
