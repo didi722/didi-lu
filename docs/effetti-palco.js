@@ -589,8 +589,8 @@
             return { x: rnd(0, w), y: rnd(0.08 * h, 1.0 * h), d, c: pick(COLORI), a: rnd(0, TAU), giro: rnd(0.25, 0.8), ph: rnd(0, TAU), v: (2.2 + 4 * d) * u, r: (0.4 + d * 1.3) * u,
                 periodo: rnd(2.6, 5.6), fase: rnd(0, 6), lampi: Math.random() < 0.4 ? 2 : 1, coda: [], prossimaCoda: 0, vita, eta: inizio ? rnd(0, vita) : 0, sosta: rnd(0, TAU) };
         };
-        const lista = Array.from({ length: clamp(Math.round(w * h / 3800), 14, 60) }, () => nuova(true)).sort((a, b) => a.d - b.d);
-        const polvere = Array.from({ length: clamp(Math.round(w * h / 9000), 6, 22) }, () => ({ x: rnd(0, w), y: rnd(0, h), vx: rnd(-1, 1) * u * 1.2, vy: -rnd(0.4, 1.6) * u, ph: rnd(0, TAU), f: rnd(0.6, 1.8) }));
+        const lista = Array.from({ length: clamp(Math.round(w * h / 8500), 6, 26) }, () => nuova(true)).sort((a, b) => a.d - b.d);
+        const polvere = Array.from({ length: clamp(Math.round(w * h / 14000), 4, 14) }, () => ({ x: rnd(0, w), y: rnd(0, h), vx: rnd(-1, 1) * u * 1.2, vy: -rnd(0.4, 1.6) * u, ph: rnd(0, TAU), f: rnd(0.6, 1.8) }));
         // il lampo: sale in fretta (un quarto) e si spegne piano; uno o due nella prima parte del ciclo, il resto è buio
         const lampo = (k, n) => {
             if (k > 0.66) return 0;
