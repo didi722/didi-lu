@@ -309,7 +309,7 @@ html.app-shell [data-stile-card] .pal-pedana {
     --sc-deco-anim: sc-fiamme 1.3s ease-in-out infinite alternate;
 }
 
-/* cornice di bambù: quattro canne (lucide sul dorso, con i nodi lungo ogni lato) legate agli angoli con lo spago */
+/* cornice di bambù: quattro canne (lucide sul dorso, con i nodi lungo ogni lato) legate agli angoli con lo spago; sotto, un fondo verde che riempie gli angoli stondati (tema Soft) */
 [data-stile-card="card-bambu"] {
     --sc-ring-w: 8px;
     --sc-bordo: transparent;
@@ -339,12 +339,13 @@ html.app-shell [data-stile-card] .pal-pedana {
         linear-gradient(90deg, #3f6a0c 0%, #78a526 18%, #b9dc5c 36%, #94c133 58%, #5a8814 82%, #3a6209 100%),
         repeating-linear-gradient(180deg, transparent 0 89px, rgba(28, 52, 4, 0.8) 89px 91px, rgba(236, 250, 168, 0.85) 91px 92.5px, rgba(28, 52, 4, 0.35) 92.5px 94px, transparent 94px 121px),
         linear-gradient(90deg, transparent 0 14%, rgba(255, 255, 226, 0.6) 20% 32%, transparent 40%),
-        linear-gradient(90deg, #3f6a0c 0%, #78a526 18%, #b9dc5c 36%, #94c133 58%, #5a8814 82%, #3a6209 100%);
-    --sc-ring-dim: calc(var(--sc-ring-w) - 2px) calc(var(--sc-ring-w) - 2px), var(--sc-ring-w) var(--sc-ring-w), calc(var(--sc-ring-w) - 2px) calc(var(--sc-ring-w) - 2px), var(--sc-ring-w) var(--sc-ring-w), calc(var(--sc-ring-w) - 2px) calc(var(--sc-ring-w) - 2px), var(--sc-ring-w) var(--sc-ring-w), calc(var(--sc-ring-w) - 2px) calc(var(--sc-ring-w) - 2px), var(--sc-ring-w) var(--sc-ring-w), 100% var(--sc-ring-w), 100% var(--sc-ring-w), 100% var(--sc-ring-w), 100% var(--sc-ring-w), 100% var(--sc-ring-w), 100% var(--sc-ring-w), var(--sc-ring-w) 100%, var(--sc-ring-w) 100%, var(--sc-ring-w) 100%, var(--sc-ring-w) 100%, var(--sc-ring-w) 100%, var(--sc-ring-w) 100%;
-    --sc-ring-pos: 1px 1px, 0 0, calc(100% - 1px) 1px, 100% 0, 1px calc(100% - 1px), 0 100%, calc(100% - 1px) calc(100% - 1px), 100% 100%, 0 0, 0 0, 0 0, 0 100%, 0 100%, 0 100%, 0 0, 0 0, 0 0, 100% 0, 100% 0, 100% 0;
+        linear-gradient(90deg, #3f6a0c 0%, #78a526 18%, #b9dc5c 36%, #94c133 58%, #5a8814 82%, #3a6209 100%),
+        linear-gradient(135deg, #5f8c19 0%, #8fbe2f 50%, #5a8814 100%);
+    --sc-ring-dim: calc(var(--sc-ring-w) - 2px) calc(var(--sc-ring-w) - 2px), var(--sc-ring-w) var(--sc-ring-w), calc(var(--sc-ring-w) - 2px) calc(var(--sc-ring-w) - 2px), var(--sc-ring-w) var(--sc-ring-w), calc(var(--sc-ring-w) - 2px) calc(var(--sc-ring-w) - 2px), var(--sc-ring-w) var(--sc-ring-w), calc(var(--sc-ring-w) - 2px) calc(var(--sc-ring-w) - 2px), var(--sc-ring-w) var(--sc-ring-w), 100% var(--sc-ring-w), 100% var(--sc-ring-w), 100% var(--sc-ring-w), 100% var(--sc-ring-w), 100% var(--sc-ring-w), 100% var(--sc-ring-w), var(--sc-ring-w) 100%, var(--sc-ring-w) 100%, var(--sc-ring-w) 100%, var(--sc-ring-w) 100%, var(--sc-ring-w) 100%, var(--sc-ring-w) 100%, 100% 100%;
+    --sc-ring-pos: 1px 1px, 0 0, calc(100% - 1px) 1px, 100% 0, 1px calc(100% - 1px), 0 100%, calc(100% - 1px) calc(100% - 1px), 100% 100%, 0 0, 0 0, 0 0, 0 100%, 0 100%, 0 100%, 0 0, 0 0, 0 0, 100% 0, 100% 0, 100% 0, 0 0;
 }
 
-/* cornice di legno: quattro listelli di quercia con la fibra nel verso giusto (venature lungo ogni lato), i nodi, lo smusso illuminato dall'alto a sinistra e un fiore intagliato in ogni angolo */
+/* cornice di legno: quattro listelli di quercia con la fibra nel verso giusto (venature lungo ogni lato), i nodi, lo smusso illuminato dall'alto a sinistra e un fiore intagliato in ogni angolo; sotto ai listelli un fondo dello stesso colore, che riempie gli angoli quando la card ha gli angoli stondati (tema Soft) */
 [data-stile-card="card-legno"] {
     --sc-ring-w: 8px;
     --sc-bordo: transparent;
@@ -382,9 +383,10 @@ html.app-shell [data-stile-card] .pal-pedana {
         repeating-linear-gradient(90deg, rgba(48, 22, 4, 0.5) 0 0.6px, transparent 0.6px 1.8px, rgba(255, 222, 168, 0.2) 1.8px 2.5px, transparent 2.5px 4.2px, rgba(48, 22, 4, 0.34) 4.2px 4.6px, transparent 4.6px 7px),
         radial-gradient(ellipse 2.6px 11px at 50% 16%, rgba(46, 20, 3, 0.75) 0 26%, rgba(46, 20, 3, 0.4) 42%, rgba(46, 20, 3, 0.12) 60%, transparent 72%),
         radial-gradient(ellipse 2.6px 11px at 50% 61%, rgba(46, 20, 3, 0.75) 0 26%, rgba(46, 20, 3, 0.4) 42%, rgba(46, 20, 3, 0.12) 60%, transparent 72%),
-        linear-gradient(180deg, #a9692f, #c88c4b 20%, #9b5f2a 46%, #bd8143 72%, #94592a);
-    --sc-ring-dim: var(--sc-ring-w) var(--sc-ring-w), var(--sc-ring-w) var(--sc-ring-w), var(--sc-ring-w) var(--sc-ring-w), var(--sc-ring-w) var(--sc-ring-w), var(--sc-ring-w) var(--sc-ring-w), var(--sc-ring-w) var(--sc-ring-w), var(--sc-ring-w) var(--sc-ring-w), var(--sc-ring-w) var(--sc-ring-w), 100% var(--sc-ring-w), 100% var(--sc-ring-w), 100% var(--sc-ring-w), 100% var(--sc-ring-w), 100% var(--sc-ring-w), 100% var(--sc-ring-w), 100% var(--sc-ring-w), 100% var(--sc-ring-w), 100% var(--sc-ring-w), 100% var(--sc-ring-w), var(--sc-ring-w) 100%, var(--sc-ring-w) 100%, var(--sc-ring-w) 100%, var(--sc-ring-w) 100%, var(--sc-ring-w) 100%, var(--sc-ring-w) 100%, var(--sc-ring-w) 100%, var(--sc-ring-w) 100%, var(--sc-ring-w) 100%, var(--sc-ring-w) 100%;
-    --sc-ring-pos: 0 0, 0 0, 100% 0, 100% 0, 0 100%, 0 100%, 100% 100%, 100% 100%, 0 0, 0 0, 0 0, 0 0, 0 0, 0 100%, 0 100%, 0 100%, 0 100%, 0 100%, 0 0, 0 0, 0 0, 0 0, 0 0, 100% 0, 100% 0, 100% 0, 100% 0, 100% 0;
+        linear-gradient(180deg, #a9692f, #c88c4b 20%, #9b5f2a 46%, #bd8143 72%, #94592a),
+        linear-gradient(135deg, #b27339 0%, #8f5826 50%, #a66b30 100%);
+    --sc-ring-dim: var(--sc-ring-w) var(--sc-ring-w), var(--sc-ring-w) var(--sc-ring-w), var(--sc-ring-w) var(--sc-ring-w), var(--sc-ring-w) var(--sc-ring-w), var(--sc-ring-w) var(--sc-ring-w), var(--sc-ring-w) var(--sc-ring-w), var(--sc-ring-w) var(--sc-ring-w), var(--sc-ring-w) var(--sc-ring-w), 100% var(--sc-ring-w), 100% var(--sc-ring-w), 100% var(--sc-ring-w), 100% var(--sc-ring-w), 100% var(--sc-ring-w), 100% var(--sc-ring-w), 100% var(--sc-ring-w), 100% var(--sc-ring-w), 100% var(--sc-ring-w), 100% var(--sc-ring-w), var(--sc-ring-w) 100%, var(--sc-ring-w) 100%, var(--sc-ring-w) 100%, var(--sc-ring-w) 100%, var(--sc-ring-w) 100%, var(--sc-ring-w) 100%, var(--sc-ring-w) 100%, var(--sc-ring-w) 100%, var(--sc-ring-w) 100%, var(--sc-ring-w) 100%, 100% 100%;
+    --sc-ring-pos: 0 0, 0 0, 100% 0, 100% 0, 0 100%, 0 100%, 100% 100%, 100% 100%, 0 0, 0 0, 0 0, 0 0, 0 0, 0 100%, 0 100%, 0 100%, 0 100%, 0 100%, 0 0, 0 0, 0 0, 0 0, 0 0, 100% 0, 100% 0, 100% 0, 100% 0, 100% 0, 0 0;
 }
 
 /* una ragnatela: cornice di seta (due fili intrecciati con il riflesso che la percorre) e una tela con le gocce di rugiada in due angoli opposti, sfumata verso il centro della card.

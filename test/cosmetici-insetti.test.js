@@ -83,3 +83,15 @@ test('cornici Legno, Bambù e Ragnatela: quattro lati con la fibra nel verso giu
     assert.match(decodeURIComponent(web.match(/data:image\/svg\+xml,([^"]+)"/)[1]), /<radialGradient id='g'[^>]*r='100'[\s\S]*stop-opacity='0'/, 'la maschera sfuma verso il centro');
     assert.match(css, /background-position: var\(--sc-pos, 0 0\);/);
 });
+
+test('cornici Legno e Bambù con gli angoli stondati (tema Soft): sotto ai lati c\'è un fondo che riempie gli angoli', () => {
+    const css = docs('stile-card.css');
+    for (const id of ['card-legno', 'card-bambu']) {
+        const i = css.indexOf(`[data-stile-card="${id}"] {`);
+        const b = css.slice(i, css.indexOf('\n}\n', i));
+        const ultimo = b.match(/--sc-ring:\n([\s\S]*?);\n    --sc-ring-dim/)[1].trim().split(/,\n/).pop().trim();
+        assert.match(ultimo, /^linear-gradient\(135deg, #[0-9a-f]{6} 0%/, `${id}: l'ultimo livello è il fondo`);
+        assert.match(b, /--sc-ring-dim: [^;]*, 100% 100%;/, id);
+        assert.match(b, /--sc-ring-pos: [^;]*, 0 0;/, id);
+    }
+});
