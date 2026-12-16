@@ -53,3 +53,29 @@ test('palchi Lucciole e Farfalle: i granelli restano limitati e il lavoro per fo
         assert.ok(prima > 0 && dopo < prima * 2, `${id}: ${dopo} chiamate per fotogramma contro ${prima}`);
     }
 });
+
+test('cornici Legno, Bambù e Ragnatela: quattro lati con la fibra nel verso giusto, angoli lavorati e posizione di ogni livello', () => {
+    const css = docs('stile-card.css');
+    const blocco = id => { const i = css.indexOf(`[data-stile-card="${id}"] {`); return css.slice(i, css.indexOf('\n}\n', i)); };
+    // i livelli dell'anello hanno dimensione e posizione una per una (quattro angoli, quattro lati)
+    assert.match(css, /background-position: var\(--sc-ring-pos, 0 0\);/);
+    for (const id of ['card-legno', 'card-bambu']) {
+        const b = blocco(id);
+        assert.match(b, /--sc-ring-w: 8px;/, id);
+        const dim = b.match(/--sc-ring-dim: ([^;]+);/)[1].split(/,(?![^(]*\))/).length;
+        const pos = b.match(/--sc-ring-pos: ([^;]+);/)[1].split(/,(?![^(]*\))/).length;
+        const livelli = b.match(/--sc-ring:\n([\s\S]*?);\n    --sc-ring-dim/)[1].split(/,\n/).length;
+        assert.equal(dim, livelli, `${id}: una dimensione per livello`);
+        assert.equal(pos, livelli, `${id}: una posizione per livello`);
+    }
+    // legno: venature (repeating) nel verso del lato, nodi; bambù: nodi lungo ogni canna
+    assert.match(blocco('card-legno'), /repeating-linear-gradient\(180deg, rgba\(48, 22, 4/);
+    assert.match(blocco('card-legno'), /repeating-linear-gradient\(90deg, rgba\(48, 22, 4/);
+    assert.match(blocco('card-legno'), /radial-gradient\(ellipse 11px 2\.6px/);
+    assert.match(blocco('card-bambu'), /repeating-linear-gradient\(90deg, transparent 0 52px/);
+    assert.match(blocco('card-bambu'), /repeating-linear-gradient\(180deg, transparent 0 63px/);
+    // ragnatela: ragno e due tele in SVG, la cornice di seta
+    const web = blocco('card-ragnatela');
+    assert.equal((web.match(/data:image\/svg\+xml/g) || []).length, 3, 'ragno e due tele');
+    assert.match(web, /--sc-deco-dim: 26px 46px, 92px 92px, 92px 92px;/);
+});
