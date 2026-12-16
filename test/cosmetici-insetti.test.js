@@ -96,10 +96,12 @@ test('cornici Legno e Bambù con gli angoli stondati (tema Soft): sotto ai lati 
     }
 });
 
-test('palco Lucciole: penombra, tre profondità, scie e pulviscolo; il lavoro per fotogramma resta limitato e le scie non crescono', () => {
+test('palco Lucciole: nessuna penombra, dissolvenza in entrata e in uscita, lampo che sale in fretta; il lavoro per fotogramma resta limitato', () => {
     const js = docs('effetti-palco.js');
     assert.match(js, /function lucciole\(S\)/);
-    assert.match(js, /createRadialGradient\(w \/ 2, h \* 0\.46/, 'la penombra ai bordi');
+    const f = js.slice(js.indexOf('function lucciole(S)'), js.indexOf('function farfalle(S)'));
+    assert.doesNotMatch(f, /createLinearGradient|createRadialGradient/, 'la scena non si scurisce');
+    assert.match(f, /const presenza = liscio\(0, 1\.6, l\.eta\) \* liscio\(0, 2, l\.vita - l\.eta\);/);
     for (const [w, h, u] of [[320, 256, 2.56], [1300, 700, 7], [52, 52, 1.56]]) {
         const eff = EP.EFFETTI['palco-lucciole']({ w, h, u, tela: () => ({}) });
         const n = { c: 0 };
