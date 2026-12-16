@@ -58,7 +58,7 @@
 }
 :root :is(.trainer-card, .cl-riga, .cl-tab-riga, .carta-players, .carta-teams, .player-rank-row, .ms-lato, .season-card, .palm-card, .hof-voce, .sd-team, .sd-lato, .lato-nome, .carta-pokemon, .hof-membro, .format-nb-leader-box, .rs-campione, .sc-campione)[data-stile-card]::after {       /* cornice: l'anello sul bordo (e un po' fuori), ritagliato con una maschera */
     content: var(--sc-ring-on, none);
-    inset: calc(-1px - var(--sc-ring-w, 6px));      /* l'anello sta tutto fuori dal bordo, a 1px di distanza */
+    inset: calc(-1 * var(--sc-ring-fuori, calc(1px + var(--sc-ring-w, 6px))));      /* l'anello sta tutto fuori dal bordo, a 1px di distanza; --sc-ring-fuori: fin dove arriva fuori (le cornici di materiale sporgono poco e crescono verso l'interno) */
     padding: var(--sc-ring-w, 6px);      /* lo spessore: 6px (le cornici con una texture, che ha bisogno di spazio), 4px per quelle lisce (fasce di colore o di metallo) */
     border-radius: inherit;
     background-image: var(--sc-ring, none);
@@ -311,7 +311,8 @@ html.app-shell [data-stile-card] .pal-pedana {
 
 /* cornice di bambù: quattro canne (lucide sul dorso, con i nodi lungo ogni lato) legate agli angoli con lo spago; sotto, un fondo verde che riempie gli angoli stondati (tema Soft) */
 [data-stile-card="card-bambu"] {
-    --sc-ring-w: 8px;
+    --sc-ring-w: 6px;
+    --sc-ring-fuori: 4px;
     --sc-bordo: transparent;
     --sc-glow: 0 0 10px 2px rgba(110, 160, 40, 0.5), inset 0 0 12px 1px rgba(60, 100, 20, 0.22);
     --sc-glow-lieve: 0 0 4px 1px rgba(110, 160, 40, 0.5), inset 0 0 12px 1px rgba(60, 100, 20, 0.22);
@@ -347,7 +348,8 @@ html.app-shell [data-stile-card] .pal-pedana {
 
 /* cornice di legno: quattro listelli di quercia con la fibra nel verso giusto (venature lungo ogni lato), i nodi, lo smusso illuminato dall'alto a sinistra e un fiore intagliato in ogni angolo; sotto ai listelli un fondo dello stesso colore, che riempie gli angoli quando la card ha gli angoli stondati (tema Soft) */
 [data-stile-card="card-legno"] {
-    --sc-ring-w: 8px;
+    --sc-ring-w: 6px;
+    --sc-ring-fuori: 4px;
     --sc-bordo: transparent;
     --sc-glow: 0 0 10px 2px rgba(95, 58, 24, 0.5), inset 0 0 12px 1px rgba(60, 30, 8, 0.28);
     --sc-glow-lieve: 0 0 4px 1px rgba(95, 58, 24, 0.5), inset 0 0 12px 1px rgba(60, 30, 8, 0.28);
@@ -392,7 +394,8 @@ html.app-shell [data-stile-card] .pal-pedana {
 /* una ragnatela: cornice di seta (due fili intrecciati con il riflesso che la percorre) e una tela con le gocce di rugiada in due angoli opposti, sfumata verso il centro della card.
    Le tele sono livelli dello sfondo (--sc-img), non una decorazione: così ci sono anche sulle card che non ne hanno una (le stagioni della home, la cui ::before è la linguetta) */
 [data-stile-card="card-ragnatela"] {
-    --sc-ring-w: 5px;
+    --sc-ring-w: 4px;
+    --sc-ring-fuori: 4px;
     --sc-bordo: transparent;
     --sc-glow: 0 0 12px 2px rgba(180, 200, 170, 0.4), inset 0 0 16px 2px rgba(40, 52, 36, 0.3);
     --sc-glow-lieve: 0 0 5px 1px rgba(180, 200, 170, 0.4), inset 0 0 16px 2px rgba(40, 52, 36, 0.3);

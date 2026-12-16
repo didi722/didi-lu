@@ -61,7 +61,7 @@ test('cornici Legno, Bambù e Ragnatela: quattro lati con la fibra nel verso giu
     assert.match(css, /background-position: var\(--sc-ring-pos, 0 0\);/);
     for (const id of ['card-legno', 'card-bambu']) {
         const b = blocco(id);
-        assert.match(b, /--sc-ring-w: 8px;/, id);
+        assert.match(b, /--sc-ring-w: 6px;\n    --sc-ring-fuori: 4px;/, id);
         const dim = b.match(/--sc-ring-dim: ([^;]+);/)[1].split(/,(?![^(]*\))/).length;
         const pos = b.match(/--sc-ring-pos: ([^;]+);/)[1].split(/,(?![^(]*\))/).length;
         const livelli = b.match(/--sc-ring:\n([\s\S]*?);\n    --sc-ring-dim/)[1].split(/,\n/).length;
@@ -93,5 +93,23 @@ test('cornici Legno e Bambù con gli angoli stondati (tema Soft): sotto ai lati 
         assert.match(ultimo, /^linear-gradient\(135deg, #[0-9a-f]{6} 0%/, `${id}: l'ultimo livello è il fondo`);
         assert.match(b, /--sc-ring-dim: [^;]*, 100% 100%;/, id);
         assert.match(b, /--sc-ring-pos: [^;]*, 0 0;/, id);
+    }
+});
+
+test('palco Lucciole: penombra, tre profondità, scie e pulviscolo; il lavoro per fotogramma resta limitato e le scie non crescono', () => {
+    const js = docs('effetti-palco.js');
+    assert.match(js, /function lucciole\(S\)/);
+    assert.match(js, /createRadialGradient\(w \/ 2, h \* 0\.46/, 'la penombra ai bordi');
+    for (const [w, h, u] of [[320, 256, 2.56], [1300, 700, 7], [52, 52, 1.56]]) {
+        const eff = EP.EFFETTI['palco-lucciole']({ w, h, u, tela: () => ({}) });
+        const n = { c: 0 };
+        const ctx = new Proxy({}, { get: (_, k) => (k === 'createRadialGradient' || k === 'createLinearGradient' ? () => ({ addColorStop() {} }) : () => { n.c++; }), set: () => true });
+        for (let i = 0; i < 2000; i++) eff.frame(ctx, 0.016, i * 0.016);
+        n.c = 0;
+        for (let i = 2000; i < 2300; i++) eff.frame(ctx, 0.016, i * 0.016);
+        const a = n.c / 300;
+        n.c = 0;
+        for (let i = 2300; i < 6000; i++) eff.frame(ctx, 0.016, i * 0.016);
+        assert.ok(n.c / 3700 < a * 1.5 + 5, `${w}x${h}: ${n.c / 3700} chiamate per fotogramma contro ${a}`);
     }
 });
