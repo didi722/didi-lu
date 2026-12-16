@@ -575,34 +575,78 @@
     }
 
     // =================================================
-    // LUCCIOLE: puntini di luce giallo-verde che vagano piano nell'aria (ognuna con la sua rotta che si piega, le lontane più piccole e lente) e si accendono e si spengono,
-    // ognuna con il suo ritmo: un lampo morbido, poi il buio
+    // LUCCIOLE: una sera nel bosco. Sul palco cala una penombra (ai bordi e in basso: il centro, dove sta l'allenatore, resta chiaro); le lucciole vagano a tre profondità (le lontane piccole
+    // e tenui, le vicine grandi, con l'alone morbido da fuori fuoco e un lampo a croce al picco), si accendono a lampi (alcune a doppio lampo) e le zone si accendono a ondate, come succede
+    // davvero; chi è acceso lascia una breve scia. In aria, poco pulviscolo che brilla.
     // =================================================
     function lucciole(S) {
         const { w, h, u } = S;
-        const GLOW = [190, 255, 90], NUCLEO = [250, 255, 190];
+        const COLORI = [[190, 255, 90], [190, 255, 90], [215, 255, 110], [255, 232, 120], [150, 255, 190]];
+        const NUCLEO = [252, 255, 205];
         const nuova = () => {
-            const d = rnd(0.3, 1);
-            return { x: rnd(0, w), y: rnd(0.1 * h, h), d, a: rnd(0, TAU), giro: rnd(0.25, 0.8), ph: rnd(0, TAU), v: (2.5 + 4.5 * d) * u, r: (0.6 + d * 1.0) * u, periodo: rnd(1.8, 4.4), fase: rnd(0, 5) };
+            const d = Math.pow(Math.random(), 0.75);          // 0 lontana, 1 vicina
+            return { x: rnd(0, w), y: rnd(0.1 * h, 1.02 * h), d, c: pick(COLORI), a: rnd(0, TAU), giro: rnd(0.2, 0.7), ph: rnd(0, TAU), v: (1.6 + 3.4 * d) * u, r: (0.4 + d * 1.3) * u,
+                periodo: rnd(2.4, 5.4), fase: rnd(0, 6), lampi: Math.random() < 0.4 ? 2 : 1, coda: [], prossimaCoda: 0 };
         };
-        const lista = Array.from({ length: clamp(Math.round(w * h / 5200), 8, 34) }, nuova).sort((a, b) => a.d - b.d);
+        const lista = Array.from({ length: clamp(Math.round(w * h / 3800), 14, 60) }, nuova).sort((a, b) => a.d - b.d);
+        const polvere = Array.from({ length: clamp(Math.round(w * h / 7000), 8, 26) }, () => ({ x: rnd(0, w), y: rnd(0, h), vx: rnd(-1, 1) * u * 1.2, vy: -rnd(0.4, 1.6) * u, ph: rnd(0, TAU), f: rnd(0.6, 1.8) }));
+        // un lampo (o due) nella prima parte del ciclo, liscio; il resto è buio
+        const lampo = (k, n) => {
+            if (k > 0.64) return 0;
+            const m = k / 0.64 * n;
+            return Math.pow(Math.sin((m - Math.floor(m)) * Math.PI), 2);
+        };
         return {
             frame(ctx, dt, t) {
+                // la penombra: scura ai bordi e in basso, chiara al centro
+                const respiro = 0.5 + 0.5 * Math.sin(t * 0.35);
+                const g = ctx.createRadialGradient(w / 2, h * 0.46, Math.min(w, h) * 0.22, w / 2, h * 0.5, Math.max(w, h) * 0.78);
+                g.addColorStop(0, 'rgba(10,30,16,0.05)');
+                g.addColorStop(1, `rgba(8,24,14,${(0.34 + 0.04 * respiro).toFixed(3)})`);
+                ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+                const fondo = ctx.createLinearGradient(0, h * 0.6, 0, h);
+                fondo.addColorStop(0, 'rgba(6,26,14,0)');
+                fondo.addColorStop(1, 'rgba(6,26,14,0.22)');
+                ctx.fillStyle = fondo; ctx.fillRect(0, h * 0.6, w, h * 0.4);
+
                 ctx.globalCompositeOperation = 'lighter';
+                for (const p of polvere) {
+                    p.x += (p.vx + Math.sin(t * p.f + p.ph) * 0.8 * u) * dt; p.y += p.vy * dt;
+                    if (p.y < -2 * u) { p.y = h + 2 * u; p.x = rnd(0, w); }
+                    if (p.x < -2 * u) p.x = w + 2 * u; else if (p.x > w + 2 * u) p.x = -2 * u;
+                    ctx.fillStyle = rgba(NUCLEO, 0.1 + 0.16 * (0.5 + 0.5 * Math.sin(t * p.f * 1.7 + p.ph)));
+                    ctx.beginPath(); ctx.arc(p.x, p.y, 0.32 * u, 0, TAU); ctx.fill();
+                }
                 for (const l of lista) {
-                    l.a += Math.sin(t * l.giro + l.ph) * dt * 1.6;
+                    l.a += Math.sin(t * l.giro + l.ph) * dt * 1.5;
                     l.x += Math.cos(l.a) * l.v * dt;
-                    l.y += Math.sin(l.a) * l.v * dt * 0.7 - 0.25 * u * dt;
-                    const m = 4 * u;
-                    if (l.x < -m) l.x = w + m; else if (l.x > w + m) l.x = -m;
-                    if (l.y < -m) l.y = h + m; else if (l.y > h + m) l.y = -m;
-                    // il lampo occupa la prima metà del ciclo (sale e scende liscio), il resto è buio con un filo di luce
-                    const k = ((t + l.fase) % l.periodo) / l.periodo;
-                    const luce = k < 0.5 ? Math.pow(Math.sin(k / 0.5 * Math.PI), 2) : 0;
-                    const a = 0.06 + 0.94 * luce;
-                    alone(ctx, l.x, l.y, l.r * 7.5, GLOW, a * 0.55);
-                    ctx.fillStyle = rgba(NUCLEO, 0.25 + 0.75 * luce);
+                    l.y += Math.sin(l.a) * l.v * dt * 0.7 - 0.3 * u * dt;
+                    const m = 5 * u;
+                    if (l.x < -m) { l.x = w + m; l.coda.length = 0; } else if (l.x > w + m) { l.x = -m; l.coda.length = 0; }
+                    if (l.y < -m) { l.y = h + m; l.coda.length = 0; } else if (l.y > h + m) { l.y = -m; l.coda.length = 0; }
+                    // le zone si accendono a ondate: una luce lenta che attraversa il palco modula i lampi
+                    const onda = 0.62 + 0.38 * Math.sin(t * 0.5 + l.x / w * 4.4 + l.y / h * 1.5);
+                    const luce = lampo(((t + l.fase) % l.periodo) / l.periodo, l.lampi) * onda;
+                    // la scia: pochi punti, solo mentre è accesa
+                    l.prossimaCoda -= dt;
+                    if (l.prossimaCoda <= 0) { l.prossimaCoda = 0.07; l.coda.push([l.x, l.y, luce]); if (l.coda.length > 7) l.coda.shift(); }
+                    const vic = 0.35 + 0.65 * l.d;
+                    for (let i = 0; i < l.coda.length; i++) {
+                        const [cx, cy, cl] = l.coda[i];
+                        if (cl < 0.12) continue;
+                        alone(ctx, cx, cy, l.r * 2.6, l.c, cl * 0.3 * ((i + 1) / l.coda.length) * vic);
+                    }
+                    const a = 0.05 + 0.95 * luce;
+                    alone(ctx, l.x, l.y, l.r * (5.5 + 4 * luce) * (0.8 + 0.5 * l.d), l.c, a * 0.55 * vic);
+                    if (l.d > 0.72) alone(ctx, l.x, l.y, l.r * 15, l.c, luce * 0.16);       // la vicina: l'alone grande da fuori fuoco
+                    ctx.fillStyle = rgba(NUCLEO, 0.1 + 0.9 * luce);
                     ctx.beginPath(); ctx.arc(l.x, l.y, l.r, 0, TAU); ctx.fill();
+                    if (l.d > 0.8 && luce > 0.85) {                                           // al picco, un lampo a croce
+                        const k = l.r * 3.4, sp = Math.max(0.5, 0.22 * u);
+                        ctx.fillStyle = rgba(NUCLEO, (luce - 0.85) * 4);
+                        ctx.fillRect(l.x - k, l.y - sp / 2, 2 * k, sp);
+                        ctx.fillRect(l.x - sp / 2, l.y - k, sp, 2 * k);
+                    }
                 }
                 ctx.globalCompositeOperation = 'source-over';
             }

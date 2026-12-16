@@ -307,13 +307,13 @@ test('replay da PC: se un allenatore ha un\'aura, compare intorno al suo avatar 
 
 test('cornici ad anello: lo spessore è una variabile (6px di base); le cornici lisce (arcobaleno, argento, oro, olografica, stelle, carbonio) sono più sottili, 4px', () => {
     const css = docs('stile-card.css').replace(/\/\*[\s\S]*?\*\//g, '');
-    assert.match(css, /inset: calc\(-1px - var\(--sc-ring-w, 6px\)\);\s*padding: var\(--sc-ring-w, 6px\);/);
+    assert.match(css, /inset: calc\(-1 \* var\(--sc-ring-fuori, calc\(1px \+ var\(--sc-ring-w, 6px\)\)\)\);[^\n]*\n\s*padding: var\(--sc-ring-w, 6px\);/);
     for (const n of ['card-arcobaleno', 'card-argento', 'card-oro', 'card-olografica', 'card-stelle', 'card-carbonio']) {
         const b = css.match(new RegExp(`\\[data-stile-card="${n}"\\] \\{([^}]*)\\}`))[1];
         assert.match(b, /--sc-ring-w: 4px;/, n);
     }
-    // le cornici con una texture disegnata lato per lato (listelli di legno e canne di bambù: fibra e nodi nel verso giusto, angoli lavorati) hanno 8px, la seta della ragnatela 5px
-    for (const [n, w] of [['card-bambu', 8], ['card-legno', 8], ['card-ragnatela', 5]]) {
+    // le cornici con una texture disegnata lato per lato (listelli di legno e canne di bambù: fibra e nodi nel verso giusto, angoli lavorati) hanno 6px e sporgono poco (--sc-ring-fuori 4px: crescono verso l'interno), la seta della ragnatela 4px
+    for (const [n, w] of [['card-bambu', 6], ['card-legno', 6], ['card-ragnatela', 4]]) {
         const b = css.match(new RegExp(`\\[data-stile-card="${n}"\\] \\{([^}]*)\\}`))[1];
         assert.match(b, new RegExp(`--sc-ring-w: ${w}px;`), n);
     }
