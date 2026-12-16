@@ -602,3 +602,12 @@ test('lista dei compagni: le forme Mega si aggiungono dopo il loro Pokémon di b
     assert.match(src, /offset=1025/);
     assert.match(card, /if \(!gif \|\| \(\/-mega\(-\[xyz\]\)\?\$\/\.test\(nome\) && \/\\\/official-artwork\\\/\/\.test\(gif\)\)\) gif = gifShowdown\(nomeGrezzo, brillante\);/);
 });
+
+test('targhette del titolo e della personalità: bordo, ombra e angoli seguono lo stile della carta; la personalità ha il colore dell\'allenatore', () => {
+    const css = fs.readFileSync(path.join(__dirname, '..', 'docs', 'style-public-card.css'), 'utf8');
+    assert.match(css, /body \.pp-titolo\.hub-title-badge \{\s*border: max\(2px, calc\(var\(--pp-bordo\) \* 0\.75\)\) solid #000 !important;\s*border-radius: calc\(var\(--pp-raggio\) \* 0\.4\);\s*box-shadow: calc\(var\(--pp-ombra\) \* 0\.4\) calc\(var\(--pp-ombra\) \* 0\.4\) 0 #000 !important;/);
+    assert.match(css, /body \.pp-targa-personalita\.hub-title-badge \{\s*background-color: var\(--pp-giocatore\) !important;\s*color: var\(--pp-giocatore-ink\);/);
+    assert.match(css, /\.hub-title-badge\.famiglia-sabotatore \{ --pp-fam: #c0449f; \}/);
+    // nessun valore di --d dentro un calc con un'altra misura (px × lunghezza non vale e butta via la regola)
+    assert.doesNotMatch(css.slice(css.indexOf('body .pp-titolo.hub-title-badge'), css.indexOf('/* le targhette sul palco:')), /var\(--d/);
+});
