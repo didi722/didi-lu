@@ -312,7 +312,12 @@ test('cornici ad anello: lo spessore è una variabile (6px di base); le cornici 
         const b = css.match(new RegExp(`\\[data-stile-card="${n}"\\] \\{([^}]*)\\}`))[1];
         assert.match(b, /--sc-ring-w: 4px;/, n);
     }
-    for (const n of ['card-bambu', 'card-legno', 'card-circuito', 'card-fiamma']) {
+    // le cornici con una texture disegnata lato per lato (listelli di legno e canne di bambù: fibra e nodi nel verso giusto, angoli lavorati) hanno 8px, la seta della ragnatela 5px
+    for (const [n, w] of [['card-bambu', 8], ['card-legno', 8], ['card-ragnatela', 5]]) {
+        const b = css.match(new RegExp(`\\[data-stile-card="${n}"\\] \\{([^}]*)\\}`))[1];
+        assert.match(b, new RegExp(`--sc-ring-w: ${w}px;`), n);
+    }
+    for (const n of ['card-circuito', 'card-fiamma']) {
         const b = css.match(new RegExp(`\\[data-stile-card="${n}"\\] \\{([^}]*)\\}`))[1];
         assert.doesNotMatch(b, /--sc-ring-w/, `${n}: la texture tiene i 6px`);
     }
