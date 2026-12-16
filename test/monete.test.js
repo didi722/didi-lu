@@ -908,3 +908,54 @@ test('nuovo account: la Function è solo per gli admin e admin.html non crea pi�
     assert.match(leggi('docs', 'public-editor.js'), /iniziali: w\.iniziali \|\| \{\}/);
     assert.equal(leggi('docs', 'cosmetici.js'), leggi('functions', 'cosmetici.js'));
 });
+
+// ---------- vendere un cosmetico ----------
+test('vendi: si incassa la metà del prezzo, il cosmetico non è più suo e, se lo portava, viene tolto', async () => {
+    const db = dbFinto({
+        users: { u1: { name: 'Ada' } },
+        wallet: { u1: { saldo: 100, posseduti: { 'palco-farfalle': 1, 'aura-oro': 2, 'sfondo-favo': 3, 'card-oro': 4 } } },
+        players: { ada: { info: { effettoPalco: 'palco-farfalle', aura: 'aura-oro', stileCard: 'card-oro', pagina: { sfondo: { motivo: 'favo', colore: '#fff' } } } } }
+    });
+    const r = await M.vendi({ db, uid: 'u1', id: 'palco-farfalle' });
+    assert.deepEqual(r, { ok: true, saldo: 450, incassato: 350 });
+    assert.equal(db.albero.wallet.u1.posseduti['palco-farfalle'], undefined);
+    assert.equal(db.albero.players.ada.info.effettoPalco, undefined, 'era in uso: tolto');
+    assert.equal(db.albero.players.ada.info.aura, 'aura-oro', 'le altre voci restano');
+    assert.deepEqual(movimenti(db, 'u1').map(m => [m.importo, m.motivo]), [[350, 'Sold: Butterflies']]);
+    // lo sfondo della pagina: torna al motivo di partenza
+    assert.deepEqual(await M.vendi({ db, uid: 'u1', id: 'sfondo-favo' }), { ok: true, saldo: 575, incassato: 125 });
+    assert.equal(db.albero.players.ada.info.pagina.sfondo.motivo, 'punti');
+    assert.equal(db.albero.players.ada.info.pagina.sfondo.colore, '#fff');
+    // una cornice che non si portava: nessun'altra voce cambia
+    assert.equal((await M.vendi({ db, uid: 'u1', id: 'aura-oro' })).incassato, 200);
+    assert.equal(db.albero.players.ada.info.stileCard, 'card-oro');
+    // una voce già venduta non si vende due volte
+    assert.deepEqual(await M.vendi({ db, uid: 'u1', id: 'palco-farfalle' }), { ok: false, motivo: 'not-owned' });
+    assert.equal(saldo(db, 'u1'), 775);
+});
+
+test('vendi: solo quello che si è comprato (non quello che si usava già), non avatar, colori, canzoni e shiny; ricomprarlo costa il prezzo pieno', async () => {
+    const db = dbFinto({
+        users: { u1: { name: 'Ada' } }, wallet: { u1: { saldo: 0, posseduti: { 'avatar-5': 1 } } },
+        players: { ada: { info: { aura: 'aura-ghiaccio', pagina: { sfondo: { motivo: 'stelle' } } } } }
+    });
+    assert.deepEqual(await M.vendi({ db, uid: 'u1', id: 'aura-ghiaccio' }), { ok: false, motivo: 'not-owned' }, 'in uso da prima: non pagato, non si vende');
+    assert.deepEqual(await M.vendi({ db, uid: 'u1', id: 'sfondo-stelle' }), { ok: false, motivo: 'not-owned' });
+    assert.deepEqual(await M.vendi({ db, uid: 'u1', id: 'avatar-5' }), { ok: false, motivo: 'not-sellable' });
+    assert.deepEqual(await M.vendi({ db, uid: 'u1', id: 'non-esiste' }), { ok: false, motivo: 'unknown' });
+    assert.deepEqual(await M.vendi({ db: dbFinto({ wallet: { u1: { posseduti: { 'aura-oro': 1 } } } }), uid: 'u1', id: 'aura-oro' }), { ok: false, motivo: 'no-profile' });
+    assert.equal(saldo(db, 'u1'), 0);
+    // venderlo e ricomprarlo: si perde la metà
+    const d2 = dbFinto({ users: { u1: { name: 'Ada' } }, wallet: { u1: { saldo: 600, posseduti: {} } }, players: { ada: { info: {} } } });
+    assert.equal((await M.acquista({ db: d2, uid: 'u1', id: 'aura-oro' })).ok, true);
+    assert.equal(saldo(d2, 'u1'), 200);
+    assert.equal((await M.vendi({ db: d2, uid: 'u1', id: 'aura-oro' })).saldo, 400);
+    assert.equal((await M.acquista({ db: d2, uid: 'u1', id: 'aura-oro' })).ok, true);
+    assert.equal(saldo(d2, 'u1'), 0, 'ricomprarlo costa il prezzo pieno: in tutto si sono persi 200');
+});
+
+test('prezzoVendita: la metà del prezzo per ogni voce vendibile del catalogo, sempre intera', () => {
+    for (const c of C.CATALOGO.filter(C.vendibile)) assert.equal(C.prezzoVendita(c) * 2, c.prezzo, c.id);
+    assert.equal(C.vendibile(C.perId('avatar-5')), false);
+    assert.equal(C.vendibile(null), false);
+});

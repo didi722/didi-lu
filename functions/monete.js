@@ -18,7 +18,7 @@
 //   premioSet({ ufficiale, vinto }), premioBadge(prima, dopo)           pure
 //   accredita(db, uid, importo, motivo, { chiave, tettoGiorno, adesso }) → monete date davvero (0 se già dato o oltre il tetto)
 //   spendi(db, uid, importo, motivo, { adesso })                         → true / false (saldo insufficiente)
-//   premiaSet / acquista (prendi) / rilascia / equipa / cambia / shinyPokemon   le operazioni usate da index.js
+//   premiaSet / acquista (prendi) / vendi / rilascia / equipa / cambia / shinyPokemon   le operazioni usate da index.js
 //   testoConShiny(testo, indice, nome)                                   pure: il testo Showdown di un team con "Shiny: Yes" nel Pokémon indicato
 // =====================================================
 'use strict';
@@ -302,6 +302,46 @@ async function rilascia({ db, uid, id, adesso = Date.now() }) {
     });
 }
 
+// ---------------------------------------------------------------- vendere un cosmetico
+/**
+ * Vende un cosmetico del catalogo che si è comprato (aure, effetti del nome e del palco, sfondi, cornici, sfondi del Box, entrate): si incassa la metà del prezzo (Cosmetici.prezzoVendita) e non
+ * lo si ha più; per averlo di nuovo si ricompra a prezzo pieno. Se lo si porta (sul profilo o come sfondo della pagina) viene tolto: la pagina torna com'era di partenza.
+ * Si vende solo quello che sta in wallet.posseduti, cioè che si è pagato davvero: chi lo usava già prima del negozio lo tiene ma non lo può vendere. Avatar, colori e canzoni si rilasciano
+ * (gratis), lo shiny si toglie e si rimette: non si vendono.
+ * → { ok, saldo, incassato } oppure { ok: false, motivo }: unknown, not-sellable, not-owned, busy, no-profile.
+ */
+async function vendi({ db, uid, id, adesso = Date.now() }) {
+    const c = Cosmetici.perId(id);
+    if (!c) return { ok: false, motivo: 'unknown' };
+    if (!Cosmetici.vendibile(c)) return { ok: false, motivo: 'not-sellable' };
+    const giocatore = await giocatoreDi(db, uid);
+    if (!giocatore) return { ok: false, motivo: 'no-profile' };
+    return conLock(db, `vendita-${uid}`, adesso, async () => {
+        // prima lo si toglie dai posseduti con una transazione (due richieste insieme non lo incassano due volte), poi si paga; se il pagamento non va, torna com'era
+        // (come in spendi: la prima volta la transazione può partire con v = null, il valore vero non è ancora arrivato; `tolto` dice se l'ultima esecuzione l'ha trovato)
+        let tolto = false;
+        const era = await db.ref(`wallet/${uid}/posseduti/${id}`).transaction(v => { tolto = false; if (v == null) return v; tolto = true; return null; });
+        if (!era.committed || !tolto) return { ok: false, motivo: 'not-owned' };
+        const incassato = Cosmetici.prezzoVendita(c);
+        let dato = 0;
+        try {
+            dato = await accredita(db, uid, incassato, `Sold: ${c.nome}`, { adesso });
+        } finally {
+            if (!dato) await db.ref(`wallet/${uid}/posseduti/${id}`).set(adesso);
+        }
+        // se lo portava, lo toglie
+        const info = (await db.ref(`players/${giocatore}/info`).once('value')).val() || {};
+        const scritture = {};
+        if (c.campo && info[c.campo] === id) scritture[`players/${giocatore}/info/${c.campo}`] = null;
+        if (c.tipo === 'sfondo' && info.pagina && info.pagina.sfondo && info.pagina.sfondo.motivo === c.motivo) scritture[`players/${giocatore}/info/pagina/sfondo/motivo`] = MOTIVO_DI_PARTENZA;
+        if (Object.keys(scritture).length) await db.ref().update(scritture);
+        const saldo = Number((await db.ref(`wallet/${uid}/saldo`).once('value')).val()) || 0;
+        return { ok: true, saldo, incassato };
+    });
+}
+// il motivo dello sfondo della pagina di partenza (Dots): libero per tutti
+const MOTIVO_DI_PARTENZA = 'punti';
+
 /**
  * Indossa uno di quelli che si hanno (gratis); `id` vuoto con tipo 'canzone' toglie la canzone. Per una canzone servono anche `url` e `nome` (l'id deve essere quello dell'indirizzo).
  * → { ok, saldo, avatar | color | musicaPreferita + musicName } oppure { ok: false, motivo }: unknown, no-profile, same (è già quello che porti), not-owned (prima si compra), busy.
@@ -475,4 +515,4 @@ async function assegnaIniziali({ db, uid, canzoni = [], casuale = Math.random, a
     });
 }
 
-module.exports = { PREMI, PREZZI, MAX_MOVIMENTI, premioSet, premioBadge, accredita, spendi, premiaSet, premiaBadge, acquista, prendi, rilascia, equipa, cambia, assegnaIniziali, shinyPokemon, testoConShiny, uidDi, giocatoreDi, giornoDi };
+module.exports = { PREMI, PREZZI, MAX_MOVIMENTI, premioSet, premioBadge, accredita, spendi, premiaSet, premiaBadge, acquista, vendi, prendi, rilascia, equipa, cambia, assegnaIniziali, shinyPokemon, testoConShiny, uidDi, giocatoreDi, giornoDi };

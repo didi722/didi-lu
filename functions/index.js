@@ -292,6 +292,7 @@ const negozio = nome => onCall({ region: REGIONE, memory: '256MiB', timeoutSecon
     }
 });
 exports.acquistaCosmetico = negozio('acquista');
+exports.vendiCosmetico = negozio('vendi');               // vendere un cosmetico del catalogo comprato: si incassa la metà del prezzo e, se lo si portava, lo si toglie
 exports.equipaCosmetico = negozio('equipa');
 exports.cambiaCosmetico = negozio('cambia');             // indossare un avatar, un colore o una canzone che si ha (gratis); la canzone si può anche togliere
 exports.rilasciaCosmetico = negozio('rilascia');         // lasciare andare un avatar, un colore o una canzone (gratis): torna libero per tutti
