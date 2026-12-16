@@ -475,3 +475,25 @@ test('"Urshifu-*" nei set salvati si riconosce dal team registrato: lo stesso Po
     copia.players.didi.teams.a.pokemon = copia.players.didi.teams.a.pokemon.filter(r => r.nome !== 'Urshifu-Rapid-Strike');
     assert.ok(calcola(copia).pokemon.some(p => p.player === 'didi' && p.team === 'ALPHA' && p.specie === 'Urshifu-*'));
 });
+
+// ---------- shiny ----------
+test('shiny: il Pokémon e il team portano il segno dello shiny comprato nel team (uno per Pokémon, nell\'ordine del roster)', () => {
+    const copia = JSON.parse(JSON.stringify(dati));
+    copia.players.didi.teams.a.pokemon[0].shiny = true;       // Garchomp di ALPHA
+    copia.players.didi.teams.a.pokemon[3].shiny = true;       // Amoonguss di ALPHA
+    const r = calcola(copia);
+    const alpha = r.teams.find(t => t.player === 'didi' && t.nome === 'ALPHA');
+    assert.deepEqual(alpha.shiny, [true, false, false, true, false, false]);
+    assert.equal(r.pokemon.find(m => m.player === 'didi' && m.team === 'ALPHA' && m.specie === 'Garchomp').shiny, true);
+    assert.equal(r.pokemon.find(m => m.player === 'didi' && m.team === 'ALPHA' && m.specie === 'Amoonguss').shiny, true);
+    assert.equal(r.pokemon.find(m => m.player === 'didi' && m.team === 'ALPHA' && m.specie === 'Incineroar').shiny, false);
+    assert.deepEqual(calcola(dati).teams.find(t => t.nome === 'ALPHA').shiny, [false, false, false, false, false, false]);
+});
+
+test('stats.js disegna gli sprite shiny (immagini ani-shiny prima, poi quelle normali)', () => {
+    const fs = require('node:fs'), path = require('node:path');
+    const js = fs.readFileSync(path.join(__dirname, '..', 'docs', 'stats.js'), 'utf8');
+    assert.match(js, /function sprite\(specie, classe, animato = true, shiny = false\)/);
+    assert.match(js, /\$\{SD\}\/ani-shiny\/\$\{id\}\.gif/);
+    assert.match(js, /sprite\(x\.specie, 'carta-sprite', true, x\.shiny\)/);
+});

@@ -82,16 +82,20 @@
     const CATENE = new Map();      // chiave -> lista di indirizzi da provare
     const RIUSCITO = new Map();    // chiave -> indice dell'indirizzo che ha funzionato
 
-    function catenaSprite(specie, animato) {
-        const chiave = (animato ? 'a:' : 's:') + specie;
+    function catenaSprite(specie, animato, shiny) {
+        const chiave = (shiny ? 'sh:' : '') + (animato ? 'a:' : 's:') + specie;
         if (CATENE.has(chiave)) return chiave;
         const { completo, base, db } = idSprite(specie);
         const per = id => (animato
             ? [`${SD}/ani/${id}.gif`, `${SD}/gen5ani/${id}.gif`, `${SD}/dex/${id}.png`, `${SD}/gen5/${id}.png`]
             : [`${SD}/dex/${id}.png`, `${SD}/gen5/${id}.png`, `${SD}/gen5ani/${id}.gif`, `${SD}/ani/${id}.gif`]);
-        const lista = [...per(completo)];
+        // shiny (un cosmetico comprato, segnato nel team): prima le immagini dai colori alternativi, poi le normali se mancano
+        const perShiny = id => (animato
+            ? [`${SD}/ani-shiny/${id}.gif`, `${SD}/gen5ani-shiny/${id}.gif`, `${SD}/dex-shiny/${id}.png`]
+            : [`${SD}/dex-shiny/${id}.png`, `${SD}/gen5-shiny/${id}.png`, `${SD}/ani-shiny/${id}.gif`]);
+        const lista = shiny ? [...perShiny(completo), ...(base && base !== completo ? perShiny(base) : []), ...per(completo)] : [...per(completo)];
         const mio = window.SpritePkm.locale ? window.SpritePkm.locale(specie) : null;      // quella che sta nel sito (sprites/): arriva subito
-        if (mio && animato === (mio.endsWith('.gif'))) lista.unshift(mio);
+        if (mio && !shiny && animato === (mio.endsWith('.gif'))) lista.unshift(mio);
         if (base && base !== completo) lista.push(...per(base));
         if (db) lista.push(`https://img.pokemondb.net/sprites/home/normal/${db}.png`);
         lista.push(POKEBALL);
@@ -99,10 +103,10 @@
         return chiave;
     }
 
-    function sprite(specie, classe, animato = true) {
-        const chiave = catenaSprite(specie, animato);
+    function sprite(specie, classe, animato = true, shiny = false) {
+        const chiave = catenaSprite(specie, animato, !!shiny);
         const i = RIUSCITO.get(chiave) || 0;
-        return `<img class="${classe}" src="${esc(CATENE.get(chiave)[i])}" data-sprite="${esc(chiave)}" data-i="${i}" data-pkm="${esc(specie)}" alt="" loading="lazy">`;
+        return `<img class="${classe}" src="${esc(CATENE.get(chiave)[i])}" data-sprite="${esc(chiave)}" data-i="${i}" data-pkm="${esc(specie)}"${shiny ? ' data-shiny="1"' : ''} alt="" loading="lazy">`;
     }
 
     // Un'immagine che non si carica passa all'indirizzo successivo; quella che funziona viene ricordata
@@ -318,7 +322,7 @@
             return `<div class="carta-id">
                     <h3 class="carta-nome">${esc(x.nome)}</h3>
                     <div class="carta-chip">${chipPlayer(x.playerNome)}${tagFormato(x.formato)}</div>
-                    <div class="carta-roster">${x.specie.slice(0, 6).map(s => sprite(s, 'carta-mini')).join('')}</div>
+                    <div class="carta-roster">${x.specie.slice(0, 6).map((s, i) => sprite(s, 'carta-mini', true, x.shiny && x.shiny[i])).join('')}</div>
                     ${miniBadgeTeam(x)}
                 </div>`;
         }
@@ -329,7 +333,7 @@
                     <div class="carta-chip">${x.formati.slice(0, 2).map(f => tagFormato(`${f.formato} ${pct(f.perc)}`)).join('')}</div>
                 </div>`;
         }
-        return `<span class="carta-sprite-box">${sprite(x.specie, 'carta-sprite')}</span>
+        return `<span class="carta-sprite-box">${sprite(x.specie, 'carta-sprite', true, x.shiny)}</span>
             <div class="carta-id">
                 <h3 class="carta-nome">${esc(x.specie)}</h3>
                 <span class="carta-sotto">${esc(x.team)}</span>
@@ -495,8 +499,8 @@
         const opzioni = el => (el ? [...el.options].map(o => ({ valore: o.value, testo: o.textContent })) : []);
         const testa = x => {
             if (tab === 'players') return avatar(x, 'as-avatar');
-            if (tab === 'teams') return x.specie.slice(0, 6).map(s => sprite(s, 'as-mini')).join('');
-            return sprite(tab === 'pokemon' ? x.specie : x.nome, 'as-sprite');
+            if (tab === 'teams') return x.specie.slice(0, 6).map((s, i) => sprite(s, 'as-mini', true, x.shiny && x.shiny[i])).join('');
+            return sprite(tab === 'pokemon' ? x.specie : x.nome, 'as-sprite', true, tab === 'pokemon' && x.shiny);
         };
         const sotto = x => (tab === 'teams' ? `${x.playerNome} · ${x.formato || '—'}` : tab === 'pokemon' ? `${x.team} · ${x.playerNome}` : tab === 'usage' ? x.formati.slice(0, 2).map(f => `${f.formato} ${pct(f.perc)}`).join(' · ') : '');
         AppSito.pubblica('stats', {
@@ -721,7 +725,7 @@
 
     const voceTeam = t => `<button type="button" class="voce" data-apri="teams" data-chiave="${esc(t.chiave)}">
             <span class="voce-nome"><b>${esc(t.nome)}</b>${tagFormato(t.formato)}</span>
-            <span class="voce-roster">${t.specie.slice(0, 6).map(x => sprite(x, 'mini')).join('')}</span>
+            <span class="voce-roster">${t.specie.slice(0, 6).map((x, i) => sprite(x, 'mini', true, t.shiny && t.shiny[i])).join('')}</span>
             <span class="voce-dati">${wl(t.match)}<span class="voce-perc">${pct(t.percMatch)}</span></span>
         </button>`;
 
@@ -762,7 +766,7 @@
     function schedaTeam(t) {
         const suoi = STATO.r.pokemon.filter(m => m.squadra === t.chiave);
         const ordine = [...suoi].sort((a, b) => b.koFatti - a.koFatti || b.portato - a.portato);
-        const roster = `<div class="scheda-roster">${t.specie.slice(0, 6).map(x => sprite(x, 'scheda-mini')).join('')}</div>`;
+        const roster = `<div class="scheda-roster">${t.specie.slice(0, 6).map((x, i) => sprite(x, 'scheda-mini', true, t.shiny && t.shiny[i])).join('')}</div>`;
         return `${testaScheda(t.nome, roster, chipPlayer(t.playerNome) + tagFormato(t.formato) + chipStagione() + chipVinte(t.stagioniVinte))}
             ${sezione('Results', tessereRisultati(t) + griglia([
                 tessera('Points', fmt(t.punti), 'from its matches'),
@@ -774,7 +778,7 @@
             ${sezione('KOs', tessereKo(t.ko))}
             ${ordine.length ? sezione('Roster', `<div class="scheda-lista">${ordine.map(m => `
                 <button type="button" class="voce" data-apri="pokemon" data-chiave="${esc(m.chiave)}">
-                    <span class="voce-nome">${sprite(m.specie, 'voce-sprite')}<b>${esc(m.specie)}</b></span>
+                    <span class="voce-nome">${sprite(m.specie, 'voce-sprite', true, m.shiny)}<b>${esc(m.specie)}</b></span>
                     <span class="voce-dati">${m.setConDati
                         ? `<span><b>${fmt(m.koFatti)}</b> KOs</span><span>used <b>${fmt(m.portato)}</b>/${fmt(m.setConDati)}</span>${m.quotaKo == null ? '' : `<span>${pct(m.quotaKo)} ${barra(m.quotaKo)}</span>`}`
                         : '<span class="nd">no KO data</span>'}</span>
@@ -787,7 +791,7 @@
         const chip = chipPlayer(m.playerNome)
             + `<button type="button" class="chip chip-bottone" data-apri="teams" data-chiave="${esc(m.squadra)}">${esc(m.team)}</button>`
             + tagFormato(m.formato) + chipStagione();
-        return `${testaScheda(m.specie, sprite(m.specie, 'scheda-grande'), chip)}
+        return `${testaScheda(m.specie, sprite(m.specie, 'scheda-grande', true, m.shiny), chip)}
             ${sezione('With its team', griglia([
                 tessera('Seasons won', trofei(m.stagioniVinte)),
                 tessera('Season MVP', mvp(m.mvpVinti), m.mvpVinti ? 'voted by the players' : 'voted by the players at the end of a season'),
