@@ -305,7 +305,9 @@
         const info = id => players[id]?.info || {};
         const rosterDi = (id, nomeTeam) => {
             const t = valori(players[id]?.teams).find(x => idDi(x?.nome) === idDi(nomeTeam));
-            return t ? { formato: t.categoria || '', specie: valori(t.pokemon).map(p => p && p.nome).filter(Boolean).map(specieDaNome) } : null;
+            // shiny: il cosmetico comprato (il segno sta nel team), uno per Pokémon, nello stesso ordine di `specie`
+            const pk = t ? valori(t.pokemon).filter(p => p && p.nome) : [];
+            return t ? { formato: t.categoria || '', specie: pk.map(p => specieDaNome(p.nome)), shiny: pk.map(p => !!p.shiny) } : null;
         };
         const squadra = (id, nome, formato) => {
             const chiave = `${id}::${nome}`;
@@ -313,7 +315,7 @@
                 const roster = rosterDi(id, nome);
                 squadre[chiave] = {
                     chiave, player: id, nome, formato: roster?.formato || formato,
-                    roster: (roster?.specie || []).map(s => ({ nome: s })),
+                    roster: (roster?.specie || []).map((s, i) => ({ nome: s, shiny: !!(roster.shiny && roster.shiny[i]) })),
                     ...nuovoRisultati(),
                     stagioni: new Set(), stagioniVinte: new Set(), sdVisti: new Set(), ultimoUso: '',
                     elenco: [],   // i suoi match in ordine di data: servono alle serie
@@ -484,7 +486,7 @@
         // ---------- Pokémon: anche quelli del team che non hanno dati di set ----------
         for (const t of Object.values(squadre)) {
             const chiavi = chiaviPokemon(t.roster.map(r => r.nome));
-            t.roster.forEach((r, i) => { mostro(t, chiavi[i], r.nome); });
+            t.roster.forEach((r, i) => { mostro(t, chiavi[i], r.nome).shiny = !!r.shiny; });
         }
         // KO totali dei team (per la quota di KO di ogni Pokémon): somma dei KO attribuiti
         const koAttribuitiTeam = {};
@@ -538,6 +540,7 @@
             stileCard: info(t.player).stileCard || '',      // la cornice del suo allenatore (stile-card.css)
             nome: t.nome, formato: t.formato,
             specie: t.roster.map(r => r.nome),
+            shiny: t.roster.map(r => !!r.shiny),
             stagioniGiocate: t.stagioni.size,
             stagioniVinte: t.stagioniVinte.size,
             showdown: t.showdown, match: t.match, set: t.set,
@@ -559,7 +562,7 @@
                 colore: info(m.player).color || '',
                 stileCard: info(m.player).stileCard || '',      // la cornice del suo allenatore (stile-card.css)
                 team: m.team, formato: m.formato,
-                specie: m.specie, specieId: m.specieId,
+                specie: m.specie, specieId: m.specieId, shiny: !!m.shiny,
                 stagioniVinte: t ? t.stagioniVinte : 0,
                 stagioniGiocate: t ? t.stagioniGiocate : 0,
                 // a differenza dei due numeri qui sopra (del team), contano solo le stagioni in cui è sceso in campo
