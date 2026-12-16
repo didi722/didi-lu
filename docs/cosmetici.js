@@ -347,6 +347,11 @@
         return c && c.tipo === tipo ? c.id : '';
     }
 
+    /** Quanto si incassa a venderlo: la metà di quello che costa (le voci costano multipli di 50: sempre intero) */
+    const prezzoVendita = c => Math.floor(((c && c.prezzo) || 0) / 2);
+    /** Si può vendere? Le voci del catalogo comprate (aure, effetti del nome e del palco, sfondi, cornici, sfondi del Box, entrate). Avatar, colori e canzoni si rilasciano; lo shiny si toglie e si rimette. */
+    const vendibile = c => !!c && !FAMIGLIE.includes(c.tipo) && c.tipo !== 'shiny' && c.prezzo > 0;
+
     /** Il motivo dello sfondo è a pagamento e chi guarda non lo possiede? */
     function motivoBloccato(motivo, contesto) {
         const c = CATALOGO.find(x => x.tipo === 'sfondo' && x.motivo === motivo);
@@ -531,5 +536,5 @@
         return { set, amichevoli, badge, stagione, mvp, totale: set + amichevoli + badge + stagione + mvp };
     }
 
-    return { inizialeDi, PREMI, PREZZI, LIMITI, FASCE_SHINY, CATALOGO, TIPI, FAMIGLIE, COLORI_FIRMA, COLORE_DEFAULT, GRUPPI_COLORI, raggruppaColori, famigliaColore, perId, valido, possiede, possedutiDa, motivoBloccato, disponibilita, stagioniEdizioni, idAvatar, idColore, coloreDaId, idCanzone, eDiDefault, idCorrente, possedutiDiTipo, prezzoAcquisto, prezzoPer, stimaStagione, compagnoDelBox, compagnoShiny, fasciaShiny, prezzoShiny, fasceShiny, idSpecie, testoConShiny, senzaShinyAbusivi, AVATAR_MAX, AVATAR_MANCANTI };
+    return { inizialeDi, PREMI, PREZZI, LIMITI, FASCE_SHINY, CATALOGO, TIPI, FAMIGLIE, COLORI_FIRMA, COLORE_DEFAULT, GRUPPI_COLORI, raggruppaColori, famigliaColore, perId, valido, possiede, possedutiDa, motivoBloccato, prezzoVendita, vendibile, disponibilita, stagioniEdizioni, idAvatar, idColore, coloreDaId, idCanzone, eDiDefault, idCorrente, possedutiDiTipo, prezzoAcquisto, prezzoPer, stimaStagione, compagnoDelBox, compagnoShiny, fasciaShiny, prezzoShiny, fasceShiny, idSpecie, testoConShiny, senzaShinyAbusivi, AVATAR_MAX, AVATAR_MANCANTI };
 });

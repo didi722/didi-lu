@@ -119,6 +119,8 @@
 .ng-guida b{font-weight:800}
 .ng-bottone{padding:7px 12px 5px;background:#fff;color:#000;border:3px solid #000;box-shadow:3px 3px 0 #000;font:900 .76rem 'Josefin Sans',sans-serif;letter-spacing:.05em;text-transform:uppercase;cursor:pointer;white-space:nowrap}
 .ng-bottone.ng-compra{background:#47ea6a}
+.ng-azioni{display:flex;flex-direction:column;align-items:stretch;gap:6px}
+.ng-bottone.ng-vendi{background:#ffd966;font-size:.68rem;padding:5px 10px 3px}
 .ng-bottone:disabled{opacity:.45;cursor:default;box-shadow:none}
 .ng-movimenti{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:3px;font:600 .76rem 'Montserrat',sans-serif}
 .ng-movimenti li{display:flex;justify-content:space-between;gap:10px}
@@ -219,8 +221,11 @@
         const bottone = mio
             ? (c.campo ? `<button type="button" class="ng-bottone" data-ng="equipa" data-id="${esc(c.id)}" data-attivo="${attivo ? '0' : '1'}"${s.occupato ? ' disabled' : ''}>${attivo ? 'Take off' : 'Put on'}</button>` : '<span class="ng-bottone" style="opacity:.6;box-shadow:none">Owned</span>')
             : `<button type="button" class="ng-bottone ng-compra" data-ng="compra" data-id="${esc(c.id)}"${s.occupato || saldo < c.prezzo || disp !== 'si' ? ' disabled' : ''}>${disp === 'si' ? `${c.prezzo} 🪙` : disp === 'presto' ? 'Soon' : 'Ended'}</button>`;
+        // una voce comprata si può rivendere a metà prezzo (non quella che si usava già da prima del negozio: non è stata pagata)
+        const vendi = mio && Cosmetici.vendibile(c) && !!(s.posseduti || {})[c.id]
+            ? `<button type="button" class="ng-bottone ng-vendi" data-ng="vendi" data-id="${esc(c.id)}"${s.occupato ? ' disabled' : ''}>Sell · ${Cosmetici.prezzoVendita(c)} 🪙</button>` : '';
         const nota = mio ? (c.campo ? (attivo ? 'On now' : 'Yours') : 'Yours: pick it in Customize on your page') : c.tipo === 'shiny' ? esc(c.descr) : '';
-        return `<li class="ng-voce${mio ? ' ng-mio' : ''}${s.provando === c.id ? ' ng-prova' : ''}" data-tipo="${esc(c.tipo)}" data-id="${esc(c.id)}" data-ng="prova" title="${['card', 'boxsfondo', 'entrata'].includes(c.tipo) ? 'Preview' : 'Tap to see it on your page'}">${anteprima(c, (s.anteprime || {})[c.id], info.color)}<span><b>${esc(c.nome)}</b>${nota ? `<small>${nota}</small>` : ''}</span>${bottone}</li>`;
+        return `<li class="ng-voce${mio ? ' ng-mio' : ''}${s.provando === c.id ? ' ng-prova' : ''}" data-tipo="${esc(c.tipo)}" data-id="${esc(c.id)}" data-ng="prova" title="${['card', 'boxsfondo', 'entrata'].includes(c.tipo) ? 'Preview' : 'Tap to see it on your page'}">${anteprima(c, (s.anteprime || {})[c.id], info.color)}<span><b>${esc(c.nome)}</b>${nota ? `<small>${nota}</small>` : ''}</span>${vendi ? `<span class="ng-azioni">${bottone}${vendi}</span>` : bottone}</li>`;
     }
 
     /**
@@ -304,7 +309,7 @@
 
     // ---------------------------------------------------------------- nel browser
     const FRASI = {
-        owned: 'You already have it.', poor: 'Not enough coins.', unknown: "That item doesn't exist.", 'not-owned': "You don't have it yet.", 'no-profile': "Your trainer profile wasn't found.",
+        owned: 'You already have it.', 'not-sellable': "That one can't be sold.", poor: 'Not enough coins.', unknown: "That item doesn't exist.", 'not-owned': "You don't have it yet.", 'no-profile': "Your trainer profile wasn't found.",
         taken: 'Someone else already has it: every avatar, colour and song belongs to one trainer only.', same: 'It is already the one you are wearing.', limit: 'You already have the most you can have: release one of yours to get this.', worn: "You are wearing it: wear another one first, then release this.", already: 'It is already shiny.', busy: 'Another purchase of this Pokémon is still going through: try again in a moment.', 'cannot-apply': "Couldn't update this team's text, so nothing was charged.", 'box-companion': 'Your companion comes from your Box, so it is shiny or not like that Pokémon: make it shiny in the Pokémon tab. The shiny companion is for a Pokémon picked from the list.', 'not-shiny': 'It is not shiny.', 'not-yet': 'This limited edition is not on sale yet: it arrives with the next season.', ended: 'This limited edition has ended: it can no longer be bought.'
     };
     const frase = motivo => FRASI[motivo] || "Couldn't do that.";

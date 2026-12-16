@@ -428,6 +428,25 @@
         animaEntrate(document, '.shop-grande .ev-palco[data-entrata]');      // l'entrata in grande, nella finestra della conferma
     }
 
+    /** Vendere un cosmetico comprato: la metà del prezzo; se lo si porta, si toglie */
+    function chiediVendita(c) {
+        if (!c || !C.vendibile(c) || !S.posseduti[c.id]) return;
+        const incasso = C.prezzoVendita(c);
+        const grande = `<div class="ng-voce shop-grande" data-tipo="${esc(c.tipo)}" data-id="${esc(c.id)}">${N.anteprima(c, S.anteprime[c.id], S.info.color)}</div>`;
+        const indossato = c.campo ? S.info[c.campo] === c.id : (c.tipo === 'sfondo' && S.pagina && S.pagina.sfondo && S.pagina.sfondo.motivo === c.motivo);
+        finestra(`${grande}<b>${esc(c.nome)}</b><p>Sell it for ${incasso} 🪙? That is half of the ${c.prezzo} 🪙 it costs.${indossato ? ' You are wearing it now: it will be taken off.' : ''}</p><p>If you want it back later you will pay the full ${c.prezzo} 🪙 again.</p>`
+            + `<div class="shop-conferma-azioni"><button type="button" class="ng-bottone" data-x="annulla">Cancel</button><button type="button" class="ng-bottone ng-vendi" data-x="ok">Yes, sell · ${incasso} 🪙</button></div>`, (e, velo, togli) => {
+            if (!(e.target.dataset && e.target.dataset.x === 'ok') || e.target.disabled) return;
+            togli();
+            operazione(() => N.chiama(window, 'vendiCosmetico', { id: c.id }), async r => {
+                msg(r.ok ? `${c.nome} sold for ${r.incassato} 🪙.` : N.frase(r.motivo), !r.ok);
+                if (r.ok) { S.prova = {}; S.provando = ''; }
+                await leggi(); mostraSaldo(); aggiornaAnteprima();
+            });
+        });
+        animaEntrate(document, '.shop-grande .ev-palco[data-entrata]');
+    }
+
     /** Lasciare andare uno di quelli che si hanno */
     function chiediRilascio({ tipo, id, nome, immagine, colore }) {
         const f = N.frasiRilascio({ tipo, nome });
@@ -511,6 +530,7 @@
         const ng = b.dataset.ng;
         if (ng === 'prova') return provaVoce(b.dataset.id);
         if (ng === 'compra') return chiediCatalogo(C.perId(b.dataset.id));
+        if (ng === 'vendi') return chiediVendita(C.perId(b.dataset.id));
         if (ng === 'equipa') {
             return operazione(() => N.chiama(window, 'equipaCosmetico', { id: b.dataset.id, attivo: b.dataset.attivo !== '0' }), async r => {
                 msg(r.ok ? 'Done.' : N.frase(r.motivo), !r.ok);
