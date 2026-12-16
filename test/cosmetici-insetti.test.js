@@ -74,8 +74,12 @@ test('cornici Legno, Bambù e Ragnatela: quattro lati con la fibra nel verso giu
     assert.match(blocco('card-legno'), /radial-gradient\(ellipse 11px 2\.6px/);
     assert.match(blocco('card-bambu'), /repeating-linear-gradient\(90deg, transparent 0 52px/);
     assert.match(blocco('card-bambu'), /repeating-linear-gradient\(180deg, transparent 0 63px/);
-    // ragnatela: ragno e due tele in SVG, la cornice di seta
+    // ragnatela: due tele in SVG, livelli dello sfondo (ci sono anche sulle card che non hanno una decorazione), sfumate verso il centro; niente ragno
     const web = blocco('card-ragnatela');
-    assert.equal((web.match(/data:image\/svg\+xml/g) || []).length, 3, 'ragno e due tele');
-    assert.match(web, /--sc-deco-dim: 26px 46px, 92px 92px, 92px 92px;/);
+    assert.equal((web.match(/data:image\/svg\+xml/g) || []).length, 2, 'due tele');
+    assert.match(web, /--sc-dim: 100px 100px, 100px 100px, 100% 100%, var\(--sc-pallini-dim\);/);
+    assert.match(web, /--sc-pos: 0 0, 100% 100%, 0 0, 0 0;/);
+    assert.doesNotMatch(web, /--sc-deco/);
+    assert.match(decodeURIComponent(web.match(/data:image\/svg\+xml,([^"]+)"/)[1]), /<radialGradient id='g'[^>]*r='100'[\s\S]*stop-opacity='0'/, 'la maschera sfuma verso il centro');
+    assert.match(css, /background-position: var\(--sc-pos, 0 0\);/);
 });
