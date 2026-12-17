@@ -1234,6 +1234,7 @@ function Battle()
 
 
 
+
 onResize=function(){
 var width=$(window).width();
 if(width<950||_this.hardcoreMode){
@@ -1252,7 +1253,7 @@ var scale=width/640;
 
 (_this$scene$$frame5=_this.scene.$frame)==null||_this$scene$$frame5.css('margin-bottom','0');
 }
-};this.id=options.id||'';if(options.$frame&&options.$logFrame){this.scene=new BattleScene(this,options.$frame,options.$logFrame);}else if(!options.$frame&&!options.$logFrame){this.scene=new BattleSceneStub();}else{throw new Error("You must specify $frame and $logFrame simultaneously");}this.paused=!!options.paused;this.started=!this.paused;this.debug=!!options.debug;if(typeof options.log==='string')options.log=options.log.split('\n');this.stepQueue=options.log||[];this.subscription=options.subscription||null;this.autoresize=!!options.autoresize;this.p1=new Side(this,0);this.p2=new Side(this,1);this.sides=[this.p1,this.p2];this.p2.foe=this.p1;this.p1.foe=this.p2;this.nearSide=this.mySide=this.p1;this.farSide=this.p2;this.resetStep();if(this.autoresize){window.addEventListener('resize',this.onResize);this.onResize();}}var _proto3=Battle.prototype;_proto3.
+};this.id=options.id||'';if(options.$frame&&options.$logFrame){this.scene=new BattleScene(this,options.$frame,options.$logFrame);}else if(!options.$frame&&!options.$logFrame){this.scene=new BattleSceneStub();}else{throw new Error("You must specify $frame and $logFrame simultaneously");}this.paused=!!options.paused;this.started=!this.paused;this.isReplay=!!options.isReplay;this.debug=!!options.debug;if(typeof options.log==='string')options.log=options.log.split('\n');this.stepQueue=options.log||[];this.subscription=options.subscription||null;this.autoresize=!!options.autoresize;this.p1=new Side(this,0);this.p2=new Side(this,1);this.sides=[this.p1,this.p2];this.p2.foe=this.p1;this.p1.foe=this.p2;this.nearSide=this.mySide=this.p1;this.farSide=this.p2;this.resetStep();if(this.autoresize){window.addEventListener('resize',this.onResize);this.onResize();}}var _proto3=Battle.prototype;_proto3.
 
 subscribe=function subscribe(listener){
 this.subscription=listener;
@@ -4032,7 +4033,7 @@ do{
 this.waitForAnimations=true;
 if(this.currentStep>=this.stepQueue.length){var _this$subscription1;
 this.atQueueEnd=true;
-if(!this.ended&&this.isReplay)this.prematureEnd();
+if(!this.ended&&this.isReplay&&this.stepQueue.length)this.prematureEnd();
 this.stopSeeking();
 if(this.ended){
 this.scene.updateBgm();
