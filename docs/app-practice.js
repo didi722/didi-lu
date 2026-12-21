@@ -66,6 +66,24 @@
 
     /** Dove porta un team contro la CPU */
     const indirizzoTeam = id => 'battle.html?cpu=1&team=' + encodeURIComponent(id);
+    /** Dove porta un formato fantapokémon della lega contro la CPU (il fantateam si compone nella lobby: non serve un team) */
+    const indirizzoFanta = nome => 'battle.html?cpu=1&fanta=' + encodeURIComponent(nome);
+
+    /**
+     * I formati della lega che si giocano senza un team: i Random Battle (li dà Showdown) e i fantapokémon (il fantateam si compone nella lobby). `regolamenti` = il nodo del database;
+     * `random` e `fanta` sono i moduli FormatoRandom e FantaPokemon. → [{ nome, random: <id del simulatore> } | { nome, fanta: true }] in ordine alfabetico.
+     */
+    function formatiSenzaTeam(regolamenti, random, fanta) {
+        const fuori = [];
+        for (const r of Object.values(regolamenti || {})) {
+            const nome = String((r && r.categoria) || '').trim();
+            if (!nome) continue;
+            if (fanta && fanta.eFanta(r)) fuori.push({ nome, fanta: true });
+            else if (random && random.eRandom(r)) fuori.push({ nome, random: random.descrivi(r).id });
+        }
+        return fuori.sort((a, b) => a.nome.localeCompare(b.nome));
+    }
+
     /** Dove porta un Random Battle contro la CPU (`formato`: una voce di FormatoRandom.FORMATI) */
     const indirizzoRandom = formato => 'battle.html?cpu=1&random=' + encodeURIComponent(formato.id) + '&nome=' + encodeURIComponent(formato.nome);
     /** Dove si riprende uno showdown (come linkBattaglia di sfide.js) */
@@ -251,7 +269,7 @@
      * Contro la CPU: i team (con `dex(specie)` per gli sprite), poi i Random Battle. `random`: le voci di FormatoRandom.FORMATI.
      * Senza team lo dice e rimanda al Box.
      */
-    function htmlCpu({ team, random, dex } = {}) {
+    function htmlCpu({ team, random, formati, dex } = {}) {
         const carte = (team || []).map((t, i) => `<button type="button" class="pr-carta" data-team="${esc(t.id)}" style="--c:${COLORI_TEAM[i % 6]}" data-suono="ok">
                 <b class="pr-nome">${esc(t.nome)}</b>${t.formato ? `<span class="pr-tag">${esc(t.formato)}</span>` : ''}
                 <span class="pr-mini-riga">${mini(t.specie, dex, t.shiny)}</span>
@@ -259,9 +277,13 @@
         const vuoto = !(team || []).length
             ? '<p class="pr-vuoto">You have no teams yet. <a href="box.html">Build one in the Box</a>, or try a Random Battle.</p>' : '';
         const casuali = (random || []).map(f => `<button type="button" class="pr-chip" data-random="${esc(f.id)}" data-nome="${esc(f.nome)}" data-suono="ok">${esc(f.nome)}</button>`).join('');
+        const lega = (formati || []).map(f => f.fanta
+            ? `<button type="button" class="pr-chip" data-fanta="${esc(f.nome)}" data-suono="ok">${esc(f.nome)}</button>`
+            : `<button type="button" class="pr-chip" data-lega-random="${esc(f.random)}" data-nome="${esc(f.nome)}" data-suono="ok">${esc(f.nome)}</button>`).join('');
         return `<div class="pr-vista">${testa('VS CPU', 'Pick a team')}
             <div class="pr-corpo">
                 ${vuoto}<div class="pr-griglia">${carte}</div>
+                ${lega ? `<h3 class="pr-titolo">League formats <small>no team needed</small></h3><div class="pr-chips">${lega}</div>` : ''}
                 ${casuali ? `<h3 class="pr-titolo">Random battles <small>no team needed</small></h3><div class="pr-chips">${casuali}</div>` : ''}
             </div></div>`;
     }
@@ -317,7 +339,7 @@
             if (!stato.utente) { metti(htmlAccedi()); return; }
             if (stato.vista === 'cpu') {
                 if (!stato.team) { metti(htmlCarico()); return; }
-                metti(htmlCpu({ team: stato.team, random: win.FormatoRandom ? win.FormatoRandom.FORMATI : [], dex }));
+                metti(htmlCpu({ team: stato.team, random: win.FormatoRandom ? win.FormatoRandom.FORMATI : [], formati: stato.formati, dex }));
             } else if (stato.vista === 'amichevole') {
                 if (!stato.giocatori) { metti(htmlCarico()); return; }
                 metti(htmlAmichevole({ giocatori: stato.giocatori }));
@@ -388,6 +410,8 @@
             try {
                 if (vista === 'cpu' && stato.io && !stato.team) {
                     stato.team = elencoTeam((await db().ref('players/' + stato.io + '/teams').once('value')).val());
+                    // i formati della lega che non vogliono un team (Random e fantapokémon): se non si leggono, restano i Random di Showdown
+                    try { stato.formati = formatiSenzaTeam((await db().ref('regolamenti').once('value')).val(), win.FormatoRandom, win.FantaPokemon); } catch (e) { stato.formati = []; }
                     if (stato.vista === 'cpu') disegna();
                 } else if (vista === 'amichevole' && !stato.giocatori) {
                     if (!stato.players) stato.players = (await db().ref('players').once('value')).val() || {};
@@ -403,7 +427,7 @@
         };
 
         pagina.addEventListener('click', async e => {
-            const el = e.target.closest ? e.target.closest('[data-vista],[data-team],[data-random],[data-sfida],[data-sfida-ranked],[data-risposta],[data-accedi]') : null;
+            const el = e.target.closest ? e.target.closest('[data-vista],[data-team],[data-random],[data-fanta],[data-lega-random],[data-sfida],[data-sfida-ranked],[data-risposta],[data-accedi]') : null;
             if (!el) return;
             if (el.dataset.vista) {
                 if (el.dataset.stagione != null) stato.stagione = el.dataset.stagione || null;
@@ -416,6 +440,8 @@
                 if (f) win.location.href = indirizzoRandom(f);
                 return;
             }
+            if (el.dataset.fanta) { win.location.href = indirizzoFanta(el.dataset.fanta); return; }
+            if (el.dataset.legaRandom) { win.location.href = indirizzoRandom({ id: el.dataset.legaRandom, nome: el.dataset.nome || '' }); return; }
             if (el.dataset.sfida) { if (win.Amichevoli) win.Amichevoli.apri(el.dataset.sfida); return; }
             if (el.dataset.sfidaRanked) { if (win.Sfide) win.Sfide.apriSfida(el.dataset.sfidaRanked, el.dataset.stagione); return; }
             if (el.dataset.risposta) {
@@ -430,7 +456,7 @@
         if (win.firebase && win.firebase.apps && win.firebase.apps.length) {
             win.firebase.auth().onAuthStateChanged(async user => {
                 staccaAscolti();
-                stato.team = null; stato.giocatori = null; stato.ranked = null; stato.stagioni = null; stato.players = null; stato.stagione = null;
+                stato.team = null; stato.formati = null; stato.giocatori = null; stato.ranked = null; stato.stagioni = null; stato.players = null; stato.stagione = null;
                 const r = user && C ? await C.leggiGiocatore(win, user) : null;
                 stato.utente = !!(r && r.giocatore);
                 stato.io = stato.utente ? r.giocatore.id : null;
@@ -444,7 +470,7 @@
     }
 
     return {
-        VISTE, LOCANDINE, elencoTeam, elencoGiocatori, indirizzoTeam, indirizzoRandom, indirizzoShowdown, indirizzoStagione, immaginiDi,
+        VISTE, LOCANDINE, elencoTeam, elencoGiocatori, indirizzoTeam, indirizzoRandom, indirizzoFanta, formatiSenzaTeam, indirizzoShowdown, indirizzoStagione, immaginiDi,
         normalizzaInfo, stagioniInCorso, riepilogoRanked, dafare, sottoRanked,
         htmlHome, htmlRankedStagione, htmlRankedScelta, htmlRankedVuoto, htmlSchedaRanked, htmlFormati, htmlCpu, htmlAmichevole, htmlAccedi, avvia
     };

@@ -266,3 +266,29 @@ test('Play: la scelta (le tre locandine) si disegna una volta sola quando i dati
     assert.match(src, /if \(stato\.io && !stato\.ranked\) \{ metti\(htmlCarico\(\)\); return; \}/);
     assert.doesNotMatch(src.slice(src.indexOf('const disegna = () => {'), src.indexOf('const staccaAscolti')), /pagina\.innerHTML = /);
 });
+
+test('VS CPU: i formati della lega senza team (fantapokémon e Random) si giocano dall\'app, senza un team', () => {
+    const FR = require('../docs/formato-random.js');
+    const FP = require('../docs/fantapokemon.js');
+    const regolamenti = {
+        a: { categoria: 'XMAS Fantapokémon', strutturaSito: 'fanta', fanta: {} },
+        b: { categoria: 'OU', strutturaSito: 'custom' },
+        c: { categoria: 'Random Doubles lega', strutturaSito: 'random', randomFormato: 'gen9randomdoublesbattle' },
+        d: { categoria: '' }
+    };
+    const f = P.formatiSenzaTeam(regolamenti, FR, FP);
+    assert.deepEqual(f.map(x => x.nome), ['Random Doubles lega', 'XMAS Fantapokémon'].sort((a, b) => a.localeCompare(b)));
+    assert.equal(f.find(x => x.nome === 'XMAS Fantapokémon').fanta, true);
+    assert.ok(f.find(x => x.nome === 'Random Doubles lega').random, 'un id del simulatore');
+    assert.deepEqual(P.formatiSenzaTeam(null, FR, FP), []);
+    assert.equal(P.indirizzoFanta('XMAS Fantapokémon'), 'battle.html?cpu=1&fanta=XMAS%20Fantapok%C3%A9mon');
+    const h = P.htmlCpu({ team: [], random: [], formati: f, dex: () => '' });
+    assert.match(h, /League formats <small>no team needed<\/small>/);
+    assert.match(h, /data-fanta="XMAS Fantapokémon"/);
+    assert.match(h, /data-lega-random="[^"]+" data-nome="Random Doubles lega"/);
+    assert.doesNotMatch(P.htmlCpu({ team: [], random: [], formati: [], dex: () => '' }), /League formats/);
+    const js = fs.readFileSync(path.join(__dirname, '..', 'docs', 'app-practice.js'), 'utf8');
+    assert.match(js, /if \(el\.dataset\.fanta\) \{ win\.location\.href = indirizzoFanta\(el\.dataset\.fanta\); return; \}/);
+    const html = fs.readFileSync(path.join(__dirname, '..', 'docs', 'practice.html'), 'utf8');
+    assert.ok(html.indexOf('formato-random.js') < html.indexOf('fantapokemon.js'), 'fantapokemon.js dopo formato-random.js');
+});
