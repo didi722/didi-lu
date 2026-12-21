@@ -318,10 +318,10 @@ test('cornici ad anello: lo spessore è una variabile (6px di base); le cornici 
     }
 });
 
-test('Hall of Fame, record: solo il primo ha il colore dell\'allenatore; gli altri hanno lo sfondo neutro della card (non più il colore sbiadito)', () => {
+test('Hall of Fame, record: ogni riga ha il colore pieno del suo allenatore (niente colore sbiadito né sfondo neutro per chi non è primo)', () => {
     const css = docs('style-palmares.css');
     const voce = css.match(/\n\.hof-voce \{([^}]*)\}/)[1];
-    assert.match(voce, /background: var\(--nb-carta, #fff\);/);
+    assert.match(voce, /background: var\(--c, #d9dde6\);/);
     assert.doesNotMatch(voce, /color-mix/);
     assert.match(css, /\.hof-primo \{ background: var\(--c, #ffbd44\);/);
 });
