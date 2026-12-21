@@ -68,20 +68,15 @@ test('Hall of Fame, stagioni: la card ha la cornice di chi ha vinto (o di chi gu
 // ---------------------------------------------------------------- Hall of Fame: record e Match of the week
 const voce = (o) => ({ nome: 'X', sotto: '', valore: '1', specie: '', colore: '#fff', avatar: '', link: '', quando: '', ...o });
 
-test('Hall of Fame, record: la cornice sulle righe degli allenatori, dei loro team e dei loro Pokémon', () => {
+test('Hall of Fame, record: nessuna cornice dell\'allenatore sulle righe (stanno solo sulle card delle stagioni)', () => {
     const lista = [
         { id: 'a', gruppo: 'Trainers', titolo: 'T', nota: '', voci: [voce({ nome: 'Ada', avatar: 'a.png', idGiocatore: 'ada' })] },
         { id: 'b', gruppo: 'Teams', titolo: 'U', nota: '', voci: [voce({ nome: 'Team Uno', sotto: 'Ada', idGiocatore: 'ada' })] },
         { id: 'c', gruppo: 'Pokémon', titolo: 'V', nota: '', voci: [voce({ nome: 'Garchomp', specie: 'Garchomp', sotto: 'Team Uno · Ada', idGiocatore: 'ada' })] }
     ];
     const h = H.htmlRecords(lista, { gif: s => `${s}.gif`, giocatori: { ada: { avatar: 'a.png', stileCard: 'card-circuito' } } });
-    assert.equal(conta(h, /<li class="hof-voce hof-primo" data-stile-card="card-circuito"/g), 3, 'allenatore, team e Pokémon');
-    assert.match(h, /data-stile-card="card-circuito" style="--c:#fff"><span class="hof-pos">1<\/span><span class="ms-med" data-pkm="Garchomp"/, 'anche la riga del Pokémon');
-    // un valore scritto a mano nel database non arriva nella pagina; senza idGiocatore (dati vecchi) si cerca per nome
-    assert.doesNotMatch(H.htmlRecords(lista, { giocatori: { ada: { stileCard: CATTIVO } } }), /data-stile-card/);
-    assert.equal(conta(H.htmlRecords([lista[0]], { giocatori: { ada: { stileCard: 'card-oro' } } }).replace(/idGiocatore/g, ''), /data-stile-card="card-oro"/g), 1);
-    const vecchio = [{ id: 'a', gruppo: 'Trainers', titolo: 'T', voci: [{ ...voce({ nome: 'Ada' }) }] }];
-    assert.match(H.htmlRecords(vecchio, { giocatori: { ada: { stileCard: 'card-oro' } } }), /<li class="hof-voce hof-primo" data-stile-card="card-oro"/);
+    assert.equal(conta(h, /<li class="hof-voce hof-primo" style="--c:#fff">/g), 3, 'allenatore, team e Pokémon');
+    assert.doesNotMatch(h, /data-stile-card/);
 });
 
 test('Hall of Fame, record dai dati veri: ogni voce dice di chi è la scheda (idGiocatore): l\'allenatore, o il proprietario del team e del Pokémon', () => {
@@ -177,11 +172,11 @@ test('stile-card.css: le card che hanno già ::before (la linguetta dello stato)
     assert.match(css, /:root \.rs-righe \{ gap: calc\(18 \* var\(--rs-u, 1\)\); \}/);
 });
 
-test('Pokémon: le card di Stats e quelle MVP / Dream Team della Hall of Fame portano la cornice del loro allenatore; mai nel Box né nel riepilogo', () => {
+test('Pokémon: le card di Stats portano la cornice del loro allenatore; non quelle MVP / Dream Team della Hall of Fame, né il Box e il riepilogo', () => {
     const giocatori = { ada: { color: '#aa00cc', stileCard: 'card-oro' }, bea: { color: '#000', stileCard: CATTIVO } };
     const h = H.htmlStagioni([{ stagione: 's1', nome: 'S1', data: '', mvp: [{ specie: 'Mew', player: 'Ada', team: 'T' }], dream: [{ specie: 'Mew', player: 'Ada', team: 'T', formato: 'OU' }, { specie: 'Eevee', player: 'Bea', team: 'U', formato: 'OU' }] }], { giocatori });
-    assert.equal(conta(h, /<li class="hof-membro" data-stile-card="card-oro"/g), 2, 'MVP e Dream Team di Ada; quello di Bea (valore non valido) no');
-    assert.equal(conta(h, /data-stile-card/g), 2);
+    assert.equal(conta(h, /<li class="hof-membro" style=/g), 3, 'MVP e Dream Team, senza cornice');
+    assert.equal(conta(h, /data-stile-card/g), 0, 'nella Hall of Fame la cornice sta solo sulle card delle stagioni');
     const rp = riepilogo('card-stelle');
     rp.mvp = { specie: 'Mew', team: 'T', player: 'Ada', colore: '#aa00cc', stileCard: 'card-stelle', voti: 3 };
     rp.squadra = [{ formato: 'OU', posto: 1, specie: 'Mew', team: 'T', player: 'Ada', colore: '#aa00cc', stileCard: 'card-stelle', koFatti: 1, set: 1 }];
@@ -321,4 +316,12 @@ test('cornici ad anello: lo spessore è una variabile (6px di base); le cornici 
         const b = css.match(new RegExp(`\\[data-stile-card="${n}"\\] \\{([^}]*)\\}`))[1];
         assert.doesNotMatch(b, /--sc-ring-w/, `${n}: la texture tiene i 6px`);
     }
+});
+
+test('Hall of Fame, record: solo il primo ha il colore dell\'allenatore; gli altri hanno lo sfondo neutro della card (non più il colore sbiadito)', () => {
+    const css = docs('style-palmares.css');
+    const voce = css.match(/\n\.hof-voce \{([^}]*)\}/)[1];
+    assert.match(voce, /background: var\(--nb-carta, #fff\);/);
+    assert.doesNotMatch(voce, /color-mix/);
+    assert.match(css, /\.hof-primo \{ background: var\(--c, #ffbd44\);/);
 });

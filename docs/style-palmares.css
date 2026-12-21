@@ -96,7 +96,7 @@ body.pg-palmares .hub-title-display { white-space: normal; overflow: visible; te
 .hof-record ol { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 9px; }
 .hof-voce {
     display: grid; grid-template-columns: 18px 44px minmax(0, auto) minmax(min-content, 1fr) auto; align-items: center; gap: 7px; padding: 7px 9px;
-    background: color-mix(in srgb, var(--c, #d9dde6) 38%, var(--nb-carta, #fff)); color: #000;
+    background: var(--nb-carta, #fff); color: #000;      /* solo il primo ha il colore dell'allenatore (.hof-primo) */
     border: 3px solid var(--nb-ink, #000); border-radius: var(--nb-raggio, 0px); box-shadow: var(--nb-sh-s, 3px 3px 0 #000);
     rotate: calc(var(--nb-rot, 1) * -.4deg);
 }
