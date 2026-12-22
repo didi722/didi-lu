@@ -234,14 +234,15 @@ test('cornici senza motivo proprio: tengono i pallini che la card ha già (e sol
     for (const id of ['card-puntini', 'card-righe', 'card-scacchi', 'card-pokeball']) { const i = css.indexOf(`[data-stile-card="${id}"] {`); assert.doesNotMatch(css.slice(i, css.indexOf('}', i)), /sc-pallini/, `${id} ha il suo motivo`); }
 });
 
-test('aura comprata: compare sugli avatar della card delle stagioni (home e Hall of Fame) e dei record, non nel Match of the week, solo se ben fatta', () => {
+test('aura comprata: compare sugli avatar della card delle stagioni (home e Hall of Fame), non nei record della Hall of Fame né nel Match of the week, solo se ben fatta', () => {
     const buona = { id: 'aura-oro', colore: '#ffcc33' };
     const h = M.html(set(), { giocatori: { ada: { avatar: 'a.png', aura: buona } } });
     assert.doesNotMatch(h, /data-aura/, 'nel Match of the week l\'aura non c\'è');
     const p = P.html([{ stagione: 's1', tipo: 'league', nome: 'S1', data: '2026-10-01', vincitore: 'Ada', stato: 'closed', icona: 'x.png' }], { ada: { name: 'Ada', color: '#aa00cc', avatar: 'a.png', aura: buona } });
     assert.match(p, /<span class="palm-avatar" data-aura="aura-oro" style="--pal-aura:#ffcc33"><img/);
     const r = H.htmlRecords([{ id: 'a', gruppo: 'Trainers', titolo: 'T', voci: [voce({ nome: 'Ada', avatar: 'a.png', idGiocatore: 'ada' })] }], { giocatori: { ada: { avatar: 'a.png', aura: buona } } });
-    assert.match(r, /<img class="ms-av" data-aura="aura-oro"/);
+    assert.match(r, /<img class="ms-av" src="a\.png"/);
+    assert.doesNotMatch(r, /data-aura/, 'nei record della Hall of Fame l\'aura non c\'è');
     const home = docs('index.html');
     assert.match(home, /<link rel="stylesheet" href="aura-avatar\.css">/);
     assert.match(home, /const auraComprata = id => \{ const c = window\.Cosmetici && id \? Cosmetici\.perId\(id\) : null; return c && c\.tipo === 'aura'/);
