@@ -1649,7 +1649,7 @@ function avviaParataFanta(squadra, partenze, dopoSfocatura) {
         try { if (document.documentElement.getAttribute('data-modo') !== 'fit') $('palco').scrollIntoView({ block: 'nearest' }); } catch (errore) { /* resta dov'è */ }
     };
     try {
-        if (!self.FantaParata || !squadra.length) return avvia();
+        if (inApp() || !self.FantaParata || !squadra.length) return avvia();       // nell'app niente parata: dalla lobby si passa subito alla partita
         const rettangolo = e => { const r = e.getBoundingClientRect(); return { left: r.left, top: r.top, width: r.width, height: r.height }; };
         const palco = () => rettangolo($('palco'));
         // In primo piano al centro dello schermo della PARTITA, dove sarà quando la lobby sparirà: si misura provando il layout della partita e rimettendo subito quello della lobby

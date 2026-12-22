@@ -274,9 +274,9 @@
                 <b class="pr-nome">${esc(t.nome)}</b>${t.formato ? `<span class="pr-tag">${esc(t.formato)}</span>` : ''}
                 <span class="pr-mini-riga">${mini(t.specie, dex, t.shiny)}</span>
             </button>`).join('');
+        // (i Random Battle generici di Showdown non ci sono più: restano i formati della lega, anche senza team, qui sotto)
         const vuoto = !(team || []).length
-            ? '<p class="pr-vuoto">You have no teams yet. <a href="box.html">Build one in the Box</a>, or try a Random Battle.</p>' : '';
-        const casuali = (random || []).map(f => `<button type="button" class="pr-chip" data-random="${esc(f.id)}" data-nome="${esc(f.nome)}" data-suono="ok">${esc(f.nome)}</button>`).join('');
+            ? `<p class="pr-vuoto">You have no teams yet. <a href="box.html">Build one in the Box</a>${(formati || []).length ? ', or play a league format below' : ''}.</p>` : '';
         const lega = (formati || []).map(f => f.fanta
             ? `<button type="button" class="pr-chip" data-fanta="${esc(f.nome)}" data-suono="ok">${esc(f.nome)}</button>`
             : `<button type="button" class="pr-chip" data-lega-random="${esc(f.random)}" data-nome="${esc(f.nome)}" data-suono="ok">${esc(f.nome)}</button>`).join('');
@@ -284,7 +284,6 @@
             <div class="pr-corpo">
                 ${vuoto}<div class="pr-griglia">${carte}</div>
                 ${lega ? `<h3 class="pr-titolo">League formats <small>no team needed</small></h3><div class="pr-chips">${lega}</div>` : ''}
-                ${casuali ? `<h3 class="pr-titolo">Random battles <small>no team needed</small></h3><div class="pr-chips">${casuali}</div>` : ''}
             </div></div>`;
     }
 

@@ -293,3 +293,14 @@ test('la campanella: le amichevoli in corso hanno il tasto Close (con conferma);
     assert.match(ui, /async function annullaProntoFanta\(\) \{[\s\S]*?prontoPartita'\)\(\{ id: online\.id, pronto: false \}\)[\s\S]*?httpsCallable\('fantaPartita'\)\(\{ id: online\.id \}\)[\s\S]*?online\.fantaFine = /);
     assert.match(ui, /const timerAttivo = !!online\.fanta\.timer && !online\.pronti\[mioLato\] && !online\.invioLobby;/);
 });
+
+test('app: niente parata dei Pokémon prima della partita (come l\'intro VS, che nell\'app non c\'è); la lobby del fantateam ha il suo foglio compatto', () => {
+    const fs = require('node:fs'), path = require('node:path');
+    const ui = fs.readFileSync(path.join(__dirname, '..', 'docs', 'battle-ui.js'), 'utf8');
+    assert.match(ui, /if \(inApp\(\) \|\| !self\.FantaParata \|\| !squadra\.length\) return avvia\(\);/);
+    assert.match(ui, /if \(!self\.BattleIntro \|\| \(!config && !contesto\) \|\| inApp\(\)\) \{ togliCopertura\(\); return; \}/, 'l\'intro VS non parte nell\'app');
+    const css = fs.readFileSync(path.join(__dirname, '..', 'docs', 'app-battaglia.css'), 'utf8');
+    assert.match(css, /html\.app body\.lobby-fanta \.lobby-sotto \{ display: none; \}/, 'via la frase sotto al titolo');
+    assert.match(css, /html\.app body\.lobby-fanta \.fanta-fascia \{\s*display: grid; grid-template-columns: 112px minmax\(0, 1fr\);/, 'una fascia per riga: etichetta a sinistra, GIF di seguito');
+    assert.match(css, /html\.app body\.lobby-fanta \.fanta-gif \{ width: 46px; height: 46px;/);
+});
