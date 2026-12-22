@@ -187,17 +187,18 @@ test('htmlRankedScelta / htmlRankedVuoto: più stagioni in corso = una locandina
     assert.match(P.htmlRankedVuoto(), /No season is in progress right now[\s\S]*<a href="index\.html">See the seasons<\/a>/);
 });
 
-test('htmlCpu: i team come carte con le specie, i Random Battle come chip; senza team lo dice e rimanda al Box', () => {
+test('htmlCpu: i team come carte con le specie; i Random Battle generici di Showdown non ci sono (solo i formati della lega); senza team lo dice e rimanda al Box', () => {
     const team = [{ id: 't1', nome: 'Il mio <OU>', formato: 'OU', specie: ['Garchomp', 'Rotom'] }];
     const h = P.htmlCpu({ team, random: [{ id: 'gen9randombattle', nome: 'Random Battle' }], dex: s => 'dex/' + s + '.png' });
     assert.match(h, /data-team="t1"/);
     assert.match(h, /<b class="pr-nome">Il mio &lt;OU&gt;<\/b><span class="pr-tag">OU<\/span>/);
     assert.equal((h.match(/class="pr-mini"/g) || []).length, 2);
     assert.match(h, /src="dex\/Garchomp\.png"/);
-    assert.match(h, /data-random="gen9randombattle" data-nome="Random Battle"/);
+    assert.doesNotMatch(h, /data-random=|Random battles/, 'niente Random Battle generici');
     assert.doesNotMatch(h, /pr-vuoto/);
     const v = P.htmlCpu({ team: [], random: [] });
-    assert.match(v, /You have no teams yet\. <a href="box\.html">Build one in the Box<\/a>/);
+    assert.match(v, /You have no teams yet\. <a href="box\.html">Build one in the Box<\/a>\./);
+    assert.match(P.htmlCpu({ team: [], formati: [{ nome: 'XMAS', fanta: true }] }), /Build one in the Box<\/a>, or play a league format below\./);
     assert.doesNotMatch(v, /Random battles/);
     assert.match(v, /data-vista="home"/, 'il tasto per tornare a Practice');
     assert.doesNotThrow(() => P.htmlCpu());

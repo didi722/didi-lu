@@ -265,6 +265,42 @@
     html.app .scheda-team.scelta { background: var(--bt-giallo); color: #000; }
     html.app .scheda-team-formato { border-radius: 4px; }
 
+    /* Fantapokémon: la scelta del fantateam, pensata per un telefono di traverso (390px di altezza). In cima, accanto ai tasti Play e audio, il nome del formato e i crediti su una riga sola;
+       il pool in righe, una per fascia (l'etichetta a sinistra, le GIF di seguito: se ne vedono molte di più); in fondo la barra del fantateam, bassa. Il resto (titolo grande, frase,
+       riquadro dei crediti, mensole chiare) è del sito da PC e qui toglieva spazio al pool. */
+    html.app body.lobby-fanta .velo.lobby { padding: 52px max(10px, env(safe-area-inset-right, 0px)) 0 max(10px, env(safe-area-inset-left, 0px)); }
+    html.app body.lobby-fanta .lobby-titolo {
+        position: fixed; top: 10px; left: calc(max(10px, env(safe-area-inset-left, 0px)) + 86px); z-index: 55; margin: 0; max-width: calc(100vw - 530px);
+        padding: 5px 10px 3px; font-size: .72rem; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-shadow: 0 2px 0 #000; border-width: 2px;
+    }
+    html.app body.lobby-fanta .lobby-sotto { display: none; }
+    html.app body.lobby-fanta .lobby .fanta { gap: 6px; }
+    html.app body.lobby-fanta .lobby .fanta-sopra { position: fixed; top: 8px; right: calc(max(10px, env(safe-area-inset-right, 0px)) + 58px); z-index: 55; gap: 6px; }
+    html.app body.lobby-fanta .fanta-conto { top: auto; flex-wrap: nowrap; gap: 10px; padding: 3px 10px; font-size: .62rem; border-width: 2px; box-shadow: 0 2px 0 #000; border-radius: 8px; }
+    html.app body.lobby-fanta .fanta-conto b { font-size: .95rem; }
+    html.app body.lobby-fanta .fanta-conto span { white-space: nowrap; }
+    html.app body.lobby-fanta .fanta-barra { flex: 0 0 90px; height: 9px; }
+    html.app body.lobby-fanta .fanta-timer { min-width: 54px; padding: 1px 8px; border-width: 2px; box-shadow: 0 2px 0 #000; border-radius: 8px; }
+    html.app body.lobby-fanta .fanta-timer-valore { font-size: 1rem; }
+    html.app body.lobby-fanta .fanta-regole, html.app body.lobby-fanta .fanta-tema { padding: 3px 8px; font-size: .68rem; background: rgba(255, 255, 255, .08); border-radius: 6px; }
+    html.app body.lobby-fanta .fanta-fasce { display: flex; flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 5px; }
+    html.app body.lobby-fanta .fanta-fascia {
+        display: grid; grid-template-columns: 112px minmax(0, 1fr); align-items: center; gap: 6px; flex: 0 0 auto; width: 100%; box-sizing: border-box; max-width: none; padding: 3px 8px 3px 6px;
+        background: rgba(255, 255, 255, .07); border: 2px solid rgba(255, 255, 255, .16); border-left: 7px solid var(--banda, #ffbd44); border-radius: 8px; box-shadow: none; color: #fff;
+    }
+    html.app body.lobby-fanta .fanta-fascia-titolo { flex-direction: column; align-items: flex-start; gap: 2px; margin: 0; font-size: .64rem; letter-spacing: .04em; }
+    html.app body.lobby-fanta .fanta-fascia-prezzo { padding: 0 6px; font-size: .58rem; white-space: nowrap; }
+    html.app body.lobby-fanta .fanta-gifs { gap: 8px; padding: 3px 2px; }
+    html.app body.lobby-fanta .fanta-gif { width: 46px; height: 46px; padding: 2px; border-width: 2px; box-shadow: 0 2px 0 #000; transition: none; }
+    html.app body.lobby-fanta .fanta-gif:hover:not([aria-disabled="true"]), html.app body.lobby-fanta .fanta-gif[aria-disabled="true"]:hover, html.app body.lobby-fanta .fanta-gif:active:not([aria-disabled="true"]) { transform: none; box-shadow: 0 2px 0 #000; }
+    html.app body.lobby-fanta .fanta-gif.scelta { transform: none; box-shadow: 0 0 0 3px #ffbd44, 0 0 0 5px #000; }
+    html.app body.lobby-fanta .fanta-barra-dentro { margin: 6px -10px 0; padding: 4px 10px 5px; bottom: 0; }
+    html.app body.lobby-fanta .fanta-barra-dentro .fanta-casella { width: 42px; height: 42px; padding: 2px; }
+    html.app body.lobby-fanta .fanta-barra-dentro .fanta-caselle { padding: 4px 4px 0 8px; gap: 8px; }
+    html.app body.lobby-fanta .fanta-barra-dentro .fanta-casella-prezzo { top: -4px; right: -4px; font-size: .56rem; min-width: 16px; padding: 0 4px; }
+    html.app body.lobby-fanta .fanta-barra-dentro .fanta-azioni-sx { flex-direction: row; gap: 6px; }
+    html.app body.lobby-fanta .fanta-barra-dentro .fanta-azioni-sx .btn, html.app body.lobby-fanta .fanta-barra-dentro .fanta-azioni > .btn { padding: 5px 12px 3px; font-size: .7rem; }
+
     /* le prove in locale con i due pannelli (non si fanno da telefono): un foglio sopra lo schermo che scorre */
     html.app .comandi.doppio { position: fixed; inset: 0; z-index: 70; display: flex; flex-direction: column; overflow-y: auto; background: #0d0b1d; color: #fff; }
     html.app .comandi.doppio .pannello + .pannello { border-left: 0; border-top: 4px solid #000; }
