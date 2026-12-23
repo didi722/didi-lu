@@ -82,3 +82,24 @@ test('il replay ha la stessa correzione e le due copie di replay-sito.js restano
     assert.match(src, /scena\.animTransform\(pokemon, true, true\)/);
     assert.equal(fs.readFileSync(require('node:path').join(__dirname, '..', 'functions', 'replay-sito.js'), 'utf8'), src);
 });
+
+test('il Pokémon travestito, dopo che l\'Illusione finisce, è segnato: le colonne non lo contano tra quelli del team (e se rientra davvero torna a contare)', () => {
+    const Side = creaSide();
+    Side.prototype.switchIn = function (pokemon, slot = pokemon.slot) { this.active[slot] = pokemon; };
+    proteggiSostituzione(Side);
+    const lato = new Side();
+    const finto = mon('Deoxys');
+    lato.active[0] = finto;
+    const vero = mon('Zoroark-Hisui');
+    lato.replace(vero);
+    assert.equal(finto.illusioneSvelata, true);
+    assert.ok(!vero.illusioneSvelata);
+    lato.switchIn(finto);
+    assert.ok(!finto.illusioneSvelata, 'rientrato in campo davvero');
+    assert.equal(proteggiSostituzione(Side), false, 'idempotente');
+});
+
+test('le colonne dei player: i Pokémon travestiti e svelati non compaiono tra quelli scesi in campo', () => {
+    const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'docs', 'battle-extra.js'), 'utf8');
+    assert.match(src, /const comparsi = \(side\?\.pokemon \|\| \[\]\)\.filter\(p => !nascosto \|\| \(\(visti\.has\(p\) \|\| !!p\.ident \|\| !!p\.fainted\) && !p\.illusioneSvelata\)\);/);
+});
