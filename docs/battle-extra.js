@@ -874,7 +874,8 @@ function elencoLato(lato) {
     const squadra = nascosto ? null : S.squadre[lato];
     if (squadra?.length) return squadra.map(s => ({ specie: s.species, nome: s.name || s.species, set: s }));
     const side = S.battle?.[lato];
-    const comparsi = (side?.pokemon || []).filter(p => !nascosto || visti.has(p) || !!p.ident || !!p.fainted);
+    // (un Pokémon travestito da Illusione e poi svelato resta nell'elenco del client col nome di quello che imitava: non è un membro del team, non si conta)
+    const comparsi = (side?.pokemon || []).filter(p => !nascosto || ((visti.has(p) || !!p.ident || !!p.fainted) && !p.illusioneSvelata));
     const elenco = comparsi.map(p => ({ specie: p.speciesForme, nome: p.name, set: null }));
     if (S.senzaAnteprima && side) {
         // niente anteprima: si conosce solo chi è già sceso in campo, gli altri sono caselle col punto interrogativo

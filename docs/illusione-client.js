@@ -23,6 +23,8 @@
             const prima = this.active ? this.active[posto] : null;
             const salvati = prima && prima !== pokemon ? { boosts: { ...(prima.boosts || {}) }, volatili: { ...(prima.volatiles || {}) } } : null;
             const esito = originale.apply(this, arguments);
+            // il Pokémon travestito resta nell'elenco del lato (side.pokemon) con il nome di quello che imitava: non è un Pokémon del team, le colonne non lo contano
+            if (prima && prima !== pokemon) prima.illusioneSvelata = true;
             if (salvati) {
                 pokemon.boosts = { ...(pokemon.boosts || {}) };
                 for (const [stat, valore] of Object.entries(salvati.boosts)) if (valore && !pokemon.boosts[stat]) pokemon.boosts[stat] = valore;
@@ -39,6 +41,15 @@
             return esito;
         };
         proto.replace.illusione = true;
+        // se quell'oggetto torna davvero in campo (il client lo riusa per il Pokémon vero) torna a contare
+        if (typeof proto.switchIn === 'function' && !proto.switchIn.illusione) {
+            const entra = proto.switchIn;
+            proto.switchIn = function (pokemon) {
+                if (pokemon && pokemon.illusioneSvelata) delete pokemon.illusioneSvelata;
+                return entra.apply(this, arguments);
+            };
+            proto.switchIn.illusione = true;
+        }
         return true;
     }
 
