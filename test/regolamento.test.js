@@ -175,3 +175,24 @@ test('editor: la finestra "Manage sections" salva ordine e sezioni nuove in un s
     assert.match(h, /function aggiornaIndiceRules\(\) \{\s*if \(osservatoreIndice\) osservatoreIndice\.disconnect\(\);/);
     assert.match(h, /document\.addEventListener\('DOMContentLoaded', aggiornaIndiceRules\)/);
 });
+
+// ---------- correzioni dopo la prova ----------
+test('i menu a tendina del tema (controlli.js) si aprono sopra la finestra dell\'editor e Esc li chiude senza chiudere la finestra', () => {
+    const c = docs('style-regolamento-editor.css');
+    const z = n => Number((new RegExp(`body\\.rg-aperto \\.${n} \\{ z-index: (\\d+); \\}`).exec(c) || [])[1]);
+    const finestra = Number((/\.rg-overlay \{[^}]*z-index: (\d+)/.exec(c) || [])[1]);
+    assert.ok(z('ts-lista') > finestra, 'l\'elenco del menu sta sopra la finestra');
+    assert.ok(z('ts-fumetto') > z('ts-lista'));
+    assert.ok(Number((/\.ts-lista \{[^}]*z-index: (\d+)/.exec(docs('controlli.css')) || [])[1]) < finestra, 'senza la correzione l\'elenco resterebbe dietro');
+    const e = docs('regolamento-editor.js');
+    assert.equal((e.match(/document\.querySelector\('\.ts-lista'\)/g) || []).length, 2, 'editor e gestione sezioni lasciano Esc al menu aperto');
+});
+
+test('editor: paragrafo, sottotitolo e sottotitolo piccolo si escludono (on/off), e grassetto e simili si leggono dal testo vero', () => {
+    const e = docs('regolamento-editor.js');
+    assert.match(e, /case 'p': case 'h3': case 'h4': blocco\(az\); break;/, 'niente formatBlock del browser per i blocchi');
+    assert.match(e, /const dest = blocchi\.every\(b => b\.tagName\.toLowerCase\(\) === tag\) \? 'p' : tag;/, 'stesso stile due volte = torna paragrafo');
+    assert.match(e, /b: !!dentro\('strong, b'\)/, 'in un sottotitolo il grassetto non risulta acceso');
+    assert.ok(!e.includes('queryCommandState'), 'lo stato non viene più dal browser');
+    assert.match(e, /case 'b': if \(!dentro\('h3, h4'\)\) cmd\('bold'\)/);
+});

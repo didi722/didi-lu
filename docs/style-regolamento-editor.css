@@ -213,3 +213,7 @@ body.rg-aperto { overflow: hidden; }
     .rg-azioni { width: 100%; justify-content: flex-end; }
     .rg-intestazione { flex-direction: column; align-items: stretch; }
 }
+
+/* i menu a tendina del tema (controlli.js) si aprono nel body: sopra la nostra finestra, non dietro */
+body.rg-aperto .ts-lista { z-index: 1000003; }
+body.rg-aperto .ts-fumetto { z-index: 1000004; }
