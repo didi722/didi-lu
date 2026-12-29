@@ -731,10 +731,37 @@ async function ricalcolaStatisticheGlobali(pId) {
         let globalShowdownsWon = 0;
         let globalShowdownsLost = 0;
 
+        // Le CUP non fanno statistica (né Elo, né team, né Pokémon, né serie): contano SOLO nella classifica del formato (Formats › Ranking).
+        const formatiCup = {};
+        const contaCupNelFormato = stagione => {
+            Object.values((stagione && stagione.showdowns) || {}).forEach(sd => {
+                const infoSD = (sd && sd.info) || {};
+                const cat = infoSD.categoria || 'Standard';
+                let haGiocato = false;
+                Object.values((sd && sd.matches) || {}).forEach(m => {
+                    const isP1 = m.player1Id === pId, isP2 = m.player2Id === pId;
+                    if (!isP1 && !isP2) return;
+                    haGiocato = true;
+                    const f = formatiCup[cat] || (formatiCup[cat] = { played: 0, won: 0, lost: 0, setW: 0, setL: 0, points: 0, showdownsPlayed: 0, showdownsWon: 0, showdownsLost: 0 });
+                    const vince = m.winnerId === pId;
+                    f.played++;
+                    if (vince) f.won++; else f.lost++;
+                    f.setW += Number(isP1 ? m.p1score : m.p2score) || 0;
+                    f.setL += Number(isP1 ? m.p2score : m.p1score) || 0;
+                    f.points += Number(isP1 ? m.p1points : m.p2points) || 0;
+                });
+                if (!haGiocato) return;
+                const f = formatiCup[cat];
+                f.showdownsPlayed++;
+                if (infoSD.vincitoreShowdown === pId) { f.showdownsWon++; f.points++; } else f.showdownsLost++;
+            });
+        };
+
         // 1. ESTRAZIONE DATI
         Object.entries(seasons).forEach(([sId, stagione]) => {
             // 🚫 ESCLUSIONE STAGIONE BETA e CUP (non fanno statistica)
-            if (sId === 'sbeta' || eUnaCup(stagione && stagione.info)) return;
+            if (sId === 'sbeta') return;
+            if (eUnaCup(stagione && stagione.info)) { contaCupNelFormato(stagione); return; }
 
             if (stagione.leaderboard && stagione.leaderboard[pId]) {
                 const s = stagione.leaderboard[pId];
@@ -985,6 +1012,12 @@ async function ricalcolaStatisticheGlobali(pId) {
                 // il punto bonus per ogni showdown vinto (come nei punti totali e nella classifica della stagione): senza, la classifica del formato in Formats era più bassa
                 formatsStats[cat].points += sdData.showdownsWon;
             }
+        });
+
+        // le Cup si sommano al formato (solo qui)
+        Object.entries(formatiCup).forEach(([cat, c]) => {
+            const f = formatsStats[cat] || (formatsStats[cat] = { played: 0, won: 0, lost: 0, setW: 0, setL: 0, points: 0, showdownsPlayed: 0, showdownsWon: 0, showdownsLost: 0 });
+            Object.keys(c).forEach(k => { f[k] = (f[k] || 0) + c[k]; });
         });
 
         // Calcolo Pokemon Badges

@@ -142,6 +142,22 @@ test('risultati-match: una cup non entra in Elo, statistiche e serie dei badge; 
     assert.equal(st.badges.maxwonstrike, 2);
 });
 
+test('risultati-match: una cup conta SOLO nella classifica del formato (formats-stats), mai nelle statistiche dell\'allenatore', async () => {
+    const dati = JSON.parse(JSON.stringify(DATI));
+    dati.seasons.s1.showdowns.d1.info.categoria = 'XMAS';
+    dati.seasons.s1.showdowns.d1.info.vincitoreShowdown = 'lu';
+    Object.values(dati.seasons.s1.showdowns.d1.matches).forEach(m => { m.p1points = 2; m.p1score = 3; m.p2score = 0; });
+    const db = creaDb(dati);
+    await caricaSito(db).ricalcolaStatisticheGlobali('lu');
+    const st = db.leggi('players/lu/stats');
+    const x = st['formats-stats'].XMAS;
+    assert.deepEqual([x.played, x.won, x.lost, x.setW, x.setL], [3, 3, 0, 9, 0]);
+    assert.deepEqual([x.showdownsPlayed, x.showdownsWon, x.showdownsLost], [1, 1, 0]);
+    assert.equal(x.points, 6 + 1, 'punti dei match + 1 per lo showdown vinto');
+    assert.equal(st['individual-stats'].showdownsPlayed, 1, 'solo lo showdown della stagione: la cup non conta qui');
+    assert.equal(st.badges.played, 2, 'né nelle serie');
+});
+
 test('la regola delle cup di ogni modulo è quella di TipoStagione.faStatistica', () => {
     for (const tipo of [undefined, 'league', 'monoformat', 'random', 'cup', 'CUP']) {
         const info = tipo ? { tipo } : {};
