@@ -8,6 +8,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Josefin+Sans:wght@400;700&family=Montserrat:wght@400;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">  
     <link rel="stylesheet" href="style-rules.css">
+    <link rel="stylesheet" href="style-regolamento-editor.css">
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.17.1/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.17.1/firebase-database-compat.js"></script>
@@ -23,6 +24,8 @@
 <link rel="stylesheet" href="mobile.css">
 <script src="temi.js"></script>
 <script src="menu-sito.js"></script>
+<script src="regolamento.js"></script>
+<script src="regolamento-editor.js"></script>
     <!-- Il sito come app: manifest, icona, aspetto da app (app.css) e barra in basso (app.js) -->
     <meta name="theme-color" content="#000000">
     <meta name="mobile-web-app-capable" content="yes">
@@ -570,8 +573,11 @@ async function inizializzaPaginaRules(user) {
             await applicaColoreUtente(user);
         }
 
-        // 2. Eventuali altri caricamenti asincroni futuri per il regolamento
-        // (es. fetch da Firebase, conteggio capitoli, ecc.)
+        // 2. Le modifiche degli admin al testo (settings/regolamento) e, per gli admin, la matita che apre l'editor (regolamento-editor.js)
+        if (window.RegolamentoEditor) {
+            await RegolamentoEditor.carica(db);
+            await RegolamentoEditor.utente(db, user);
+        }
 
     } catch (e) {
         console.error("❌ Errore durante l'inizializzazione di Rules:", e);

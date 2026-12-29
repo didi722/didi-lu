@@ -1,0 +1,181 @@
+/* =====================================================================
+   EDITOR DEL REGOLAMENTO (rules.html, solo admin): la matita sulle sezioni e la finestra di modifica (regolamento-editor.js).
+   Segue i temi del sito (--nb-*), con i valori classici come ripiego.
+   ===================================================================== */
+
+/* ---------- la matita ---------- */
+.rules-content .rule-card { position: relative; }
+body.rg-admin .rules-content .rule-card > h2 { padding-right: 46px; }
+.rg-matita {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    z-index: 3;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--nb-giallo, #ffbd44);
+    color: var(--nb-ink, #000);
+    border: 3px solid var(--nb-ink, #000);
+    border-radius: var(--nb-raggio, 0);
+    box-shadow: calc(2px * var(--nb-kx, 1)) calc(2px * var(--nb-ky, 1)) calc(5px * var(--nb-bk, 0)) var(--nb-shcol, #000);
+    font-size: .8rem;
+    cursor: pointer;
+    transition: transform .12s ease, box-shadow .12s ease;
+}
+.rg-matita:hover { transform: translate(-1px, -1px); box-shadow: calc(3px * var(--nb-kx, 1)) calc(3px * var(--nb-ky, 1)) calc(7px * var(--nb-bk, 0)) var(--nb-shcol, #000); }
+.rg-matita:active { transform: translate(1px, 1px); box-shadow: none; }
+.rg-matita:focus-visible { outline: 3px solid var(--nb-ink, #000); outline-offset: 2px; }
+
+/* ---------- la finestra ---------- */
+body.rg-aperto { overflow: hidden; }
+.rg-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 1000001;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    box-sizing: border-box;
+    background: rgba(0, 0, 0, .58);
+}
+.rg-finestra {
+    position: relative;
+    width: min(980px, 100%);
+    max-height: 100%;
+    display: flex;
+    flex-direction: column;
+    background: var(--nb-carta, #fff);
+    color: var(--nb-testo, #000);
+    border: 3px solid var(--nb-ink, #000);
+    border-radius: var(--nb-raggio, 0);
+    box-shadow: calc(8px * var(--nb-kx, 1)) calc(8px * var(--nb-ky, 1)) calc(18px * var(--nb-bk, 0)) var(--nb-shcol, #000);
+    font-family: var(--nb-font-testo, 'Montserrat', sans-serif);
+    overflow: hidden;
+}
+.rg-testa {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 8px 0 16px;
+    height: 40px;
+    background: var(--nb-ink, #000);
+    color: #fff;
+    font-family: var(--nb-font-titoli, 'Josefin Sans', sans-serif);
+    font-weight: 700;
+    letter-spacing: var(--nb-spaziatura, .04em);
+    text-transform: uppercase;
+    font-size: .9rem;
+}
+.rg-chiudi {
+    width: 30px; height: 30px; padding: 0;
+    background: transparent; color: #fff; border: 0;
+    font-size: 1.6rem; line-height: 1; cursor: pointer;
+}
+.rg-chiudi:hover { color: var(--nb-giallo, #ffbd44); }
+.rg-corpo {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 14px 16px 10px;
+}
+.rg-campo { display: flex; flex-direction: column; gap: 4px; font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; }
+.rg-titolo, .rg-link-url, .rg-link select {
+    box-sizing: border-box;
+    padding: 8px 10px;
+    border: 3px solid var(--nb-ink, #000);
+    border-radius: var(--nb-raggio, 0);
+    background: #fff;
+    color: #000;
+    font: 600 .95rem var(--nb-font-testo, 'Montserrat', sans-serif);
+    text-transform: none;
+    letter-spacing: 0;
+}
+.rg-titolo:focus, .rg-link-url:focus, .rg-link select:focus { outline: 3px solid var(--nb-giallo, #ffbd44); outline-offset: 0; }
+
+/* ---------- barra degli strumenti ---------- */
+.rg-barra { flex: none; display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
+.rg-gruppo { display: inline-flex; flex-wrap: wrap; gap: 4px; padding-right: 10px; border-right: 2px solid var(--nb-ink, #000); }
+.rg-gruppo:last-child { border-right: 0; padding-right: 0; }
+.rg-tab { display: none; }
+.rg-barra.in-tabella .rg-tab { display: inline-flex; }
+.rg-btn {
+    min-width: 34px;
+    height: 34px;
+    padding: 0 9px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    background: #fff;
+    color: #000;
+    border: 2px solid var(--nb-ink, #000);
+    border-radius: var(--nb-raggio, 0);
+    box-shadow: calc(2px * var(--nb-kx, 1)) calc(2px * var(--nb-ky, 1)) calc(4px * var(--nb-bk, 0)) var(--nb-shcol, #000);
+    font: 700 .78rem var(--nb-font-titoli, 'Josefin Sans', sans-serif);
+    cursor: pointer;
+    transition: transform .1s ease, box-shadow .1s ease, background .1s ease;
+}
+.rg-btn:hover { background: var(--nb-giallo, #ffbd44); }
+.rg-btn:active { transform: translate(1px, 1px); box-shadow: none; }
+.rg-btn.attivo { background: var(--nb-giallo, #ffbd44); }
+.rg-btn:disabled { opacity: .5; cursor: default; pointer-events: none; }
+.rg-btn-testo { height: 36px; padding: 0 14px; font-size: .85rem; }
+.rg-btn:focus-visible { outline: 3px solid var(--nb-ink, #000); outline-offset: 2px; }
+/* con la vista HTML restano attivi solo il pulsante della vista e quelli della finestra */
+.rg-vista-html .rg-barra .rg-btn:not([data-az="sorgente"]) { opacity: .4; pointer-events: none; }
+
+/* ---------- link ---------- */
+.rg-link { flex: none; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 8px; background: var(--nb-giallo, #ffbd44); border: 3px solid var(--nb-ink, #000); }
+.rg-link[hidden], .rg-link [hidden] { display: none !important; }
+.rg-link-url { flex: 1 1 220px; min-width: 0; }
+.rg-link select { max-width: 100%; }
+
+/* ---------- il testo ---------- */
+.rg-area { flex: 1 1 auto; min-height: 240px; overflow: auto; border: 3px solid var(--nb-ink, #000); background: #fff; }
+.rg-testo[hidden], .rg-sorgente[hidden] { display: none; }
+/* il testo è un .rule-card (così ha gli stessi stili del regolamento): qui senza il riquadro */
+.rg-testo.rule-card { border: 0; box-shadow: none; background: #fff; padding: 20px; min-height: 240px; box-sizing: border-box; outline: none; scroll-margin-top: 0; }
+.rg-testo.rule-card > :first-child { margin-top: 0; }
+.rg-testo table { min-width: 220px; }
+.rg-testo th, .rg-testo td { min-width: 70px; }
+.rg-testo th:empty::after, .rg-testo td:empty::after { content: '\200b'; }
+.rg-sorgente {
+    display: block; width: 100%; min-height: 300px; height: 100%; box-sizing: border-box; padding: 14px; border: 0; resize: none; outline: none;
+    background: #1c1c1c; color: #f3f3f3; font: 500 .82rem/1.6 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; tab-size: 2; white-space: pre-wrap;
+}
+
+/* ---------- il piede ---------- */
+.rg-piede { flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; padding: 10px 16px 14px; border-top: 3px solid var(--nb-ink, #000); background: var(--nb-carta, #fff); }
+.rg-stato { flex: 1 1 200px; min-width: 0; font-size: .8rem; font-weight: 600; color: #333; }
+.rg-stato.rg-errore { color: #b00020; }
+.rg-salva { background: var(--nb-verde, #47ea6a); }
+.rg-salva:hover { background: var(--nb-verde, #47ea6a); filter: brightness(.94); }
+.rg-ripristina { background: #fff; }
+
+/* ---------- messaggio a fine salvataggio ---------- */
+.rg-avviso {
+    position: fixed; left: 50%; bottom: 28px; z-index: 1000002; transform: translateX(-50%);
+    padding: 10px 18px; background: var(--nb-verde, #47ea6a); color: #000; border: 3px solid var(--nb-ink, #000);
+    border-radius: var(--nb-raggio, 0); box-shadow: calc(4px * var(--nb-kx, 1)) calc(4px * var(--nb-ky, 1)) calc(10px * var(--nb-bk, 0)) var(--nb-shcol, #000);
+    font: 700 .9rem var(--nb-font-titoli, 'Josefin Sans', sans-serif); transition: opacity .5s ease;
+}
+.rg-avviso-via { opacity: 0; }
+
+/* ---------- telefono ---------- */
+@media (max-width: 700px) {
+    .rg-overlay { padding: 0; }
+    .rg-finestra { width: 100%; height: 100%; max-height: 100%; border-width: 0; box-shadow: none; }
+    .rg-corpo { padding: 10px 10px 6px; }
+    .rg-testo.rule-card { padding: 14px 12px; }
+    .rg-piede { padding: 8px 10px 12px; }
+    .rg-gruppo { padding-right: 6px; }
+    .rg-matita { top: 8px; right: 8px; }
+}
