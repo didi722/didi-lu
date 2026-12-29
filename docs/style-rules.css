@@ -982,6 +982,28 @@ body {
     border-radius: 2px;
 }
 
+/* Elenco numerato (si può scrivere dall'editor del regolamento): i numeri al posto dei quadratini */
+.rule-card ol {
+    list-style: decimal;
+    padding-left: 28px;
+    margin: 15px 0;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.rule-card ol > li {
+    padding-left: 6px;
+}
+
+.rule-card ol > li::before {
+    display: none;
+}
+
+.rule-card ol > li::marker {
+    font-weight: 700;
+}
+
 /* Link all'interno dei testi */
 .rule-card a,
 .inline-link {
