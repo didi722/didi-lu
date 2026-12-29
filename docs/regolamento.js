@@ -6,13 +6,19 @@
 // e la pagina lo mette al posto di quello di fabbrica. Togliendo il nodo si torna al testo originale.
 // Nessuna regola del database in più: `settings` si legge liberamente e lo scrivono solo gli admin.
 //
+// L'ordine e le sezioni eliminate stanno in settings/regolamento/ordine: l'elenco delle sezioni che si vedono, nell'ordine in cui si vedono. Una sezione di fabbrica che
+// non c'è nell'elenco è nascosta (si può rimettere); una nuova (cap-12, cap-13…) esiste solo se ha il suo nodo e sta nell'elenco. Senza `ordine` la pagina è quella di fabbrica.
+//
 // L'HTML salvato lo mostriamo a tutti, quindi passa SEMPRE da pulisci() (sia quando si salva, sia quando si legge): solo i tag e le classi
 // che il regolamento usa già, link sicuri, niente stile in linea, niente script.
 //
 //   Regolamento.pulisci(html)             l'HTML ripulito (stringa)
 //   Regolamento.titoloPulito(testo)       il titolo come testo semplice, al massimo 120 caratteri
 //   Regolamento.sezioneValida(id)         'cap-3' sì, qualsiasi altra cosa no
-//   Regolamento.daDatabase(valore)        { 'cap-3': { titolo, html } } dal nodo settings/regolamento, scartando le voci rotte
+//   Regolamento.daDatabase(valore)        { 'cap-3': { titolo, html, icona } } dal nodo settings/regolamento, scartando le voci rotte
+//   Regolamento.ordineDaDatabase(valore)  ['cap-1', 'cap-12', …] le sezioni visibili e il loro ordine (settings/regolamento/ordine, "cap-1,cap-12,…"), o null se non è mai stato cambiato
+//   Regolamento.idNuovo(ids)              il prossimo 'cap-N' libero
+//   Regolamento.ICONE                     [[classe Font Awesome, nome]] tra cui scegliere l'icona di una sezione
 //   Regolamento.percorso(id)              'settings/regolamento/cap-3'
 //   Regolamento.NODO                      'settings/regolamento'
 // =====================================================
@@ -25,6 +31,12 @@
     const NODO = 'settings/regolamento';
     const MAX_TITOLO = 120;
     const MAX_HTML = 60000;
+    const MAX_SEZIONI = 60;
+    const ICONE = [['fa-book-open', 'Book'], ['fa-scroll', 'Scroll'], ['fa-shield-alt', 'Shield'], ['fa-sitemap', 'Structure'], ['fa-calculator', 'Calculator'], ['fa-trophy', 'Trophy'], ['fa-gamepad', 'Gamepad'],
+        ['fa-tools', 'Tools'], ['fa-balance-scale', 'Scales'], ['fa-edit', 'Edit'], ['fa-crown', 'Crown'], ['fa-award', 'Award'], ['fa-star', 'Star'], ['fa-flag', 'Flag'], ['fa-users', 'People'],
+        ['fa-gavel', 'Gavel'], ['fa-list-ul', 'List'], ['fa-info-circle', 'Info'], ['fa-exclamation-triangle', 'Warning'], ['fa-lightbulb', 'Idea'], ['fa-heart', 'Heart'], ['fa-fire', 'Fire'],
+        ['fa-bolt', 'Bolt'], ['fa-handshake', 'Handshake'], ['fa-calendar-alt', 'Calendar'], ['fa-clipboard-list', 'Checklist'], ['fa-question-circle', 'Question'], ['fa-bullhorn', 'Announcement'],
+        ['fa-medal', 'Medal'], ['fa-comments', 'Chat']];
 
     // tag ammessi (dopo gli alias); le classi ammesse per ognuno sono quelle che il foglio di stile del regolamento conosce
     const TAG = new Set(['p', 'br', 'hr', 'h3', 'h4', 'ul', 'ol', 'li', 'a', 'strong', 'em', 'u', 'blockquote', 'table', 'thead', 'tbody', 'tr', 'th', 'td', 'div', 'code', 'sup', 'sub']);
@@ -126,6 +138,7 @@
     }
 
     const sezioneValida = id => /^cap-\d{1,3}$/.test(String(id));
+    const iconaValida = c => /^fa-[a-z0-9-]{1,30}$/.test(String(c));
     const percorso = id => `${NODO}/${id}`;
 
     function daDatabase(valore) {
@@ -135,10 +148,24 @@
             if (!sezioneValida(id) || !v || typeof v !== 'object' || typeof v.html !== 'string') continue;
             const html = pulisci(v.html.slice(0, MAX_HTML));
             if (!html) continue;
-            r[id] = { titolo: titoloPulito(v.titolo), html, aggiornato: String(v.aggiornato || ''), da: String(v.da || '').slice(0, 60) };
+            r[id] = { titolo: titoloPulito(v.titolo), html, icona: iconaValida(v.icona) ? String(v.icona) : '', aggiornato: String(v.aggiornato || ''), da: String(v.da || '').slice(0, 60) };
         }
         return r;
     }
 
-    return { NODO, MAX_TITOLO, MAX_HTML, pulisci, titoloPulito, sezioneValida, percorso, daDatabase, hrefSicuro };
+    // null = l'ordine non è mai stato toccato; altrimenti gli id delle sezioni visibili, senza doppioni, nell'ordine salvato
+    function ordineDaDatabase(valore) {
+        const grezzo = valore && typeof valore === 'object' ? valore.ordine : null;
+        if (typeof grezzo !== 'string') return null;
+        const ids = [];
+        grezzo.split(',').map(x => x.trim()).forEach(id => { if (sezioneValida(id) && !ids.includes(id) && ids.length < MAX_SEZIONI) ids.push(id); });
+        return ids.length ? ids : null;
+    }
+
+    function idNuovo(ids) {
+        const max = (ids || []).reduce((m, id) => { const n = sezioneValida(id) ? parseInt(String(id).slice(4), 10) : 0; return n > m ? n : m; }, 0);
+        return `cap-${max + 1}`;
+    }
+
+    return { NODO, MAX_TITOLO, MAX_HTML, MAX_SEZIONI, ICONE, pulisci, titoloPulito, sezioneValida, iconaValida, percorso, daDatabase, ordineDaDatabase, idNuovo, hrefSicuro };
 });

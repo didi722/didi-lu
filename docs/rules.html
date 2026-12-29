@@ -873,8 +873,11 @@ firebase.auth().onAuthStateChanged(async (currentUser) => {
     }
 });
 
-document.addEventListener('DOMContentLoaded', () => {
-    const sections = document.querySelectorAll('.rule-card');
+// L'indice a destra evidenzia la sezione che si sta leggendo. Si rifà da capo quando l'editor del regolamento aggiunge, sposta o toglie sezioni (regolamento-editor.js).
+let osservatoreIndice = null;
+function aggiornaIndiceRules() {
+    if (osservatoreIndice) osservatoreIndice.disconnect();
+    const sections = document.querySelectorAll('.rules-content .rule-card[id]');
     const navLinks = document.querySelectorAll('.toc-link');
 
     // Configurazione Observer per tracciare la sezione visibile a schermo
@@ -884,7 +887,7 @@ document.addEventListener('DOMContentLoaded', () => {
         threshold: 0
     };
 
-    const observer = new IntersectionObserver((entries) => {
+    osservatoreIndice = new IntersectionObserver((entries) => {
         entries.forEach(entry => {
             if (entry.isIntersecting) {
                 const activeId = entry.target.getAttribute('id');
@@ -900,8 +903,9 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }, observerOptions);
 
-    sections.forEach(section => observer.observe(section));
-});
+    sections.forEach(section => osservatoreIndice.observe(section));
+}
+document.addEventListener('DOMContentLoaded', aggiornaIndiceRules);
 
 </script>
 <script src="controlli.js"></script>
