@@ -269,7 +269,10 @@
     function segnaSporco() { if (ed) { ed.sporco = true; ed.avvisato = false; ed.ripristinoChiesto = false; if (ed.stato.classList.contains('rg-errore')) messaggio(''); } }
 
     function tasto(e) {
-        if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); if (!ed.link.hidden) ed.link.hidden = true; else chiudi(false); }
+        if (e.key === 'Escape') {
+            if (document.querySelector('.ts-lista')) return;                 // un menu a tendina aperto (controlli.js) si chiude da solo con Esc
+            e.preventDefault(); e.stopPropagation(); if (!ed.link.hidden) ed.link.hidden = true; else chiudi(false);
+        }
         else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); salva(); }
         else if (e.key === 'Enter' && !e.shiftKey && !ed.sorgente && e.target === ed.testo) {
             // invio in una riga vuota della citazione: se ne esce (come negli elenchi)
@@ -305,9 +308,9 @@
 
     function comando(az) {
         switch (az) {
-            case 'p': case 'h3': case 'h4': cmd('formatBlock', `<${az}>`); break;
+            case 'p': case 'h3': case 'h4': blocco(az); break;
             case 'spazio': { const p = nelTesto(dentro('p')); if (p) { p.classList.toggle('spaced-paragraph'); if (!p.getAttribute('class')) p.removeAttribute('class'); segnaSporco(); aggiornaStato(); } break; }
-            case 'b': cmd('bold'); break;
+            case 'b': if (!dentro('h3, h4')) cmd('bold'); break;       // i titoli sono già in grassetto: lì il comando lo toglierebbe soltanto nell'anteprima
             case 'i': cmd('italic'); break;
             case 'u': cmd('underline'); break;
             case 'ul': case 'ol': lista(az); break;
@@ -325,6 +328,35 @@
             case 'ripeti': cmd('redo'); break;
             default: break;
         }
+    }
+
+    // Paragrafo, sottotitolo e sottotitolo piccolo sono UNO solo per volta: un blocco è o l'uno o l'altro (mai uno dentro l'altro).
+    // Cliccare lo stile che il blocco ha già lo toglie (torna paragrafo); cliccarne un altro lo sostituisce.
+    function blocco(tag) {
+        ed.testo.focus();
+        const s = getSelection();
+        if (!s.rangeCount) return;
+        const range = s.getRangeAt(0);
+        const blocchi = Array.from(ed.testo.querySelectorAll('p, h3, h4')).filter(b => range.intersectsNode(b) && !b.parentElement.closest('p, h3, h4, li, td, th, blockquote') && !b.closest('li, td, th, blockquote'));
+        if (!blocchi.length) {
+            if (dentro('li, td, th, blockquote')) { if (tag !== 'p') messaggio('A subtitle can only go on a normal paragraph, not inside a list, a table or a quote.', true); return; }
+            cmd('formatBlock', `<${tag}>`);
+            return;
+        }
+        const dest = blocchi.every(b => b.tagName.toLowerCase() === tag) ? 'p' : tag;
+        const punti = puntiSelezione();
+        const cambiati = new Map();
+        blocchi.forEach(b => {
+            if (b.tagName.toLowerCase() === dest) return;
+            const n = document.createElement(dest);
+            while (b.firstChild) n.appendChild(b.firstChild);
+            if (!n.firstChild) n.innerHTML = '<br>';
+            b.replaceWith(n);
+            cambiati.set(b, n);
+        });
+        if (punti) rimettiSelezione([cambiati.get(punti[0]) || punti[0], punti[1], cambiati.get(punti[2]) || punti[2], punti[3]], blocchi[blocchi.length - 1]);
+        segnaSporco();
+        aggiornaStato();
     }
 
     // Gli elenchi si fanno a mano: insertUnorderedList del browser li annida dentro i paragrafi (<p><ul>) e porta il cursore a inizio riga.
@@ -506,15 +538,17 @@
 
     function aggiornaStato() {
         if (!ed) return;
+        const li = dentro('li');
         const attivo = {
-            b: safeStato('bold'), i: safeStato('italic'), u: safeStato('underline'), ul: safeStato('insertUnorderedList'), ol: safeStato('insertOrderedList'),
-            h3: !!dentro('h3'), h4: !!dentro('h4'), citazione: !!dentro('blockquote'), link: !!dentro('a'), spazio: !!dentro('p.spaced-paragraph')
+            // lo stato viene dal testo vero: dentro un sottotitolo il grassetto "c'è già" per il browser, ma non per chi scrive
+            b: !!dentro('strong, b'), i: !!dentro('em, i'), u: !!dentro('u'),
+            ul: !!li && li.parentElement.tagName === 'UL', ol: !!li && li.parentElement.tagName === 'OL',
+            p: !!nelTesto(dentro('p')), h3: !!dentro('h3'), h4: !!dentro('h4'),
+            citazione: !!dentro('blockquote'), link: !!dentro('a'), spazio: !!dentro('p.spaced-paragraph')
         };
-        attivo.p = !!nodoSelezione() && !attivo.h3 && !attivo.h4;
         ed.barra.querySelectorAll('.rg-btn[data-az]').forEach(b => { const az = b.dataset.az; if (az in attivo) b.classList.toggle('attivo', !!attivo[az]); });
         ed.barra.classList.toggle('in-tabella', !!dentro('td, th'));
     }
-    function safeStato(c) { try { return !!nodoSelezione() && document.queryCommandState(c); } catch (e) { return false; } }
 
     // l'editor del browser a volte lascia blocchi dentro i paragrafi (<p><ul>…): si fa rileggere il testo al parser e si ripulisce di nuovo
     function normalizza(html) {
@@ -632,7 +666,7 @@
         document.body.classList.add('rg-aperto');
         gest = { ov, righe, sporco: false, avvisato: false, occupato: false, lista: ov.querySelector('.rg-righe'), stato: ov.querySelector('.rg-stato') };
         ov.addEventListener('click', clicGestione);
-        ov.addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); chiudiGestione(false); } }, true);
+        ov.addEventListener('keydown', e => { if (e.key === 'Escape' && !document.querySelector('.ts-lista')) { e.preventDefault(); e.stopPropagation(); chiudiGestione(false); } }, true);
         ov.addEventListener('input', e => {
             const li = e.target.closest('.rg-riga');
             if (!li) return;
