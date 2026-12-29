@@ -8,6 +8,9 @@
 // citazione/formula, tabella (con righe e colonne da aggiungere o togliere) e la vista HTML per chi vuole scriverlo a mano.
 // Il testo passa da Regolamento.pulisci() (regolamento.js) quando si salva e quando si legge. "Restore original" toglie la modifica e rimette il testo della pagina.
 //
+// "Manage sections" (in cima al regolamento, solo admin): aggiungere sezioni nuove, riordinarle con le frecce, eliminarle (le sezioni di fabbrica eliminate si possono rimettere).
+// L'ordine sta in settings/regolamento/ordine (vedi regolamento.js).
+//
 //   RegolamentoEditor.carica(db)         legge e applica le modifiche salvate (una volta sola); risolve quando ha finito, mai in errore
 //   RegolamentoEditor.utente(db, user)   mostra o toglie le matite secondo il ruolo di chi è dentro
 // =====================================================
@@ -23,12 +26,19 @@
     let admin = false;
     let nomeAdmin = '';
     let ed = null;              // l'editor aperto
+    let gest = null;            // la finestra "Manage sections" aperta
+    let ordineSalvato = null;   // gli id visibili, nell'ordine salvato (null = come nella pagina)
+    const statiche = new Set(); // le sezioni scritte nella pagina (le altre le hanno aggiunte gli admin)
+    const indice = {};          // le voci dell'indice a destra, per id di sezione
+    const PROVA = '<p>This section is empty. Click the pencil to write it.</p>';
 
     const esc = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
     const sezioni = () => Array.from(document.querySelectorAll('.rules-content .rule-card[id]')).filter(s => R.sezioneValida(s.id));
     const titoloDi = sez => { const h = sez.querySelector(':scope > h2'); return h ? R.titoloPulito(h.textContent) : sez.id; };
 
     // ---------- la pagina ----------
+    const iconaDi = sez => { const i = sez.querySelector(':scope > h2 i'); const c = i && Array.from(i.classList).find(x => /^fa-/.test(x) && !['fa-solid', 'fa-regular', 'fa-fw'].includes(x)); return c || ''; };
+
     function leggiSezione(sez) {
         const h2 = sez.querySelector(':scope > h2');
         let html = '';
@@ -36,37 +46,81 @@
             if (n.nodeType === 1) html += n.outerHTML;
             else if (n.nodeType === 3 && n.textContent.trim()) html += esc(n.textContent);
         }
-        return { titolo: titoloDi(sez), html };
+        return { titolo: titoloDi(sez), html, icona: iconaDi(sez) };
     }
 
-    function applica(sez, titolo, html) {
+    function applica(sez, titolo, html, iconaNuova) {
         const h2 = sez.querySelector(':scope > h2');
-        if (h2 && titolo) {
-            const icona = h2.querySelector('i');
+        if (h2 && (titolo || iconaNuova)) {
+            let icona = h2.querySelector('i');
+            const testo = titolo || titoloDi(sez);
+            if (!icona && iconaNuova) { icona = document.createElement('i'); icona.className = 'fas'; }
+            if (icona && iconaNuova && R.iconaValida(iconaNuova)) icona.className = `fas ${iconaNuova}`;
             h2.textContent = '';
             if (icona) h2.appendChild(icona);
-            h2.appendChild(document.createTextNode((icona ? ' ' : '') + titolo));
+            h2.appendChild(document.createTextNode((icona ? ' ' : '') + testo));
         }
         while (h2 ? h2.nextSibling : null) h2.parentNode.removeChild(h2.nextSibling);
         const prov = document.createElement('div');
         prov.innerHTML = html;
         while (prov.firstChild) sez.appendChild(prov.firstChild);
-        const voce = document.querySelector(`.toc-link[href="#${sez.id}"]`);
-        if (voce && titolo) voce.textContent = titolo;
+        if (indice[sez.id] && titolo) indice[sez.id].textContent = titolo;
+    }
+
+    // una sezione aggiunta da un admin: non è nella pagina, la si costruisce con le sue stesse regole
+    function creaSezione(id) {
+        const d = dati[id];
+        const cont = document.querySelector('.rules-content');
+        if (!d || !cont || document.getElementById(id)) return null;
+        const sez = document.createElement('section');
+        sez.id = id;
+        sez.className = 'rule-card';
+        sez.innerHTML = '<h2></h2>';
+        cont.appendChild(sez);
+        applica(sez, d.titolo || 'New section', d.html, d.icona || 'fa-scroll');
+        return sez;
+    }
+
+    function voceIndice(id) {
+        if (indice[id]) return indice[id];
+        const a = document.createElement('a');
+        a.className = 'toc-link';
+        a.href = `#${id}`;
+        a.textContent = titoloDi(document.getElementById(id));
+        indice[id] = a;
+        return a;
+    }
+
+    // ordine, sezioni nascoste e indice: dal salvataggio (ordineSalvato) o, senza, come nella pagina
+    function applicaOrdine() {
+        if (!ordineSalvato) return;
+        const cont = document.querySelector('.rules-content');
+        const nav = document.querySelector('.toc-nav');
+        if (!cont) return;
+        const tutte = sezioni();
+        const visibili = ordineSalvato.filter(id => tutte.some(s => s.id === id));
+        visibili.forEach(id => { const s = document.getElementById(id); cont.appendChild(s); s.hidden = false; s.classList.remove('rg-nascosta'); });
+        tutte.filter(s => !visibili.includes(s.id)).forEach(s => { cont.appendChild(s); s.hidden = true; s.classList.add('rg-nascosta'); });
+        if (nav) { nav.textContent = ''; visibili.forEach(id => nav.appendChild(voceIndice(id))); }
+        if (typeof window.aggiornaIndiceRules === 'function') window.aggiornaIndiceRules();
     }
 
     function carica(database) {
         if (caricato) return caricato;
         db = database;
-        sezioni().forEach(s => { originali[s.id] = leggiSezione(s); });
-        const lettura = db.ref(R.NODO).once('value').then(s => R.daDatabase(s.val()));
+        sezioni().forEach(s => { originali[s.id] = leggiSezione(s); statiche.add(s.id); });
+        document.querySelectorAll('.toc-link').forEach(a => { const id = (a.getAttribute('href') || '').slice(1); if (id) indice[id] = a; });
+        const lettura = db.ref(R.NODO).once('value').then(s => ({ dati: R.daDatabase(s.val()), ordine: R.ordineDaDatabase(s.val()) }));
         const scadenza = new Promise(ok => setTimeout(() => ok(null), 6000));
         caricato = Promise.race([lettura, scadenza]).then(r => {
             if (!r) return;
-            dati = r;
-            sezioni().forEach(s => { if (dati[s.id]) applica(s, dati[s.id].titolo, dati[s.id].html); });
+            dati = r.dati;
+            ordineSalvato = r.ordine;
+            Object.keys(dati).forEach(id => { if (!statiche.has(id) && ordineSalvato && ordineSalvato.includes(id)) creaSezione(id); });
+            sezioni().forEach(s => { if (dati[s.id] && statiche.has(s.id)) applica(s, dati[s.id].titolo, dati[s.id].html, dati[s.id].icona); });
+            applicaOrdine();
             const ancora = location.hash && document.getElementById(location.hash.slice(1));
-            if (ancora && Object.keys(dati).length) ancora.scrollIntoView();
+            if (ancora && (Object.keys(dati).length || ordineSalvato)) ancora.scrollIntoView();
         }).catch(e => console.warn('Regolamento: modifiche non lette', e));
         return caricato;
     }
@@ -86,7 +140,7 @@
     }
 
     function aggiornaMatite() {
-        document.querySelectorAll('.rg-matita').forEach(b => b.remove());
+        document.querySelectorAll('.rg-matita, .rg-gestione-barra').forEach(b => b.remove());
         document.body.classList.toggle('rg-admin', admin);
         if (!admin) return;
         sezioni().forEach(sez => {
@@ -99,6 +153,14 @@
             b.addEventListener('click', () => apri(sez.id));
             sez.insertBefore(b, sez.firstChild);
         });
+        const cont = document.querySelector('.rules-content');
+        if (cont) {
+            const barra = document.createElement('div');
+            barra.className = 'rg-gestione-barra';
+            barra.innerHTML = '<button type="button" class="rg-btn rg-btn-testo"><i class="fas fa-sort" aria-hidden="true"></i> Manage sections</button>';
+            barra.firstChild.addEventListener('click', apriGestione);
+            cont.insertBefore(barra, cont.firstChild);
+        }
     }
 
     // ---------- l'editor ----------
@@ -114,20 +176,28 @@
 
     const bottone = ([az, testo, icona, tip]) => `<button type="button" class="rg-btn" data-az="${az}" title="${esc(tip)}" aria-label="${esc(tip)}">${icona ? `<i class="fas ${icona}" aria-hidden="true"></i>` : esc(testo)}</button>`;
 
+    function opzioniIcone(attuale) {
+        const lista = R.ICONE.some(([c]) => c === attuale) || !attuale ? R.ICONE : [[attuale, 'Current'], ...R.ICONE];
+        return lista.map(([c, n]) => `<option value="${c}"${c === attuale ? ' selected' : ''}>${esc(n)}</option>`).join('');
+    }
+
     function apri(id) {
         if (ed) return;
         const sez = document.getElementById(id);
         if (!sez) return;
         const att = leggiSezione(sez);
-        const sovrascritta = !!dati[id];
-        const opzioniSez = sezioni().map(s => `<option value="${s.id}">${esc(titoloDi(s))}</option>`).join('');
+        const sovrascritta = !!dati[id] && !!originali[id];
+        const opzioniSez = sezioni().filter(x => !x.hidden).map(x => `<option value="${x.id}">${esc(titoloDi(x))}</option>`).join('');
         const ov = document.createElement('div');
         ov.className = 'rg-overlay';
         ov.innerHTML = `
             <div class="rg-finestra" role="dialog" aria-modal="true" aria-label="Edit rulebook section">
                 <div class="rg-testa"><span>Edit section</span><button type="button" class="rg-chiudi" data-az="chiudi" aria-label="Close">&times;</button></div>
                 <div class="rg-corpo">
-                    <label class="rg-campo">Section title<input type="text" class="rg-titolo" maxlength="${R.MAX_TITOLO}" value="${esc(att.titolo)}"></label>
+                    <div class="rg-intestazione">
+                        <label class="rg-campo rg-campo-titolo">Section title<input type="text" class="rg-titolo" maxlength="${R.MAX_TITOLO}" value="${esc(att.titolo)}"></label>
+                        <label class="rg-campo">Icon<select class="rg-icona">${opzioniIcone(att.icona)}</select></label>
+                    </div>
                     <div class="rg-barra" role="toolbar" aria-label="Formatting">
                         ${BARRA.map(g => `<span class="rg-gruppo">${g.map(bottone).join('')}</span>`).join('')}
                         <span class="rg-gruppo rg-tab">${BARRA_TABELLA.map(([az, t, tip]) => `<button type="button" class="rg-btn rg-btn-tab" data-az="${az}" title="${esc(tip)}">${esc(t)}</button>`).join('')}</span>
@@ -157,7 +227,7 @@
         const q = s => ov.querySelector(s);
         ed = {
             id, sez, ov, sporco: false, avvisato: false, ripristinoChiesto: false, selezione: null, sorgente: false, occupato: false,
-            titolo: q('.rg-titolo'), testo: q('.rg-testo'), sorg: q('.rg-sorgente'), stato: q('.rg-stato'), link: q('.rg-link'),
+            titolo: q('.rg-titolo'), icona: q('.rg-icona'), testo: q('.rg-testo'), sorg: q('.rg-sorgente'), stato: q('.rg-stato'), link: q('.rg-link'),
             linkTipo: q('.rg-link-tipo'), linkSez: q('.rg-link-sez'), linkUrl: q('.rg-link-url'), barra: q('.rg-barra')
         };
         ed.testo.innerHTML = normalizza(att.html);
@@ -169,6 +239,7 @@
         ed.testo.addEventListener('input', segnaSporco);
         ed.sorg.addEventListener('input', segnaSporco);
         ed.titolo.addEventListener('input', segnaSporco);
+        ed.icona.addEventListener('change', segnaSporco);
         ed.testo.addEventListener('paste', incolla);
         ed.linkTipo.addEventListener('change', () => { ed.linkSez.hidden = ed.linkTipo.value !== 'sez'; ed.linkUrl.hidden = ed.linkTipo.value !== 'web'; });
         document.addEventListener('selectionchange', aggiornaStato);
@@ -480,7 +551,7 @@
         const titolo = R.titoloPulito(ed.titolo.value) || titoloDi(ed.sez);
         if (!html) { messaggio('The section is empty. Write something, or use Restore original.', true); return null; }
         if (html.length > R.MAX_HTML) { messaggio('The text is too long for one section. Split it in two.', true); return null; }
-        return { titolo, html };
+        return { titolo, html, icona: ed.icona.value };
     }
 
     function occupato(si) {
@@ -495,11 +566,11 @@
         const { id, sez } = ed;
         occupato(true);
         messaggio('Saving…');
-        const record = { titolo: v.titolo, html: v.html, aggiornato: new Date().toISOString(), da: nomeAdmin };
+        const record = { titolo: v.titolo, html: v.html, icona: v.icona, aggiornato: new Date().toISOString(), da: nomeAdmin };
         try {
             await db.ref(R.percorso(id)).set(record);
             dati[id] = record;
-            applica(sez, v.titolo, v.html);
+            applica(sez, v.titolo, v.html, v.icona);
             chiudi(true);
             avviso('Section saved');
         } catch (e) {
@@ -518,7 +589,7 @@
         try {
             await db.ref(R.percorso(id)).remove();
             delete dati[id];
-            if (orig) applica(sez, orig.titolo, orig.html);
+            if (orig) applica(sez, orig.titolo, orig.html, orig.icona);
             chiudi(true);
             avviso(orig ? 'Original text restored' : 'Edits removed: reload the page to see the original text');
         } catch (e) {
@@ -535,6 +606,162 @@
         document.body.appendChild(el);
         setTimeout(() => el.classList.add('rg-avviso-via'), 2200);
         setTimeout(() => el.remove(), 2800);
+    }
+
+    // ---------- aggiungere, riordinare ed eliminare le sezioni ----------
+    function apriGestione() {
+        if (ed || gest) return;
+        const righe = sezioni().map(sez => ({ id: sez.id, titolo: titoloDi(sez), icona: iconaDi(sez), nuova: !statiche.has(sez.id), creata: true, eliminata: sez.hidden }));
+        const ov = document.createElement('div');
+        ov.className = 'rg-overlay';
+        ov.innerHTML = `
+            <div class="rg-finestra rg-finestra-stretta" role="dialog" aria-modal="true" aria-label="Manage rulebook sections">
+                <div class="rg-testa"><span>Manage sections</span><button type="button" class="rg-chiudi" data-g="chiudi" aria-label="Close">&times;</button></div>
+                <div class="rg-corpo">
+                    <p class="rg-aiuto">Use the arrows to change the order. A deleted section disappears from the page and from the index; the original ones can be restored from here.</p>
+                    <ol class="rg-righe"></ol>
+                    <div><button type="button" class="rg-btn rg-btn-testo" data-g="aggiungi"><i class="fas fa-plus" aria-hidden="true"></i> Add section</button></div>
+                </div>
+                <div class="rg-piede">
+                    <span class="rg-stato" role="status"></span>
+                    <button type="button" class="rg-btn rg-btn-testo" data-g="chiudi">Cancel</button>
+                    <button type="button" class="rg-btn rg-btn-testo rg-salva" data-g="salva">Save</button>
+                </div>
+            </div>`;
+        document.body.appendChild(ov);
+        document.body.classList.add('rg-aperto');
+        gest = { ov, righe, sporco: false, avvisato: false, occupato: false, lista: ov.querySelector('.rg-righe'), stato: ov.querySelector('.rg-stato') };
+        ov.addEventListener('click', clicGestione);
+        ov.addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); chiudiGestione(false); } }, true);
+        ov.addEventListener('input', e => {
+            const li = e.target.closest('.rg-riga');
+            if (!li) return;
+            const r = gest.righe[+li.dataset.i];
+            if (e.target.classList.contains('rg-riga-titolo')) r.titolo = e.target.value;
+            segnaGestione();
+        });
+        ov.addEventListener('change', e => {
+            const li = e.target.closest('.rg-riga');
+            if (li && e.target.classList.contains('rg-riga-icona')) { gest.righe[+li.dataset.i].icona = e.target.value; disegnaRighe(); segnaGestione(); }
+        });
+        disegnaRighe();
+        ov.querySelector('[data-g="aggiungi"]').focus();
+    }
+
+    function messaggioGestione(t, errore) { if (gest) { gest.stato.textContent = t || ''; gest.stato.classList.toggle('rg-errore', !!errore); } }
+    function segnaGestione() { if (gest) { gest.sporco = true; gest.avvisato = false; messaggioGestione(''); } }
+
+    function disegnaRighe() {
+        let n = 0;
+        gest.lista.innerHTML = gest.righe.map((r, i) => {
+            const nuovaDaScrivere = !r.creata;
+            if (!r.eliminata) n++;
+            const nome = nuovaDaScrivere
+                ? `<input type="text" class="rg-riga-titolo" maxlength="${R.MAX_TITOLO}" value="${esc(r.titolo)}" placeholder="Title of the new section" aria-label="Title of the new section"><select class="rg-riga-icona" aria-label="Icon">${opzioniIcone(r.icona || 'fa-scroll')}</select>`
+                : `<span class="rg-nome">${esc(r.titolo)}</span>${r.eliminata ? '<span class="rg-etichetta">Deleted</span>' : ''}${r.nuova ? '<span class="rg-etichetta rg-etichetta-nuova">Added</span>' : ''}`;
+            return `<li class="rg-riga${r.eliminata ? ' rg-eliminata' : ''}" data-i="${i}">
+                <span class="rg-num">${r.eliminata ? '–' : n}</span>
+                <i class="fas ${esc(r.icona || 'fa-scroll')} rg-ic" aria-hidden="true"></i>
+                ${nome}
+                <span class="rg-azioni">
+                    <button type="button" class="rg-btn" data-g="su" title="Move up" aria-label="Move up"${i === 0 ? ' disabled' : ''}><i class="fas fa-arrow-up" aria-hidden="true"></i></button>
+                    <button type="button" class="rg-btn" data-g="giu" title="Move down" aria-label="Move down"${i === gest.righe.length - 1 ? ' disabled' : ''}><i class="fas fa-arrow-down" aria-hidden="true"></i></button>
+                    <button type="button" class="rg-btn rg-btn-testo" data-g="canc">${r.eliminata ? 'Restore' : 'Delete'}</button>
+                </span>
+            </li>`;
+        }).join('');
+    }
+
+    function collegamentiA(id, escluse) {
+        return sezioni().filter(s => !s.hidden && s.id !== id && !escluse.has(s.id) && s.querySelector(`a[href="#${id}"]`)).map(titoloDi);
+    }
+
+    function clicGestione(e) {
+        if (e.target === gest.ov) { chiudiGestione(false); return; }
+        const b = e.target.closest('[data-g]');
+        if (!b || b.disabled || gest.occupato) return;
+        const az = b.dataset.g;
+        const li = b.closest('.rg-riga');
+        const i = li ? +li.dataset.i : -1;
+        const righe = gest.righe;
+        if (az === 'chiudi') chiudiGestione(false);
+        else if (az === 'salva') salvaGestione();
+        else if (az === 'aggiungi') {
+            if (righe.length >= R.MAX_SEZIONI) { messaggioGestione(`At most ${R.MAX_SEZIONI} sections.`, true); return; }
+            righe.push({ id: R.idNuovo([...righe.map(r => r.id), ...Object.keys(dati)]), titolo: '', icona: 'fa-scroll', nuova: true, creata: false, eliminata: false });
+            disegnaRighe();
+            segnaGestione();
+            const campi = gest.lista.querySelectorAll('.rg-riga-titolo');
+            campi[campi.length - 1].focus();
+        } else if (az === 'su' && i > 0) { [righe[i - 1], righe[i]] = [righe[i], righe[i - 1]]; disegnaRighe(); segnaGestione(); }
+        else if (az === 'giu' && i >= 0 && i < righe.length - 1) { [righe[i + 1], righe[i]] = [righe[i], righe[i + 1]]; disegnaRighe(); segnaGestione(); }
+        else if (az === 'canc' && i >= 0) {
+            const r = righe[i];
+            if (!r.creata) righe.splice(i, 1);                                   // una riga appena aggiunta e mai salvata: sparisce e basta
+            else if (r.eliminata) r.eliminata = false;
+            else {
+                if (righe.filter(x => !x.eliminata).length <= 1) { messaggioGestione('At least one section must stay.', true); return; }
+                r.eliminata = true;
+                const eliminate = new Set(righe.filter(x => x.eliminata).map(x => x.id));
+                const da = collegamentiA(r.id, eliminate);
+                disegnaRighe();
+                segnaGestione();
+                if (da.length) messaggioGestione(`Heads up: ${da.slice(0, 3).join(', ')}${da.length > 3 ? '…' : ''} links to this section. Those links will lead nowhere.`, true);
+                return;
+            }
+            disegnaRighe();
+            segnaGestione();
+        }
+    }
+
+    function chiudiGestione(forza) {
+        if (!gest) return;
+        if (!forza && gest.sporco && !gest.avvisato) {
+            gest.avvisato = true;
+            messaggioGestione('You have unsaved changes. Click Cancel again to discard them.', true);
+            return;
+        }
+        gest.ov.remove();
+        document.body.classList.remove('rg-aperto');
+        gest = null;
+    }
+
+    async function salvaGestione() {
+        if (!gest || gest.occupato) return;
+        const righe = gest.righe;
+        const vuota = righe.find(r => !r.creata && !R.titoloPulito(r.titolo));
+        if (vuota) { messaggioGestione('Give every new section a title.', true); gest.lista.querySelector(`.rg-riga[data-i="${righe.indexOf(vuota)}"] .rg-riga-titolo`).focus(); return; }
+        const ordine = righe.filter(r => !r.eliminata).map(r => r.id);
+        if (!ordine.length) { messaggioGestione('At least one section must stay.', true); return; }
+        const agg = { ordine: ordine.join(',') };
+        const adesso = new Date().toISOString();
+        const create = righe.filter(r => !r.creata && !r.eliminata);
+        create.forEach(r => { agg[r.id] = { titolo: R.titoloPulito(r.titolo), html: PROVA, icona: R.iconaValida(r.icona) ? r.icona : 'fa-scroll', aggiornato: adesso, da: nomeAdmin }; });
+        const tolte = righe.filter(r => r.creata && r.nuova && r.eliminata);      // una sezione aggiunta e poi eliminata sparisce per davvero
+        tolte.forEach(r => { agg[r.id] = null; });
+        gest.occupato = true;
+        gest.ov.querySelectorAll('button').forEach(b => { b.disabled = true; });
+        messaggioGestione('Saving…');
+        try {
+            await db.ref(R.NODO).update(agg);
+        } catch (e) {
+            console.error('Regolamento: salvataggio dell\'ordine', e);
+            if (gest) {
+                gest.occupato = false;
+                gest.ov.querySelectorAll('button').forEach(b => { b.disabled = false; });
+                disegnaRighe();
+                messaggioGestione(/permission/i.test(String(e && e.message)) ? 'Only admins can save the rulebook (permission denied).' : 'Could not save. Check your connection and try again.', true);
+            }
+            return;
+        }
+        tolte.forEach(r => { const el = document.getElementById(r.id); if (el) el.remove(); delete dati[r.id]; delete indice[r.id]; });
+        create.forEach(r => { dati[r.id] = R.daDatabase({ [r.id]: agg[r.id] })[r.id]; creaSezione(r.id); });
+        ordineSalvato = ordine;
+        applicaOrdine();
+        aggiornaMatite();
+        chiudiGestione(true);
+        avviso('Sections saved');
+        if (create.length) apri(create[0].id);          // si apre subito l'editor per scrivere la prima sezione nuova
     }
 
     window.RegolamentoEditor = { carica, utente };

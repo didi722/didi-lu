@@ -102,7 +102,7 @@ test('rules.html: carica foglio e script (regolamento.js prima dell\'editor) e l
 
 test('editor: legge settings/regolamento per tutti, la matita compare solo se users/<uid>/role è admin, ogni lettura e scrittura passa da pulisci', () => {
     const e = docs('regolamento-editor.js');
-    assert.match(e, /db\.ref\(R\.NODO\)\.once\('value'\)\.then\(s => R\.daDatabase\(s\.val\(\)\)\)/, 'le modifiche lette si ripuliscono');
+    assert.match(e, /db\.ref\(R\.NODO\)\.once\('value'\)\.then\(s => \(\{ dati: R\.daDatabase\(s\.val\(\)\), ordine: R\.ordineDaDatabase\(s\.val\(\)\) \}\)\)/, 'le modifiche lette si ripuliscono');
     assert.match(e, /admin = v\.role === 'admin'/);
     assert.match(e, /if \(!admin\) return;\s*sezioni\(\)\.forEach/, 'senza admin nessuna matita');
     assert.match(e, /db\.ref\(R\.percorso\(id\)\)\.set\(record\)/);
@@ -133,4 +133,45 @@ test('foglio dell\'editor: matita, finestra e elenco numerato nel regolamento', 
 test('le regole del database non cambiano: settings si legge liberamente e lo scrivono solo gli admin', () => {
     const regole = fs.readFileSync(path.join(__dirname, '..', 'REGOLE-DATABASE.md'), 'utf8');
     assert.match(regole, /"settings":\s*\{ "\.read": true, "\.write": "auth != null && root\.child\('users'\)\.child\(auth\.uid\)\.child\('role'\)\.val\(\) === 'admin'" \}/);
+});
+
+// ---------- sezioni: ordine, nuove, eliminate ----------
+test('ordineDaDatabase: l\'elenco delle sezioni visibili, senza doppioni né id strani; senza elenco null', () => {
+    assert.deepEqual(R.ordineDaDatabase({ ordine: 'cap-2, cap-1,cap-2,cap-12,x,cap-9999,../a' }), ['cap-2', 'cap-1', 'cap-12']);
+    assert.equal(R.ordineDaDatabase({}), null);
+    assert.equal(R.ordineDaDatabase(null), null);
+    assert.equal(R.ordineDaDatabase({ ordine: 5 }), null);
+    assert.equal(R.ordineDaDatabase({ ordine: 'niente,qui' }), null);
+    assert.equal(R.ordineDaDatabase({ ordine: Array.from({ length: 200 }, (_, i) => `cap-${i + 1}`).join(',') }).length, R.MAX_SEZIONI);
+});
+
+test('idNuovo: il primo cap-N dopo il più alto, anche se una sezione è stata eliminata', () => {
+    assert.equal(R.idNuovo([]), 'cap-1');
+    assert.equal(R.idNuovo(['cap-1', 'cap-11']), 'cap-12');
+    assert.equal(R.idNuovo(['cap-3', 'cap-12', 'strano']), 'cap-13');
+});
+
+test('icone: ogni voce è una classe Font Awesome valida e senza doppioni; daDatabase scarta le altre', () => {
+    const classi = R.ICONE.map(([c]) => c);
+    assert.equal(new Set(classi).size, classi.length);
+    classi.forEach(c => assert.ok(R.iconaValida(c), c));
+    assert.equal(R.daDatabase({ 'cap-2': { html: '<p>a</p>', icona: 'fa-star' } })['cap-2'].icona, 'fa-star');
+    for (const cattiva of ['star" onclick="x', 'fas fa-star', '<b>', 'FA-STAR', '']) {
+        assert.equal(R.daDatabase({ 'cap-2': { html: '<p>a</p>', icona: cattiva } })['cap-2'].icona, '', cattiva);
+    }
+});
+
+test('editor: la finestra "Manage sections" salva ordine e sezioni nuove in un solo aggiornamento, e le sezioni nascoste restano nella pagina', () => {
+    const e = docs('regolamento-editor.js');
+    assert.match(e, /agg = \{ ordine: ordine\.join\(','\) \}/);
+    assert.match(e, /await db\.ref\(R\.NODO\)\.update\(agg\)/);
+    assert.match(e, /agg\[r\.id\] = null/, 'una sezione aggiunta e poi eliminata sparisce dal database');
+    assert.match(e, /At least one section must stay/);
+    assert.match(e, /s\.hidden = true; s\.classList\.add\('rg-nascosta'\)/);
+    assert.match(e, /window\.aggiornaIndiceRules/, 'l\'indice si rifà dopo ogni cambio');
+    assert.match(e, /if \(create\.length\) apri\(create\[0\]\.id\)/, 'dopo aver aggiunto una sezione si apre l\'editor per scriverla');
+    assert.match(docs('style-regolamento-editor.css'), /\.rule-card\.rg-nascosta, \.rule-card\[hidden\] \{ display: none !important; \}/);
+    const h = docs('rules.html');
+    assert.match(h, /function aggiornaIndiceRules\(\) \{\s*if \(osservatoreIndice\) osservatoreIndice\.disconnect\(\);/);
+    assert.match(h, /document\.addEventListener\('DOMContentLoaded', aggiornaIndiceRules\)/);
 });
