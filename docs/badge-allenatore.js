@@ -80,7 +80,7 @@
     ];
 
     const base = BadgeTeam.costruisci(CATALOGO, { titolo: 'TRAINER BADGES' });
-    const { IMMAGINI, guadagnati, perVicinanza, scheda, htmlBadge, htmlScaffale, htmlMini } = base;
+    const { IMMAGINI, guadagnati, perVicinanza, scheda, htmlBadge, htmlScaffale, htmlMini, htmlMedaglietta } = base;
 
     // L'allenatore tra quelli di Statistiche.calcola(...), con i conteggi che servono ai badge
     function contestoDi(risultato, idAllenatore) {
@@ -117,6 +117,6 @@
     return {
         CATALOGO, IMMAGINI, MIN_MATCH_FORMATO, PERC_FORMATO,
         calcola, contestoDi, carica, guadagnati, perVicinanza, scheda,
-        htmlBadge, htmlScaffale, htmlMini, formatiForti
+        htmlBadge, htmlScaffale, htmlMini, htmlMedaglietta, formatiForti
     };
 });
