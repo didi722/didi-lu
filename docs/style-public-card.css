@@ -902,12 +902,15 @@ body.pp-modifica .pp-targhette { top: max(34px, calc(36 * var(--d))); }
 
 .pp-coppa.pp-senza-tip { cursor: default; }
 
+/* come le medaglie: al passaggio la coppa si ingrandisce e sale sopra le altre */
+.pp-coppa { transition: transform 0.12s; }
+.pp-coppa:not(.pp-senza-tip):hover, .pp-coppa:not(.pp-senza-tip):focus-visible { transform: scale(1.18); z-index: 3; }
+
 .pp-coppa-colore {
     grid-area: 1 / 1;
     width: 100%;
     height: 100%;
     box-sizing: border-box;
-    padding: 1.5px;
     background-color: var(--pp-giocatore);
     -webkit-mask-size: contain;
     mask-size: contain;
@@ -915,10 +918,6 @@ body.pp-modifica .pp-targhette { top: max(34px, calc(36 * var(--d))); }
     mask-repeat: no-repeat;
     -webkit-mask-position: center;
     mask-position: center;
-    -webkit-mask-origin: content-box;
-    mask-origin: content-box;
-    -webkit-mask-clip: content-box;
-    mask-clip: content-box;
     z-index: 1;
 }
 
