@@ -475,7 +475,8 @@
     const dataIt = iso => { const p = String(iso || '').split('-'); return p.length === 3 ? `${p[2]}/${p[1]}/${p[0]}` : 'N/D'; };
 
     // Una coppa: l'immagine del tipo (PNG da caricare) o, finché manca, la coppa della league nel colore del tipo; quella della league
-    // è colorata con il colore dell'allenatore. Il fumetto dice di che coppa si tratta e, per ogni vittoria, quale e quando.
+    // è colorata con il colore dell'allenatore (sotto il contorno: season-winner-fill.png è la sagoma di season-winner.png senza buchi e rimpicciolita di 3px, così il colore
+    // sta esattamente dentro il contorno nero, senza aloni fuori e senza spostare un nastro rispetto all'altro). Il fumetto dice di che coppa si tratta e, per ogni vittoria, quale e quando.
     function costruisciCoppa(gruppo) {
         const info = (window.TipoStagione && window.TipoStagione.TIPI[gruppo.tipo]) || {};
         const colore = (colorePredefinito, mascheraUrl) => {
@@ -486,7 +487,7 @@
             return c;
         };
         const lega = (segnaposto) => [
-            colore(segnaposto, 'immagini/season-winner-color.png'),
+            colore(segnaposto, 'immagini/season-winner-fill.png'),
             h('img', { class: 'pp-coppa-img', src: 'immagini/season-winner.png', alt: '', decoding: 'async' })];
         const immagini = gruppo.tipo === 'league'
             ? lega(null)
@@ -520,7 +521,7 @@
             ? calcolate.elenco.map(x => ({ ...(storico[x.id] || {}), name: (storico[x.id] && storico[x.id].name) || x.nome }))
             : Object.values(storico).filter(s => s && (s.rank === 1 || s.rank === '1'));
         const ha = conteggio > 0;
-        const maschera = `url('immagini/${ha ? 'season-winner-color' : 'season-no-winner-color'}.png')`;
+        const maschera = `url('immagini/${ha ? 'season-winner-fill' : 'season-no-winner-color'}.png')`;
 
         const tip = vinte.length ? h('span', { class: 'neubrutal-tooltip pp-tip' }, vinte.map(s => {
             let data = s.enddate || 'N/D';
