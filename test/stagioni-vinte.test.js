@@ -86,7 +86,7 @@ test('la pagina pubblica e la lista Trainers usano quel numero; il contatore del
 
     const giocatoriHtml = docs('players.html');
     assert.match(giocatoriHtml, /const r = await BadgeAllenatore\.carica\(db, key\);/);
-    assert.match(giocatoriHtml, /BadgeAllenatore\.htmlMini\(r\.lista, 99\)/, 'tutti i badge guadagnati, non solo le tre serie');
+    assert.match(giocatoriHtml, /BadgeAllenatore\.guadagnati\(r\.lista\)\.map\(m => BadgeAllenatore\.htmlMedaglietta\(m\)\)/, 'tutti i badge guadagnati, non solo le tre serie (oltre il limite della card, dietro il "+N")');
     assert.match(giocatoriHtml, /const trophiesWon = calcolate != null \? calcolate : Math\.max\(/);
     for (const f of ['statistiche.js', 'fiocchi.js', 'badge-team.js', 'badge-allenatore.js']) assert.ok(giocatoriHtml.includes(`<script src="${f}"></script>`), `players.html carica ${f}`);
     assert.ok(giocatoriHtml.includes('<link rel="stylesheet" href="badge-team.css">'));

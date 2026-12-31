@@ -249,6 +249,7 @@ function nascondiLoader() {
 // Le medaglie dei badge che l'allenatore ha già tra quelli delle serie (Clean, Win, SD Streak) e il fondatore: ognuna nel suo cerchio del colore del
 // livello, come quelle dei badge del catalogo (BadgeAllenatore.htmlMini) e dei team, con la descrizione al passaggio.
 // Nomi, chiavi e soglie delle serie sono in titoli.js (Titoli.badgeSbloccati)
+// le medagliette delle serie e del fondatore, una per badge (un elenco di HTML: servono da contare)
 function generaHTMLBadge(statsBadges = {}, playerKey = "") {
     return Titoli.badgeSbloccati(statsBadges, playerKey).map(b => {
         const fondatore = b.livello === 'founder';
@@ -257,8 +258,54 @@ function generaHTMLBadge(statsBadges = {}, playerKey = "") {
             { classeLivello: fondatore ? 'gold' : b.livello, immagine: b.img, icona: fondatore ? '👑' : '🏅' },
             `${b.label} · ${livelloNome}\n${b.descrizione}`
         );
-    }).join('');
+    });
 }
+
+// Sulla card ci sono al massimo BADGE_SULLA_CARD posti (il contatore "+N" ne occupa uno): gli altri badge si vedono passandoci sopra (o toccando)
+const BADGE_SULLA_CARD = 6;
+function badgeConAltri(lista) {
+    if (lista.length <= BADGE_SULLA_CARD) return lista.join('');
+    const visibili = lista.slice(0, BADGE_SULLA_CARD - 1);
+    const altri = lista.slice(BADGE_SULLA_CARD - 1);
+    return visibili.join('') +
+        `<span class="bt-mini bt-altri bt-altri-trainer" tabindex="0" role="button" aria-haspopup="true" aria-label="${altri.length} more badge${altri.length > 1 ? 's' : ''}">` +
+        `+${altri.length}<span class="bt-altri-lista" hidden>${altri.join('')}</span></span>`;
+}
+
+// La finestrella con gli altri badge: sotto il contatore, al passaggio del mouse, con la tastiera (fuoco) o al tocco. Sta nel body: la card è inclinata e ritagliata
+(function () {
+    let pop = null, origine = null;
+    const chiudi = () => { if (pop) pop.remove(); pop = null; origine = null; };
+    function apri(el) {
+        chiudi();
+        const lista = el.querySelector('.bt-altri-lista');
+        if (!lista) return;
+        pop = document.createElement('div');
+        pop.className = 'trainer-altri-pop';
+        pop.innerHTML = `<div class="trainer-altri-dentro">${lista.innerHTML}</div>`;
+        document.body.appendChild(pop);
+        origine = el;
+        const r = el.getBoundingClientRect();
+        const w = pop.offsetWidth;
+        pop.style.top = `${Math.round(r.bottom + window.scrollY - 2)}px`;
+        pop.style.left = `${Math.round(Math.max(8, Math.min(r.right + window.scrollX - w, document.documentElement.clientWidth - w - 8)))}px`;
+    }
+    document.addEventListener('mouseover', e => {
+        const el = e.target.closest && e.target.closest('.bt-altri-trainer');
+        if (el) { if (origine !== el) apri(el); }
+        else if (pop && !pop.contains(e.target)) chiudi();
+    });
+    document.addEventListener('focusin', e => { const el = e.target.closest && e.target.closest('.bt-altri-trainer'); if (el) apri(el); else if (pop && !pop.contains(e.target)) chiudi(); });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') chiudi(); });
+    // il contatore sta dentro il link alla pagina dell'allenatore: toccandolo si apre la finestrella invece di cambiare pagina
+    document.addEventListener('click', e => {
+        const el = e.target.closest && e.target.closest('.bt-altri-trainer');
+        if (el) { e.preventDefault(); e.stopPropagation(); if (origine !== el) apri(el); }
+        else if (pop && !pop.contains(e.target)) chiudi();
+    }, true);
+    window.addEventListener('scroll', chiudi, { passive: true });
+    window.addEventListener('resize', chiudi);
+})();
 
 async function initTrainersPage() {
     const gridContainer = document.getElementById('trainers-grid');
@@ -294,14 +341,14 @@ async function initTrainersPage() {
 
             // I badge dell'allenatore e le stagioni vinte come nel resto del sito (stessi numeri del profilo e della pagina pubblica):
             // si calcolano sui dati di tutta la lega (una sola lettura per pagina). Se non si riesce restano le serie e il contatore del profilo.
-            let badgeAllenatoreHTML = '';
+            let badgeAllenatoreHTML = [];
             let guadagnatiApp = [];                  // gli stessi badge come dati, per l'app (app-trainers.js)
             let calcolate = null;
             let serieBadges = statsBadges;
             try {
                 if (window.BadgeAllenatore && window.Fiocchi) {
                     const r = await BadgeAllenatore.carica(db, key);
-                    badgeAllenatoreHTML = BadgeAllenatore.htmlMini(r.lista, 99);       // TUTTI quelli guadagnati
+                    badgeAllenatoreHTML = BadgeAllenatore.guadagnati(r.lista).map(m => BadgeAllenatore.htmlMedaglietta(m));       // TUTTI quelli guadagnati (oltre il limite della card, dietro il "+N")
                     guadagnatiApp = BadgeAllenatore.guadagnati(r.lista);
                     if (r.dati) calcolate = r.stagioniVinte;
                     // le serie (Clean, Win, SD Streak) si leggono dai match veri, non dai numeri salvati dalle funzioni (titoli.js: serieAggiornate)
@@ -325,7 +372,7 @@ async function initTrainersPage() {
                 classificato: Number(indStats.showdownsPlayed || 0) >= Statistiche.MIN_SD_CLASSIFICA,   // meno showdown: unranked, N/A
                 trophiesWon: trophiesWon,
                 trofei: infoStagioni ? TipoStagione.raggruppa(TipoStagione.trofei(infoStagioni, key)) : [],
-                badgesHTML: generaHTMLBadge(serieBadges, key) + badgeAllenatoreHTML,
+                badgesHTML: badgeConAltri(generaHTMLBadge(serieBadges, key).concat(badgeAllenatoreHTML)),
                 // per l'app: il Pokémon preferito, il titolo e i badge presi (prima le serie e il fondatore, poi quelli del catalogo)
                 pkmPreferito: info.pkmPreferito || '',
                 pkmShiny: window.Cosmetici ? Cosmetici.compagnoShiny(info, player.teams) : false,      // un compagno del Box è shiny come quel Pokémon
